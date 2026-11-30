@@ -38,3 +38,43 @@ For each item, write why it is worth doing, what to do, and when it is done. Kee
 **What.** Take the height of the system's navigation bar (the `navigationBars` insets in `dumpsys window`, or the frame of the window that draws it) off the region when it overlaps the keyboard, and find where the IME switcher button of that bar is, from a dump that gives its views or from where the platform places it. Keep the gesture navigation path and the emulator working.
 
 **Done when.** `e2e_ime.py --serial` runs its cases on a device with three-button navigation on Android 17, and section 8 of testing.md says how the keys are found there.
+
+### 1.9 Keep the system's back gesture off the selection handles
+
+**Why.** The selection handles hang in popups over the edges of the window (section 14 of [compose-input.md](design/compose-input.md)): the start handle at the window's left edge hangs right of its tip, within about 25 dp of the edge (row 19.4 of [device-checks.md](device-checks.md)), where gesture navigation takes a drag from the edge as Back. vtfx sets no system gesture exclusion, so dragging a handle there may go back instead of moving the selection. Section 19 of device-checks.md was run with injected touches, and whether a finger's drag of a handle at an edge is taken by the back gesture has not been checked.
+
+**What.** Exclude each handle's touch area from system gestures with `Modifier.systemGestureExclusion()` on the handle inside its popup, which is a window of its own, and check that the exclusion reaches the system from a popup. Add a row to section 19 of device-checks.md, and say it in section 14 of compose-input.md.
+
+**Done when.** On a real device with gesture navigation, a finger drags the start handle at the window's left edge and the end handle at its right edge without going back, and section 14 says so.
+
+### 1.10 Hide the platform's default focus highlight on `TerminalInputView`
+
+**Why.** `TerminalInputView` is a plain `View` without a background, drawn over the terminal's background and under the grid (`Terminal` in `Terminal.kt`), and the grid paints only backgrounds other than the default. When the window leaves touch mode, as on a hardware key press, the platform draws its default focus highlight over a focused view that has no focused state, so it would show over the terminal's default background. It has not been checked on a device.
+
+**What.** On a real device with a light terminal background, type on a hardware keyboard and look for a tint over the terminal. If it shows, set `defaultFocusHighlightEnabled = false` in `TerminalInputView`; the terminal's cursor already shows where the focus is.
+
+**Done when.** No highlight shows over the terminal in non-touch mode, with a test that `TerminalInputView` disables it, or the device shows that the platform draws none and the item is dropped.
+
+### 1.11 Give haptic feedback when a long press starts a selection
+
+**Why.** A long press selects the word under it (section 2 of [compose-input.md](design/compose-input.md)) without haptic feedback; only moving a selection handle gives it (`TextHandleMove` in `SelectionHandles.kt`). The platform's text views confirm a long press with `LONG_PRESS` feedback, so the terminal feels different from the app's other text.
+
+**What.** Perform `HapticFeedbackType.LongPress` from `LocalHapticFeedback` when a long press selects a word, and not when the long press selects nothing (section 2). Say it in section 2 of compose-input.md.
+
+**Done when.** A test with a fake `HapticFeedback` sees one `LongPress` for a long press that selects, and none for a tap or a swipe.
+
+### 1.12 Compose dead keys on hardware keyboards
+
+**Why.** `KeyEventHandler.toKeyStroke` returns null for a key whose character is a combining accent, so on layouts with dead keys, such as US International, German, or French, the accent is lost: dead ´ then e sends `e`, not `é`. Dead keys reach the view as key events without going through the IME, so vtfx has to compose them itself with `KeyCharacterMap` ([ime-languages.md](research/ime-languages.md)). As for AltGr (item 1.5), it matters only for keys that the IME does not consume.
+
+**What.** Keep a pending accent in the key handling of each terminal: a dead key sets it; a following character composed with `KeyCharacterMap.getDeadChar` is sent as text; a character that does not compose sends the accent and then the character; the same dead key twice sends the spacing accent. Modifier keys alone keep it; a key with Ctrl, Alt, or Meta, a terminal key (section 7.1 of [compose-input.md](design/compose-input.md)), losing the focus, and binding another session drop it. Decide what the kitty keyboard protocol reports for a composed character, and record the choices in a decision. Do it together with item 1.5, on the same device.
+
+**Done when.** Tests with a key character map that has dead keys cover composing, not composing, a repeated dead key, and dropping, a real device with a German or French layout types `é` with dead ´ and e, and section 7.1 describes dead keys.
+
+### 1.13 Tell the IME when the terminal moves on the screen
+
+**Why.** `CursorAnchorReporter` maps the cursor and the composing text to the screen with the view's location at the time it sends, and it sends on the IME's request, on edits, on redraws after output, and on zooming and panning (section 7 of [ime-contract.md](design/ime-contract.md)). When the view moves on the screen without any of these, as when the user drags a window in desktop windowing, or the app's layout moves the terminal without resizing it, the IME keeps placing its candidates at the old place until the host writes something.
+
+**What.** While the IME monitors (`CURSOR_UPDATE_MONITOR`), watch the view's location on the screen (for example with a `ViewTreeObserver.OnPreDrawListener`) and send `CursorAnchorInfo` again when it changes, and not when it stays. Stop watching when the IME stops monitoring or the view is detached. Update section 7 of ime-contract.md.
+
+**Done when.** A test moves the view while the IME monitors and sees `CursorAnchorInfo` sent again with the new location, and none without a move; and on a real device with desktop windowing, Gboard's candidates follow a window dragged during Japanese composition.
