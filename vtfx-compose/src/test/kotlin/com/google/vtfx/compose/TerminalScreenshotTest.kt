@@ -416,6 +416,57 @@ class TerminalScreenshotTest {
     }
 
     /**
+     * The other cell-joining shapes of Symbols for Legacy Computing Supplement: edge-junction and
+     * double-diagonal box drawings (U+1CC1B to U+1CC20, U+1CE09 to U+1CE0A, U+1CE16 to U+1CE19),
+     * separated block quadrants (U+1CC21 to U+1CC2F), twelfth and quarter circle segments (U+1CC30
+     * to U+1CC3F, arranged as their 4 by 4 circle with the inner 2 by 2 circle), fill patterns
+     * (U+1CC40 to U+1CC47), separated block sextants (U+1CE51 to U+1CE8F), one-sixteenth blocks
+     * (U+1CE90 to U+1CE9F), and edge quarter blocks (U+1CEA0 to U+1CEAF).
+     */
+    @Test
+    fun legacyComputingSupplementMosaics() {
+        fun text(codePoints: Iterable<Int>) =
+            codePoints.joinToString("") { String(Character.toChars(it)) }
+        val boxes =
+            text(
+                (0x1CC1B..0x1CC20) +
+                    listOf(0x20) +
+                    (0x1CE09..0x1CE0A) +
+                    listOf(0x20) +
+                    (0x1CE16..0x1CE19) +
+                    listOf(0x20) +
+                    (0x1CC21..0x1CC2F)
+            )
+        val sextants1 = text(0x1CE51..0x1CE70)
+        val sextants2 = text(0x1CE71..0x1CE8F)
+        val smallBlocks = text((0x1CE90..0x1CE9F) + listOf(0x20) + (0x1CEA0..0x1CEAF))
+        // 4 by 4 circle (U+1CC30..U+1CC3F) on the left, 2 by 2 fill tiles (U+1CC40..U+1CC47) on
+        // the right, showing joins across both rows and columns.
+        val circleAndFills =
+            (0 until 4).joinToString("\r\n") { row ->
+                val circle = text((0x1CC30 + row * 4)..(0x1CC33 + row * 4))
+                val fillBase = if (row < 2) 0x1CC40 else 0x1CC44
+                val fills =
+                    (0 until 4).joinToString(" ") { i ->
+                        String(Character.toChars(fillBase + i)).repeat(3)
+                    }
+                val edgeJoin =
+                    when (row) {
+                        0 -> text(listOf(0x1CEA8, 0x1CEAB, 0x20, 0x1CC1F, 0x1CC20))
+                        1 -> text(listOf(0x1CEA3, 0x1CEA0, 0x20, 0x1CC20, 0x1CC1F))
+                        2 -> text(listOf(0x2500, 0x1CC1B, 0x20, 0x1CE18, 0x1CE16))
+                        else -> text(listOf(0x2500, 0x1CC1C, 0x20, 0x1CE19, 0x1CE17))
+                    }
+                "$circle  $fills  $edgeJoin"
+            }
+        show(
+            output =
+                "\u001b[?25l$boxes\r\n$sextants1\r\n$sextants2\r\n$smallBlocks\r\n\r\n$circleAndFills"
+        )
+        composeRule.onRoot().captureRoboImage()
+    }
+
+    /**
      * The progress bar and spinner characters U+EE00 to U+EE0B, one apart, then bars at 0%, 50%,
      * and 100%, each segments joined into one outlined bar, and the spinner frames in order.
      */

@@ -6,14 +6,6 @@ For each item, write why it is worth doing, what to do, and when it is done. Kee
 
 ## 1. Items
 
-### 1.4 Draw the rest of the symbols for legacy computing and Powerline Extra
-
-**Why.** vtfx draws the shapes meant to join across cells itself (topic 2 of [0099](decisions/0099-private-use-and-built-in-glyphs.md)), but not yet all of them: the octants (U+1CD00–U+1CDE5) and the other block mosaics of Symbols for Legacy Computing Supplement (U+1CC00–U+1CEBF, Unicode 16), the rest of Symbols for Legacy Computing (U+1FBB0–U+1FBFF: the larger block fractions U+1FBCE–U+1FBEF and the segmented digits), and the Powerline Extra shapes U+E0D2, U+E0D4, U+E0D6, and U+E0D7. Android's system fonts have none of them, so they show as boxes for missing glyphs.
-
-**What.** Add them to `BuiltinGlyphs`, in the families of section 7.3 of [emulation.md](design/emulation.md), from the code charts and the character names; the octants follow a pattern of eight cells that their names give, which `UnicodeData.txt` in `third_party/unicode` could generate. Leave pictures to fonts.
-
-**Done when.** Each range is drawn, with a screenshot golden of every code point and tests of the joins, and section 7.3 lists it.
-
 ### 1.5 Type the characters of AltGr on hardware keyboards
 
 **Why.** `KeyEventHandler` takes the character of a key from `KeyEvent.getUnicodeChar` with every Alt bit of the meta state removed, and sends Alt as a modifier (section 7.1 of [compose-input.md](design/compose-input.md)). On layouts that type characters with AltGr, the right Alt, such as German or French, AltGr+Q should type `@`, but sends `ESC q`. Robolectric's virtual key character map has no AltGr, so only a real device with such a layout shows it; the human owner is getting one. It matters only for keys that the IME does not consume and passes to the view.

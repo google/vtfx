@@ -29,6 +29,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import com.google.vtfx.session.TerminalSession
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -146,8 +147,155 @@ class LegacyComputingSupplementTest {
         assertTrue("only octant 1 should remain, got $leftover pixels", leftover in 12..24)
     }
 
+    @Test
+    fun picturesAndUnassignedSupplementPointsAreLeftToFonts() {
+        val drawn =
+            (0x1CC1B..0x1CC47).toSet() +
+                (0x1CD00..0x1CDE5) +
+                (0x1CE09..0x1CE0A) +
+                (0x1CE16..0x1CE19) +
+                (0x1CE51..0x1CEAF)
+        for (cp in 0x1CC00..0x1CEBF) {
+            if (cp in drawn) {
+                assertTrue(
+                    "U+%05X should be drawn".format(cp),
+                    LegacyComputingSupplement.isDrawn(cp),
+                )
+            } else {
+                assertFalse(
+                    "U+%05X should be left to fonts".format(cp),
+                    LegacyComputingSupplement.isDrawn(cp),
+                )
+            }
+        }
+    }
+
+    @Test
+    fun separatedQuadrantsAndSextantsLeaveGapsBetweenSubCells() {
+        val quad = String(Character.toChars(0x1CC2F))
+        val sextant = String(Character.toChars(0x1CE8F))
+        val bitmap =
+            capture(TerminalSession({}), "\u001b[?25l\u001b[7m \u001b[m\r\n\r\n$quad$sextant")
+        val cellWidth = (0 until bitmap.width).first { bitmap.getPixel(it, 0) != FOREGROUND }
+        val cellHeight = (0 until bitmap.height).first { bitmap.getPixel(0, it) != FOREGROUND }
+        val rowY = 2 * cellHeight
+
+        // U+1CC2F: all four quadrant centers have ink, and the cell boundary between col 0 and
+        // col 1 is a background gap.
+        assertEquals(FOREGROUND, bitmap.getPixel(cellWidth / 4, rowY + cellHeight / 4))
+        assertEquals(FOREGROUND, bitmap.getPixel(cellWidth * 3 / 4, rowY + cellHeight * 3 / 4))
+        assertEquals(BACKGROUND, bitmap.getPixel(0, rowY + cellHeight / 2))
+        assertEquals(BACKGROUND, bitmap.getPixel(cellWidth / 2, rowY + cellHeight / 2))
+
+        // U+1CE8F: top, middle, and bottom sextant rows all have ink, separated vertically.
+        val sLeft = cellWidth + cellWidth / 4
+        assertEquals(FOREGROUND, bitmap.getPixel(sLeft, rowY + cellHeight / 6))
+        assertEquals(FOREGROUND, bitmap.getPixel(sLeft, rowY + cellHeight / 2))
+        assertEquals(FOREGROUND, bitmap.getPixel(sLeft, rowY + cellHeight * 5 / 6))
+    }
+
+    @Test
+    fun circleSegmentsJoinAcrossCellEdges() {
+        // Inner 2x2 circle: U+1CC35 U+1CC36 over U+1CC39 U+1CC3A.
+        val top = String(Character.toChars(0x1CC35)) + String(Character.toChars(0x1CC36))
+        val bottom = String(Character.toChars(0x1CC39)) + String(Character.toChars(0x1CC3A))
+        val bitmap =
+            capture(
+                TerminalSession({}),
+                "\u001b[?25l\u001b[7m \u001b[m\r\n\r\n$top\r\n$bottom",
+            )
+        val cellWidth = (0 until bitmap.width).first { bitmap.getPixel(it, 0) != FOREGROUND }
+        val cellHeight = (0 until bitmap.height).first { bitmap.getPixel(0, it) != FOREGROUND }
+        val topRowY = 2 * cellHeight
+
+        // Top of the 2x2 circle meets across the boundary between col 0 and col 1.
+        assertTrue(
+            "left side of top arc should have ink",
+            (0..2).any { bitmap.getPixel(cellWidth - 1, topRowY + it) != BACKGROUND },
+        )
+        assertTrue(
+            "right side of top arc should have ink",
+            (0..2).any { bitmap.getPixel(cellWidth, topRowY + it) != BACKGROUND },
+        )
+    }
+
+    @Test
+    fun horizontalAndVerticalFillsJoinAcrossCells() {
+        val filled = " ".repeat(4)
+        val sparseH = String(Character.toChars(0x1CC40)).repeat(4)
+        val sparseV = String(Character.toChars(0x1CC41))
+        val bitmap =
+            capture(
+                TerminalSession({}),
+                "\u001b[?25l\u001b[7m$filled\u001b[m\r\n\r\n$sparseH\r\n$sparseV\r\n$sparseV\r\n$sparseV",
+            )
+        val cellWidth = (0 until bitmap.width).first { bitmap.getPixel(it, 0) != FOREGROUND }
+        val rowHeight = (0 until bitmap.height).first { bitmap.getPixel(0, it) != FOREGROUND }
+        val hY =
+            (2 * rowHeight until 3 * rowHeight).maxBy { y ->
+                (0 until bitmap.width).count { bitmap.getPixel(it, y) == FOREGROUND }
+            }
+        assertEquals(runs(bitmap, 0), runs(bitmap, hY))
+
+        // Vertical fill stripes run unbroken across rows 3..5.
+        val vX =
+            (0 until cellWidth).first { x ->
+                bitmap.getPixel(x, 3 * rowHeight + 2) == FOREGROUND
+            }
+        for (y in 3 * rowHeight + 2 until 6 * rowHeight - 2) {
+            assertEquals("vertical fill at y=$y", FOREGROUND, bitmap.getPixel(vX, y))
+        }
+    }
+
+    @Test
+    fun edgeQuarterBlocksJoinAcrossColumnsAndRows() {
+        // U+1CEAB (right half upper quarter) + U+1CEA8 (left half upper quarter) join across the
+        // column boundary; U+1CEAE (lower 3/4 right quarter) over U+1CEAC (upper half right
+        // quarter) joins across the row boundary.
+        val c1 = String(Character.toChars(0x1CEAB)) + String(Character.toChars(0x1CEA8))
+        val top = String(Character.toChars(0x1CEAE))
+        val bottom = String(Character.toChars(0x1CEAC))
+        val bitmap =
+            capture(
+                TerminalSession({}),
+                "\u001b[?25l\u001b[7m \u001b[m\r\n\r\n$c1 $top\r\n   $bottom",
+            )
+        val cellWidth = (0 until bitmap.width).first { bitmap.getPixel(it, 0) != FOREGROUND }
+        val cellHeight = (0 until bitmap.height).first { bitmap.getPixel(0, it) != FOREGROUND }
+        val row2Top =
+            (2 * cellHeight until bitmap.height).first { y ->
+                bitmap.getPixel(cellWidth, y) == FOREGROUND
+            }
+
+        for (x in cellWidth - 2..cellWidth + 2) {
+            assertEquals("horizontal join at x=$x", FOREGROUND, bitmap.getPixel(x, row2Top))
+        }
+        val rightEdgeX = 4 * cellWidth - 1
+        for (y in 2 * cellHeight + cellHeight / 2 until 3 * cellHeight + cellHeight / 3) {
+            assertEquals("vertical join at y=$y", FOREGROUND, bitmap.getPixel(rightEdgeX, y))
+        }
+    }
+
+    @Test
+    fun edgeBoxDrawingsJoinBoxDrawingLines() {
+        // U+2500 (light horizontal) followed by U+1CC1B (light horizontal and upper right) forms
+        // one unbroken horizontal stroke across both cells.
+        val pair = "\u2500" + String(Character.toChars(0x1CC1B))
+        val bitmap = capture(TerminalSession({}), "\u001b[?25l\u001b[7m  \u001b[m\r\n\r\n$pair")
+        val rowHeight = (0 until bitmap.height).first { bitmap.getPixel(0, it) != FOREGROUND }
+        val midY =
+            (2 * rowHeight until 3 * rowHeight).maxBy { y ->
+                (0 until bitmap.width).count { bitmap.getPixel(it, y) == FOREGROUND }
+            }
+
+        assertEquals(runs(bitmap, 0), runs(bitmap, midY))
+    }
+
     private companion object {
         /** The default foreground of the default style. */
         const val FOREGROUND = 0xFFE5E5E5.toInt()
+
+        /** The default background of the default style. */
+        const val BACKGROUND = 0xFF000000.toInt()
     }
 }
