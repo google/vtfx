@@ -3,6 +3,20 @@
 This file lists the notable changes of each release of vtfx, newest first.
 Versions follow Semantic Versioning; before 1.0, any release may break compatibility ([topic 2 of docs/decisions/0087](docs/decisions/0087-public-api.md)).
 
+## 0.9.0 - 2026-12-01
+
+### Changed
+
+- `vtfx-compose`: The terminal now also draws these characters itself, as shapes that join across cells, in place of the glyphs of any font: the trapezoids and inverse hard dividers of Powerline Extra (U+E0D2, U+E0D4, U+E0D6, and U+E0D7), the rest of the symbols for legacy computing (U+1FBCE–U+1FBF9: third and centered quarter blocks, character cell diagonals, half and quarter circles, and seven-segment digits), and the block mosaics of the symbols for legacy computing supplement (block octants U+1CD00–U+1CDE5, and U+1CC1B–U+1CC47, U+1CE09–U+1CE0A, U+1CE16–U+1CE19, and U+1CE51–U+1CEAF). Before, Android's system fonts had no glyphs for them, so they showed as boxes for missing glyphs.
+- `vtfx-compose`: A long press that selects a word now gives haptic feedback, as Android's text views do.
+- `vtfx-core`: Taking a snapshot of the screen is now much faster when few lines changed since the last one, as on most frames: lines that did not change are no longer copied.
+
+### Fixed
+
+- `vtfx-compose`: Dead keys on hardware keyboards, such as those of US International, German, and French layouts, now compose with the next character when the IME passes the keys on: dead ´ then e types é. Before, the accent was dropped.
+- `vtfx-compose`: Right Alt (AltGr) on hardware keyboards now types the layout's third- and fourth-level characters when the IME passes the keys on, such as @ for AltGr+Q on a German layout. Before, it sent ESC and the base key, as Alt does.
+- `vtfx-compose`: The IME's candidate window now follows the terminal when the view moves on the screen without the terminal changing, as when a window is dragged in desktop windowing. Before, it stayed at the old place until the host wrote output.
+
 ## 0.8.1 - 2026-11-16
 
 No changes that apps or their users can notice: the release carries changes to the tests and the fuzz targets only.
