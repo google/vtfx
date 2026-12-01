@@ -20,6 +20,7 @@ package com.google.vtfx.compose
 
 import android.graphics.Matrix
 import android.view.View
+import android.view.ViewTreeObserver
 import android.view.inputmethod.CursorAnchorInfo
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputMethodManager
@@ -44,6 +45,8 @@ internal class GridGeometry(
 /**
  * Sends `CursorAnchorInfo` to the IME, so that it can place its candidate window at the composing
  * text (docs/design/ime-contract.md section 7).
+ *
+ * Called on the main thread.
  */
 internal class CursorAnchorReporter(
     private val view: View,
@@ -54,11 +57,28 @@ internal class CursorAnchorReporter(
     private val zoom: () -> GridZoom,
 ) {
     private val inputMethodManager = view.context.getSystemService(InputMethodManager::class.java)
+    private val location = IntArray(2)
     private var monitoring = false
+    private var observedTree: ViewTreeObserver? = null
+    private var lastScreenX = 0
+    private var lastScreenY = 0
+
+    private val preDrawListener = ViewTreeObserver.OnPreDrawListener {
+        view.getLocationOnScreen(location)
+        if (location[0] != lastScreenX || location[1] != lastScreenY) send()
+        true
+    }
 
     fun request(mode: Int) {
         monitoring = mode and InputConnection.CURSOR_UPDATE_MONITOR != 0
+        if (monitoring) startWatching() else stopWatching()
         if (mode and InputConnection.CURSOR_UPDATE_IMMEDIATE != 0) send()
+    }
+
+    /** Stops monitoring and removes the pre-draw listener. */
+    fun stop() {
+        monitoring = false
+        stopWatching()
     }
 
     /** Called when the composing text or the terminal cursor changed. */
@@ -66,8 +86,26 @@ internal class CursorAnchorReporter(
         if (monitoring) send()
     }
 
+    private fun startWatching() {
+        if (observedTree != null) return
+        view.getLocationOnScreen(location)
+        lastScreenX = location[0]
+        lastScreenY = location[1]
+        val tree = view.viewTreeObserver
+        tree.addOnPreDrawListener(preDrawListener)
+        observedTree = tree
+    }
+
+    private fun stopWatching() {
+        val tree = observedTree ?: return
+        observedTree = null
+        tree.removeOnPreDrawListener(preDrawListener)
+    }
+
     private fun send() {
         val info = build() ?: return
+        lastScreenX = location[0]
+        lastScreenY = location[1]
         inputMethodManager.updateCursorAnchorInfo(view, info)
     }
 
@@ -83,7 +121,6 @@ internal class CursorAnchorReporter(
             )
         val cursor = session.cursorPosition()
         // Character bounds are in view coordinates; the matrix maps them to the screen.
-        val location = IntArray(2)
         view.getLocationOnScreen(location)
         return session.edit { editor ->
             cursorAnchorInfo(

@@ -92,6 +92,8 @@ internal class TerminalInputView(context: Context) : View(context), InputHost {
         this.display = display
         // The connection edits the previous session until the IME restarts.
         connection = null
+        reporter?.stop()
+        reporter = null
         if (display != null && hasFocus()) display.inputHost = this
         updateSessionFocus()
         inputMethodManager.restartInput(this)
@@ -124,6 +126,7 @@ internal class TerminalInputView(context: Context) : View(context), InputHost {
         val session = display.session
         val directInput = session.directInput
         session.edit { TerminalInputConnection.configure(outAttrs, it, directInput) }
+        reporter?.stop()
         val anchor =
             CursorAnchorReporter(this, session, { metrics }) { GridZoom(display.zoom, display.pan) }
         reporter = anchor
@@ -200,6 +203,7 @@ internal class TerminalInputView(context: Context) : View(context), InputHost {
      * it leaves the composition.
      */
     override fun onDetachedFromWindow() {
+        reporter?.stop()
         windowFocused = false
         keyHandler.reset()
         updateSessionFocus()

@@ -398,6 +398,7 @@ What to tell us: the Gboard version, the device and Android version, and each ro
 | 18: colors set by the host | Agents, judging screenshots | — |
 | 19: selection handles | Agents, with touches from a virtual touchscreen | Whether dragging a handle feels right (19.2, 19.3), judged from a recording |
 | 20: zoom, fling, and the loupe | Agents, with touches from `adb shell input` and a multitouch screen made with `uinput` | Whether the fling and the zoom feel like other apps' (20.1, 20.4), judged from a recording |
+| 21: the candidate window when the terminal moves | Agents, with keys from `adb shell input` and window moves from `adb shell input swipe` | — |
 
 ## 17. Throughput
 
@@ -497,3 +498,14 @@ What to tell us: the device and Android version, a recording of 20.1, 20.3, and 
 Run on the emulator (`vtfx-e2e`, API 37) on 2026-11-03, with touches from `adb shell input` and a pinch from a multitouch screen made with the `uinput` shell command: 20.1 scrolled on after a flick of 400 pixels in 60 ms and showed "Bottom"; 20.3 showed the loupe over the row while the finger was held; 20.4 zoomed about the fingers with the text sharp, and one finger moved the zoomed part to the right and up to the top edge. 20.2, 20.5, and 20.6 were not run, nor 20.7 and 20.8, which came later and need a touchpad and a mouse; no real device was reachable over adb.
 
 Run on a real device (API 36, Gboard) on 2026-11-03 with the sample app at 7362649, and for 20.7 and 20.8 at dd09653 with a log of the pointer events added, with touches from `adb shell input` and, made with the `uinput` shell command, a multitouch screen, a touchpad, and a mouse with Ctrl: 20.1 as expected (a flick of 600 pixels in 60 ms scrolled on to the top); 20.2 as expected (a flick of 200 pixels sent 63 Down keys against 8 for a slow swipe, in `replay less`); 20.3 as expected at 1× and zoomed, with the loupe over the row, also while a handle was dragged; 20.4 as expected, the text sharp at about 3×; 20.5 as expected, the zoomed part moved to the cursor as text was typed, and Gboard showed its suggestions; 20.6 as expected; 20.7: the two-finger swipe scrolled and flung in both directions, but the virtual touchpad's pinch gave no pinch to the app (only the start of a gesture), so the pinch of a real touchpad remains to be checked; 20.8 as expected. Before dd09653, the menu of the last selection stayed over the row during a long press and covered the loupe, and stayed where it was when the display zoomed.
+
+## 21. The candidate window when the terminal moves
+
+Section 7 of [ime-contract.md](design/ime-contract.md). While the IME monitors the cursor, `CursorAnchorReporter` sends `CursorAnchorInfo` again when the terminal moves on the screen without an edit, a redraw, or a zoom, as when the user drags a window in desktop windowing. Robolectric checks that a move sends it, but its windows do not move.
+
+| # | Action | Expected |
+|---|---|---|
+| 21.1 | In desktop windowing, with Gboard's Japanese, type `nihongo` on a hardware keyboard so that the candidates show, then drag the window by its caption | The candidates move with the window; `dumpsys input_method` shows the matrix of the last `CursorAnchorInfo` at the window's new place |
+| 21.2 | Resize the window, close the activity and open it again, and repeat 21.1 | The same, and no crash |
+
+Run on a real desktop device (API 37, Gboard 18.0) on 2026-12-01, with keys from `adb shell input keyboard keyevent` and the window dragged with `adb shell input swipe` on its caption: in 21.1 and 21.2 the matrix moved from (100, 215) to (1000, 735) with the window, and the candidates followed under the composing text, with nothing in the crash log. The build before the view's moves were watched left the matrix at (100, 215) and the candidates at the window's old place.

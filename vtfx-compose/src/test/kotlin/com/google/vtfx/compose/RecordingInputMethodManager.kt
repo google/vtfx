@@ -17,15 +17,16 @@
 package com.google.vtfx.compose
 
 import android.view.View
+import android.view.inputmethod.CursorAnchorInfo
 import android.view.inputmethod.InputMethodManager
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
 import org.robolectric.shadows.ShadowInputMethodManager
 
 /**
- * Records the selections that the app tells the IME with `InputMethodManager.updateSelection`,
- * which Robolectric's shadow drops, and the restarts of the IME's input. Tests that use it name it
- * in their `@Config(shadows = ...)`.
+ * Records the selections (`updateSelection`), `CursorAnchorInfo` updates
+ * (`updateCursorAnchorInfo`), and input restarts (`restartInput`) that the app sends to the IME,
+ * which Robolectric's shadow drops. Tests that use it name it in their `@Config(shadows = ...)`.
  */
 @Implements(InputMethodManager::class)
 class RecordingInputMethodManager : ShadowInputMethodManager() {
@@ -38,6 +39,11 @@ class RecordingInputMethodManager : ShadowInputMethodManager() {
         candidatesEnd: Int,
     ) {
         selections += ReportedSelection(selStart, selEnd, candidatesStart, candidatesEnd)
+    }
+
+    @Implementation
+    protected fun updateCursorAnchorInfo(view: View, cursorAnchorInfo: CursorAnchorInfo) {
+        cursorAnchors += cursorAnchorInfo
     }
 
     @Implementation
@@ -56,6 +62,9 @@ class RecordingInputMethodManager : ShadowInputMethodManager() {
     companion object {
         /** The selections reported, in order. Tests clear it before they use it. */
         @JvmStatic val selections = mutableListOf<ReportedSelection>()
+
+        /** The `CursorAnchorInfo`s reported, in order. Tests clear it before they use it. */
+        @JvmStatic val cursorAnchors = mutableListOf<CursorAnchorInfo>()
 
         /** The number of restarts of the IME's input. Tests set it to 0 before they use it. */
         @JvmStatic var restarts = 0

@@ -21,11 +21,3 @@ For each item, write why it is worth doing, what to do, and when it is done. Kee
 **What.** On a real device with a light terminal background, type on a hardware keyboard and look for a tint over the terminal. If it shows, set `defaultFocusHighlightEnabled = false` in `TerminalInputView`; the terminal's cursor already shows where the focus is.
 
 **Done when.** No highlight shows over the terminal in non-touch mode, with a test that `TerminalInputView` disables it, or the device shows that the platform draws none and the item is dropped.
-
-### 1.13 Tell the IME when the terminal moves on the screen
-
-**Why.** `CursorAnchorReporter` maps the cursor and the composing text to the screen with the view's location at the time it sends, and it sends on the IME's request, on edits, on redraws after output, and on zooming and panning (section 7 of [ime-contract.md](design/ime-contract.md)). When the view moves on the screen without any of these, as when the user drags a window in desktop windowing, or the app's layout moves the terminal without resizing it, the IME keeps placing its candidates at the old place until the host writes something.
-
-**What.** While the IME monitors (`CURSOR_UPDATE_MONITOR`), watch the view's location on the screen (for example with a `ViewTreeObserver.OnPreDrawListener`) and send `CursorAnchorInfo` again when it changes, and not when it stays. Stop watching when the IME stops monitoring or the view is detached. Update section 7 of ime-contract.md.
-
-**Done when.** A test moves the view while the IME monitors and sees `CursorAnchorInfo` sent again with the new location, and none without a move; and on a real device with desktop windowing, Gboard's candidates follow a window dragged during Japanese composition.
