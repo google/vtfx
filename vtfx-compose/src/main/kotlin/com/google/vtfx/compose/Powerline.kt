@@ -26,15 +26,21 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 
 /**
- * Draws the separators of Powerline (U+E0B0 to U+E0B7) and Powerline Extra (U+E0B8 to U+E0BF):
- * triangles, half circles, and diagonals that span the cell, which prompts and status lines put
- * between segments of different backgrounds. Drawn over the whole cell, they meet the backgrounds
- * on either side without a gap, which a font's glyph does only if its metrics match the cell, and
- * they show without a Powerline font. The icons of the same fonts (U+E0A0 to U+E0A3, and U+E0C0 on)
- * are pictures rather than separators, and are left to fonts.
+ * Draws the separators of Powerline (U+E0B0 to U+E0B7) and Powerline Extra (U+E0B8 to U+E0BF,
+ * U+E0D2, U+E0D4, U+E0D6, and U+E0D7): triangles, inverse dividers, trapezoids, half circles, and
+ * diagonals that span the cell, which prompts and status lines put between segments of different
+ * backgrounds. Drawn over the whole cell, they meet the backgrounds on either side without a gap,
+ * which a font's glyph does only if its metrics match the cell, and they show without a Powerline
+ * font. The other icons of these fonts (U+E0A0 to U+E0A3, U+E0C0 to U+E0D1, U+E0D3, and U+E0D5) are
+ * pictures rather than geometric separators, and are left to fonts.
  */
 internal object Powerline {
-    fun isDrawn(codePoint: Int): Boolean = codePoint in 0xE0B0..0xE0BF
+    fun isDrawn(codePoint: Int): Boolean =
+        codePoint in 0xE0B0..0xE0BF ||
+            codePoint == 0xE0D2 ||
+            codePoint == 0xE0D4 ||
+            codePoint == 0xE0D6 ||
+            codePoint == 0xE0D7
 
     /** Reused across calls: the terminal draws on one thread. */
     private val path = Path()
@@ -117,10 +123,115 @@ internal object Powerline {
                 0xE0BF -> drawLine(color, Offset(left, top), Offset(right, bottom), line)
                 0xE0BB,
                 0xE0BD -> drawLine(color, Offset(right, top), Offset(left, bottom), line)
+                // Top and bottom trapezoids with a narrow gap at the vertical middle, flat on the
+                // left (U+E0D2) or right (U+E0D4) edge.
+                0xE0D2 -> drawTrapezoids(color, left, top, right, bottom, mirrored = false)
+                0xE0D4 -> drawTrapezoids(color, left, top, right, bottom, mirrored = true)
+                // Inverse hard dividers: the complements of U+E0B2 (U+E0D6) and U+E0B0 (U+E0D7).
+                0xE0D6 -> drawInverseDivider(color, left, top, right, bottom, mirrored = false)
+                0xE0D7 -> drawInverseDivider(color, left, top, right, bottom, mirrored = true)
                 else -> throw IllegalArgumentException("not a separator: U+%04X".format(codePoint))
             }
         }
     }
+
+    /**
+     * Draws U+E0D2 (flat on the left edge) or U+E0D4 ([mirrored], flat on the right edge): two
+     * trapezoids meeting the top and bottom corners and narrowing toward a gap at the vertical
+     * middle. The slanted sides continue 1 px past the top and bottom edges for the clip to cut.
+     */
+    private fun DrawScope.drawTrapezoids(
+        color: Color,
+        left: Float,
+        top: Float,
+        right: Float,
+        bottom: Float,
+        mirrored: Boolean,
+    ) {
+        val width = right - left
+        val height = bottom - top
+        val middle = top + height / 2
+        val inner = width * TRAPEZOID_INNER_WIDTH
+        val halfGap = maxOf(height * TRAPEZOID_HALF_GAP, 1f)
+        val gapTop = middle - halfGap
+        val gapBottom = middle + halfGap
+        val slopeX = (width - inner) / (gapTop - top)
+        path.reset()
+        if (!mirrored) {
+            val outLeft = left - 1
+            val outerX = right + slopeX
+            val innerX = left + inner
+            path.moveTo(outLeft, top - 1)
+            path.lineTo(outerX, top - 1)
+            path.lineTo(innerX, gapTop)
+            path.lineTo(outLeft, gapTop)
+            path.close()
+            path.moveTo(outLeft, gapBottom)
+            path.lineTo(innerX, gapBottom)
+            path.lineTo(outerX, bottom + 1)
+            path.lineTo(outLeft, bottom + 1)
+            path.close()
+        } else {
+            val outRight = right + 1
+            val outerX = left - slopeX
+            val innerX = right - inner
+            path.moveTo(outerX, top - 1)
+            path.lineTo(outRight, top - 1)
+            path.lineTo(outRight, gapTop)
+            path.lineTo(innerX, gapTop)
+            path.close()
+            path.moveTo(innerX, gapBottom)
+            path.lineTo(outRight, gapBottom)
+            path.lineTo(outRight, bottom + 1)
+            path.lineTo(outerX, bottom + 1)
+            path.close()
+        }
+        drawPath(path, color)
+    }
+
+    /**
+     * Draws U+E0D6 (flat on the left edge, notch from the right edge to the left middle) or U+E0D7
+     * ([mirrored], flat on the right edge, notch from the left edge to the right middle).
+     */
+    private fun DrawScope.drawInverseDivider(
+        color: Color,
+        left: Float,
+        top: Float,
+        right: Float,
+        bottom: Float,
+        mirrored: Boolean,
+    ) {
+        val width = right - left
+        val height = bottom - top
+        val middle = top + height / 2
+        val slopeX = width / (height / 2)
+        path.reset()
+        if (!mirrored) {
+            val outLeft = left - 1
+            val outerX = right + slopeX
+            path.moveTo(outLeft, top - 1)
+            path.lineTo(outerX, top - 1)
+            path.lineTo(left, middle)
+            path.lineTo(outerX, bottom + 1)
+            path.lineTo(outLeft, bottom + 1)
+        } else {
+            val outRight = right + 1
+            val outerX = left - slopeX
+            path.moveTo(outRight, top - 1)
+            path.lineTo(outerX, top - 1)
+            path.lineTo(right, middle)
+            path.lineTo(outerX, bottom + 1)
+            path.lineTo(outRight, bottom + 1)
+        }
+        path.close()
+        drawPath(path, color)
+    }
+
+    /** The narrow width of the trapezoids of U+E0D2 and U+E0D4, as a fraction of the cell width. */
+    private const val TRAPEZOID_INNER_WIDTH = 0.3f
+
+    /** Half the middle gap of U+E0D2 and U+E0D4, as a fraction of the cell height. */
+    private const val TRAPEZOID_HALF_GAP = 0.045f
 
     private fun DrawScope.fillPolygon(
         color: Color,

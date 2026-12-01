@@ -98,6 +98,74 @@ class PowerlineTest {
         assertEquals(List(capture.cellHeight / 2) { BACKGROUND }, capture.middleOfTheLeftEdge())
     }
 
+    @Test
+    fun trapezoidsJoinTheirFlatEdgesWithAMiddleGap() {
+        val capture = capture("\uE0D2\uE0D4")
+        val rowTop =
+            (capture.cellHeight * 2 until capture.bitmap.height).first { y ->
+                capture.bitmap.getPixel(0, y) == FOREGROUND
+            }
+        val rowBottom =
+            (rowTop until capture.bitmap.height).last { y ->
+                capture.bitmap.getPixel(0, y) == FOREGROUND
+            }
+        val rowMiddle = (rowTop + rowBottom) / 2
+        val rightEdge = capture.cellWidth * 2 - 1
+
+        // U+E0D2 is flat on the left edge of cell 0, U+E0D4 on the right edge of cell 1.
+        assertEquals(FOREGROUND, capture.bitmap.getPixel(0, rowTop))
+        assertEquals(FOREGROUND, capture.bitmap.getPixel(0, rowBottom))
+        assertEquals(BACKGROUND, capture.bitmap.getPixel(0, rowMiddle))
+        assertEquals(FOREGROUND, capture.bitmap.getPixel(rightEdge, rowTop))
+        assertEquals(FOREGROUND, capture.bitmap.getPixel(rightEdge, rowBottom))
+        assertEquals(BACKGROUND, capture.bitmap.getPixel(rightEdge, rowMiddle))
+    }
+
+    @Test
+    fun inverseDividersFillTheirFlatEdgesAndNotchTheOppositeMiddle() {
+        // Put a space between U+E0D6 (flat left) and U+E0D7 (flat right) so each cell's edges are
+        // checked independently.
+        val capture = capture("\uE0D6 \uE0D7")
+        val rowTop =
+            (capture.cellHeight * 2 until capture.bitmap.height).first { y ->
+                capture.bitmap.getPixel(0, y) == FOREGROUND
+            }
+        val rowBottom =
+            (rowTop until capture.bitmap.height).last { y ->
+                capture.bitmap.getPixel(0, y) == FOREGROUND
+            }
+        val rowMiddle = (rowTop + rowBottom) / 2
+        val secondCellLeft = capture.cellWidth * 2
+        val secondCellRight = capture.cellWidth * 3 - 1
+
+        assertEquals(FOREGROUND, capture.bitmap.getPixel(0, rowTop))
+        assertEquals(FOREGROUND, capture.bitmap.getPixel(0, rowBottom))
+        assertEquals(BACKGROUND, capture.bitmap.getPixel(capture.cellWidth - 1, rowMiddle))
+        assertEquals(FOREGROUND, capture.bitmap.getPixel(secondCellRight, rowTop))
+        assertEquals(FOREGROUND, capture.bitmap.getPixel(secondCellRight, rowBottom))
+        assertEquals(BACKGROUND, capture.bitmap.getPixel(secondCellLeft, rowMiddle))
+    }
+
+    @Test
+    fun inverseDividersMeetNeighborSegmentBackgrounds() {
+        // U+E0D7 on the left and U+E0D6 on the right of a reverse-video segment form one solid
+        // top and bottom band across the three cells.
+        val capture = capture("\uE0D7\u001b[7m \u001b[m\uE0D6")
+        val rowTop =
+            (capture.cellHeight * 2 until capture.bitmap.height).first { y ->
+                capture.bitmap.getPixel(capture.cellWidth, y) == FOREGROUND
+            }
+        val rowBottom =
+            (rowTop until capture.bitmap.height).last { y ->
+                capture.bitmap.getPixel(capture.cellWidth, y) == FOREGROUND
+            }
+
+        for (x in capture.cellWidth - 1 until 2 * capture.cellWidth + 1) {
+            assertEquals("top edge at x=$x", FOREGROUND, capture.bitmap.getPixel(x, rowTop))
+            assertEquals("bottom edge at x=$x", FOREGROUND, capture.bitmap.getPixel(x, rowBottom))
+        }
+    }
+
     private companion object {
         /** The default foreground of the default style. */
         const val FOREGROUND = 0xFFE5E5E5.toInt()

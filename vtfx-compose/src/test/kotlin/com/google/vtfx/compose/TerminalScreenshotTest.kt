@@ -280,23 +280,30 @@ class TerminalScreenshotTest {
     }
 
     /**
-     * Every separator of Powerline and Powerline Extra, each between cells of other backgrounds,
-     * and a prompt of segments that they join.
+     * Every separator of Powerline and Powerline Extra (U+E0B0 to U+E0BF, U+E0D2, U+E0D4, U+E0D6,
+     * and U+E0D7), each between cells of other backgrounds, and prompts of segments that they join.
      */
     @Test
     fun powerlineSeparators() {
+        val extra = listOf(0xE0D2, 0xE0D4, 0xE0D6, 0xE0D7)
         val separators =
             (0xE0B0..0xE0BF).joinToString(" ") {
                 "\u001b[34;41m" + String(Character.toChars(it)) + "\u001b[m"
             }
+        val extraRow =
+            extra.joinToString(" ") { "\u001b[34;41m" + String(Character.toChars(it)) + "\u001b[m" }
         show(
             output =
                 separators +
+                    "\r\n" +
+                    extraRow +
                     "\r\n\r\n" +
                     "\u001b[30;42m user \u001b[32;44m\uE0B0\u001b[37;44m ~/src \u001b[34;49m\uE0B0\u001b[m " +
                     "\u001b[33m\uE0B6\u001b[30;43m main \u001b[33;49m\uE0B4\u001b[m " +
                     "\u001b[35m\uE0BA\u001b[30;45m 12:00 \u001b[35;49m\uE0BC\u001b[m\r\n" +
-                    "\u001b[30;47m a \uE0B1 b \uE0B1 c \u001b[m\r\n"
+                    "\u001b[30;47m a \uE0B1 b \uE0B1 c \u001b[m " +
+                    "\u001b[36m\uE0D7\u001b[30;46m inv \u001b[36;49m\uE0D6\u001b[m " +
+                    "\u001b[32m\uE0D4\u001b[30;42m trap \u001b[32;49m\uE0D2\u001b[m\r\n"
         )
         composeRule.onRoot().captureRoboImage()
     }
