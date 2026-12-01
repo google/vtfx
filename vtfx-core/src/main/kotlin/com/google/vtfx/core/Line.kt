@@ -52,11 +52,44 @@ internal class Line(columns: Int, style: CellStyle = CellStyle.Default) {
     var anchors: ArrayList<Placement>? = null
         private set
 
+    /**
+     * Incremented whenever the cells or [isWrapped] of this line change, so that [Terminal] can
+     * reuse a [LineSnapshot] when the line has not changed since the previous snapshot.
+     */
+    var version: Long = 0L
+        private set
+
+    /** The snapshot made for [cachedSnapshotVersion], or null if none or invalidated. */
+    private var cachedSnapshot: LineSnapshot? = null
+    private var cachedSnapshotVersion: Long = -1L
+
     /** Whether the text continues on the next line because of autowrap. */
     var isWrapped: Boolean = false
+        set(value) {
+            if (field != value) {
+                field = value
+                markChanged()
+            }
+        }
 
     val columns: Int
         get() = codes.size
+
+    /** Returns the cached snapshot if this line has not changed since it was made, or null. */
+    fun cachedSnapshot(): LineSnapshot? = cachedSnapshot?.takeIf {
+        cachedSnapshotVersion == version
+    }
+
+    /** Stores [snapshot] as the snapshot for the current [version]. */
+    fun cacheSnapshot(snapshot: LineSnapshot) {
+        cachedSnapshot = snapshot
+        cachedSnapshotVersion = version
+    }
+
+    private fun markChanged() {
+        version++
+        if (cachedSnapshot != null) cachedSnapshot = null
+    }
 
     fun isWideHead(column: Int): Boolean = column + 1 < codes.size && codes[column + 1] == WIDE_TAIL
 
@@ -162,6 +195,7 @@ internal class Line(columns: Int, style: CellStyle = CellStyle.Default) {
             array[column] = underlineColor
             if (width == 2) array[column + 1] = underlineColor
         }
+        markChanged()
     }
 
     /** Writes a narrow [codePoint] at [column]: the same as [set] with width 1, for plain text. */
@@ -179,6 +213,7 @@ internal class Line(columns: Int, style: CellStyle = CellStyle.Default) {
             (underlineColors ?: IntArray(codes.size).also { underlineColors = it })[column] =
                 underlineColor
         }
+        markChanged()
     }
 
     /**
@@ -217,6 +252,7 @@ internal class Line(columns: Int, style: CellStyle = CellStyle.Default) {
                 end,
             )
         }
+        markChanged()
     }
 
     /**
@@ -229,6 +265,7 @@ internal class Line(columns: Int, style: CellStyle = CellStyle.Default) {
         if (current.length + Character.charCount(codePoint) > MAX_CLUSTER_LENGTH) return
         val array = clusters ?: arrayOfNulls<String>(codes.size).also { clusters = it }
         array[column] = current + String(Character.toChars(codePoint))
+        markChanged()
     }
 
     /**
@@ -237,6 +274,7 @@ internal class Line(columns: Int, style: CellStyle = CellStyle.Default) {
      */
     fun makeWide(column: Int, codePoint: Int) {
         breakWide(column + 1, CellStyle(styles[column]).erased())
+        markChanged()
         val text = textAt(column) ?: return
         val array = clusters ?: arrayOfNulls<String>(codes.size).also { clusters = it }
         array[column] = text + String(Character.toChars(codePoint))
@@ -324,6 +362,7 @@ internal class Line(columns: Int, style: CellStyle = CellStyle.Default) {
         breakWide(from, style)
         breakWide(end - 1, style)
         fillBlank(from, end, style)
+        markChanged()
     }
 
     /**
@@ -345,6 +384,7 @@ internal class Line(columns: Int, style: CellStyle = CellStyle.Default) {
         // The cells to fill still hold their values from before the shift, so they are filled
         // without breakWide, which would erase half of a character that has moved.
         fillBlank(column, column + n, style)
+        markChanged()
     }
 
     /**
@@ -358,6 +398,7 @@ internal class Line(columns: Int, style: CellStyle = CellStyle.Default) {
         shift(column + n, column, codes.size - column - n)
         // As in insertBlanks: the cells to fill still hold their values from before the shift.
         fillBlank(codes.size - n, codes.size, style)
+        markChanged()
     }
 
     /**
@@ -376,6 +417,7 @@ internal class Line(columns: Int, style: CellStyle = CellStyle.Default) {
         this.links = links?.copyOf(codes.size)
         this.underlineColors = underlineColors?.copyOf(codes.size)
         anchors = placements
+        markChanged()
     }
 
     fun clear(style: CellStyle) {
@@ -385,6 +427,7 @@ internal class Line(columns: Int, style: CellStyle = CellStyle.Default) {
         links = null
         underlineColors = null
         isWrapped = false
+        markChanged()
     }
 
     fun copy(): Line {

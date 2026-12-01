@@ -33,7 +33,7 @@ Rules common to calls of callbacks, listeners, and interfaces the app implements
 | Module | Type | Category and conventions |
 |---|---|---|
 | vtfx-core | `Terminal` | Not thread-safe. `TerminalEventListener` is called on the same thread within `write`, and must not call `Terminal` (detected). |
-| vtfx-core | Values such as `TerminalSnapshot`, `KeyStroke`, `Hyperlink`, `LinkPattern`, `TerminalLimits` | Immutable. |
+| vtfx-core | Values such as `TerminalSnapshot`, `LineSnapshot`, `KeyStroke`, `Hyperlink`, `LinkPattern`, `TerminalLimits` | Immutable. Unchanged `LineSnapshot`s are shared across snapshots; `Terminal` caches them on its lines under the caller's serialization, and `LineSnapshot`'s cached content hash is an atomic `Int` write of a deterministic value, so sharing them across threads is safe. |
 | vtfx-input | `ImeEditor` | Not thread-safe. `Listener` is called on the same thread within the editing call. `TerminalSession` serializes the calls with its state lock (section 2.2). |
 | vtfx-gate | `HostWriter` | Thread-safe. Calls `HostConnection.write` holding a lock for serialization. |
 | vtfx-gate | `TerminalGate`, `GatePolicy` | `TerminalGate` has no state of its own and is thread-safe if its dependencies are. `GatePolicy` is immutable. |

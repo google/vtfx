@@ -124,14 +124,28 @@ internal constructor(
         line.endsWithWidePadding(next.line)
 
     /**
+     * Cached result of [contentHashCode], or 0 if not computed yet (or if the hash is 0). Safe to
+     * read and write from any thread without synchronization because the line is immutable and Int
+     * writes are atomic, as in `java.lang.String.hashCode`.
+     */
+    private var cachedHashCode: Int = 0
+
+    /**
      * Whether [other] shows the same cells (characters, styles, underline colors, and hyperlinks),
      * for a display that keeps what it drew for each line. Hyperlinks are compared by id, which is
      * only meaningful within one terminal.
      */
-    public fun contentEquals(other: LineSnapshot): Boolean = line.contentEquals(other.line)
+    public fun contentEquals(other: LineSnapshot): Boolean =
+        this === other || line.contentEquals(other.line)
 
     /** A hash consistent with [contentEquals]. */
-    public fun contentHashCode(): Int = line.contentHashCode()
+    public fun contentHashCode(): Int {
+        val cached = cachedHashCode
+        if (cached != 0) return cached
+        val hash = line.contentHashCode()
+        if (hash != 0) cachedHashCode = hash
+        return hash
+    }
 
     override fun toString(): String = "LineSnapshot(${text()})"
 }

@@ -44,6 +44,9 @@ internal class Scrollback(val capacity: Int) {
     /** Returns the line at [index], 0 being the oldest, as a new [Line] of its original width. */
     operator fun get(index: Int): Line = lines[index].expand()
 
+    /** Whether the line at [index] continues onto the next line by autowrap. */
+    fun isWrapped(index: Int): Boolean = lines[index].isWrapped
+
     /**
      * The value of [pushes] when the oldest line was pushed: the line pushed when [pushes] was `n`
      * is at index `n - firstSerial`. Image placements in the scrollback keep that number.

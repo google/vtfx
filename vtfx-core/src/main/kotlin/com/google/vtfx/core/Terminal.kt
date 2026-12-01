@@ -185,14 +185,19 @@ public class Terminal(
         var textRows = 0
         while (line < screenLine && (line - firstLine < minLines || textRows > 0)) {
             val index = (line - oldestLine).toInt()
-            val snapshot = lineSnapshot(emulator.scrollback[index].resized(emulator.columns))
+            val expanded = emulator.scrollback[index]
+            val snapshot =
+                lineSnapshot(
+                    if (expanded.columns == emulator.columns) expanded
+                    else expanded.resized(emulator.columns)
+                )
             lines += snapshot
             textRows =
                 if (snapshot.isWrapped && textRows + 1 < MAX_SEARCH_TEXT_ROWS) textRows + 1 else 0
             line++
         }
         val isComplete = line == screenLine
-        if (isComplete) for (row in 0 until screen.rows) lines += lineSnapshot(screen[row].copy())
+        if (isComplete) for (row in 0 until screen.rows) lines += screenLineSnapshot(screen[row])
         return SearchLines(
             generation = lineGeneration(),
             firstLine = firstLine,
@@ -219,26 +224,33 @@ public class Terminal(
         val lines = List(screen.rows) { lineAt(first + it, scrollbackSize) }
         // The rows of the display's first and last lines that autowrap joins to them beyond it, up
         // to a screen each way.
-        val linesAbove = ArrayDeque<LineSnapshot>()
         var above = first - 1
-        while (above >= 0 && linesAbove.size < screen.rows) {
-            val line = lineAt(above, scrollbackSize)
-            if (!line.isWrapped) break
-            linesAbove.addFirst(line)
+        var linesAboveDeque: ArrayDeque<LineSnapshot>? = null
+        while (
+            above >= 0 &&
+                (linesAboveDeque?.size ?: 0) < screen.rows &&
+                isWrappedAt(above, scrollbackSize)
+        ) {
+            (linesAboveDeque ?: ArrayDeque<LineSnapshot>().also { linesAboveDeque = it }).addFirst(
+                lineAt(above, scrollbackSize)
+            )
             above--
         }
+        val linesAbove = linesAboveDeque?.toList() ?: emptyList()
         val isCutAbove =
-            linesAbove.size == screen.rows && above >= 0 && lineAt(above, scrollbackSize).isWrapped
-        val linesBelow = mutableListOf<LineSnapshot>()
+            linesAbove.size == screen.rows && above >= 0 && isWrappedAt(above, scrollbackSize)
         var below = first + screen.rows
+        var linesBelowList: MutableList<LineSnapshot>? = null
         while (
             below < lineCount &&
-                linesBelow.size < screen.rows &&
-                (linesBelow.lastOrNull() ?: lines.last()).isWrapped
+                (linesBelowList?.size ?: 0) < screen.rows &&
+                (linesBelowList?.lastOrNull() ?: lines.last()).isWrapped
         ) {
-            linesBelow += lineAt(below, scrollbackSize)
+            (linesBelowList ?: ArrayList<LineSnapshot>().also { linesBelowList = it }) +=
+                lineAt(below, scrollbackSize)
             below++
         }
+        val linesBelow = linesBelowList ?: emptyList()
         // The last row is marked as wrapped without a row after it where autowrap stays on the
         // bottom row below the scroll region, so the line goes on only if there is one.
         val isCutBelow = below < lineCount && (linesBelow.lastOrNull() ?: lines.last()).isWrapped
@@ -253,7 +265,7 @@ public class Terminal(
             firstLine = emulator.scrollback.pushes - offset,
             generation = lineGeneration(),
             lines = lines,
-            linesAbove = linesAbove.toList(),
+            linesAbove = linesAbove,
             linesBelow = linesBelow,
             isCutAbove = isCutAbove,
             isCutBelow = isCutBelow,
@@ -308,6 +320,7 @@ public class Terminal(
      * rows from its top.
      */
     private fun imagePlacements(offset: Int): List<ImagePlacement> {
+        if (emulator.layer.placementCount == 0) return emptyList()
         // Each placement with its row from the top of the snapshot.
         val shown = ArrayList<Pair<Placement, Int>>()
         emulator.layer.forEachAnchored { placement, row ->
@@ -376,16 +389,35 @@ public class Terminal(
         emulator.scrollback.generation * 2 + if (emulator.isAlternateScreen) 1 else 0
 
     /**
+     * Whether line [index] among the [scrollbackSize] lines of the scrollback shown, followed by
+     * the screen's rows, continues onto the next line by autowrap.
+     */
+    private fun isWrappedAt(index: Int, scrollbackSize: Int): Boolean =
+        if (index < scrollbackSize) emulator.scrollback.isWrapped(index)
+        else emulator.screen[index - scrollbackSize].isWrapped
+
+    /**
      * Returns a copy of line [index] among the [scrollbackSize] lines of the scrollback shown,
      * followed by the screen's rows.
      */
     private fun lineAt(index: Int, scrollbackSize: Int): LineSnapshot =
         if (index < scrollbackSize) {
             // Lines in the scrollback may be narrower or wider after a resize.
-            lineSnapshot(emulator.scrollback[index].resized(emulator.columns))
+            val line = emulator.scrollback[index]
+            lineSnapshot(
+                if (line.columns == emulator.columns) line else line.resized(emulator.columns)
+            )
         } else {
-            lineSnapshot(emulator.screen[index - scrollbackSize].copy())
+            screenLineSnapshot(emulator.screen[index - scrollbackSize])
         }
+
+    /** Returns the cached [LineSnapshot] of [line], or copies [line] and caches it. */
+    private fun screenLineSnapshot(line: Line): LineSnapshot {
+        line.cachedSnapshot()?.let {
+            return it
+        }
+        return lineSnapshot(line.copy()).also { line.cacheSnapshot(it) }
+    }
 
     /** Wraps [line], which must already be a fresh copy, in a [LineSnapshot]. */
     private fun lineSnapshot(line: Line): LineSnapshot {
