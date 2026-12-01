@@ -3,6 +3,12 @@
 This file lists the notable changes of each release of vtfx, newest first.
 Versions follow Semantic Versioning; before 1.0, any release may break compatibility ([topic 2 of docs/decisions/0087](docs/decisions/0087-public-api.md)).
 
+## 0.9.1 - Unreleased
+
+### Fixed
+
+- `vtfx-compose`: The app no longer crashes with `IllegalStateException` ("This ViewTreeObserver is not alive") when the IME asks for cursor updates while the terminal's input view is out of the window and the view then comes back, as when Compose moves it. Before, the request also left a listener on the window that kept the view and its session.
+
 ## 0.9.0 - 2026-12-01
 
 ### Changed
