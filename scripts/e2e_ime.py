@@ -25,10 +25,10 @@ keyboards through its settings screen, since the emulator boots from a snapshot 
 
 On anything but an emulator with the Pixel 7 AVD's screen (a device reached over adb, even one
 with the same screen size), the keys are found from the keyboard's touchable region, without the
-navigation bar that the IME draws under the keys with gesture navigation (layouts_for() in
-run_scenarios.py), and the keyboard's language is
-told by what reaches the host after typing "a" and Enter, since Gboard does not report it in the
-settings on every Android version.
+navigation bar that covers its bottom — drawn by the IME with gesture navigation, or by the system
+with three-button navigation on recent Android versions (`layouts_for()` in run_scenarios.py) — and
+the keyboard's language is told by what reaches the host after typing "a" and Enter, since Gboard
+does not report it in the settings on every Android version.
 
 Usage: e2e_ime.py [--serial SERIAL] [--report PATH] [--skip-build] [CASE_GLOB ...]
 
@@ -221,9 +221,56 @@ def ime_navigation_bar(serial):
     return height, x if shown else None
 
 
+def system_navigation_bar_window(windows, region):
+    """The visible system navigation bar window in `dumpsys window windows` that overlaps the
+    bottom of `region`, as (overlap height, (left, top, right, bottom), package), or None.
+
+    With three-button navigation on recent Android versions, the IME does not draw its own
+    navigation bar (`mImeDrawsImeNavBar=false`), yet the InputMethod touchable region still extends
+    under the system's navigation bar window (e.g. the launcher's Taskbar)."""
+    r_left, r_top, r_right, r_bottom = region
+    for block in re.split(r"(?m)^\s*Window #\d+ ", windows)[1:]:
+        if not re.search(r"\bty=NAVIGATION_BAR\b", block) or "isVisible=true" not in block:
+            continue
+        display = re.search(r"\bmDisplayId=(\d+)", block)
+        if display and display.group(1) != "0":
+            continue
+        frame_match = re.search(r"\bframe=\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]", block)
+        pkg_match = re.search(r"\bpackage=(\S+)", block)
+        if not frame_match or not pkg_match:
+            continue
+        left, top, right, bottom = (int(v) for v in frame_match.groups())
+        if top <= 0 or left >= r_right or right <= r_left:
+            continue
+        overlap = min(r_bottom, bottom) - max(r_top, top)
+        if overlap > 0 and bottom >= r_bottom:
+            return overlap, (left, top, right, bottom), pkg_match.group(1)
+    return None
+
+
+def system_ime_switcher(serial, package, frame):
+    """The center (x, y) on screen of the visible IME switcher button in the system navigation bar
+    drawn by `package` (e.g. the launcher's Taskbar), from `dumpsys activity service`, or None if
+    not shown."""
+    dump = adb(serial, "shell", "dumpsys", "activity", "service", package, check=False)
+    match = re.search(
+        r"\{[0-9a-f]+ V[^}]*:id/ime_switcher\}=Rect\((-?\d+),\s*(-?\d+)\s*-\s*(-?\d+),\s*(-?\d+)\)",
+        dump,
+    )
+    if not match:
+        return None
+    left, top, right, bottom = (int(v) for v in match.groups())
+    if right <= left or bottom <= top:
+        return None
+    offsets = re.findall(r"mWindowOffset=\[(-?\d+),\s*(-?\d+)\]", dump[:match.start()])
+    ox, oy = (int(offsets[-1][0]), int(offsets[-1][1])) if offsets else (0, 0)
+    return frame[0] + ox + (left + right) // 2, frame[1] + oy + (top + bottom) // 2
+
+
 def keyboard_region(serial):
-    """The touchable region of the software keyboard, (left, top, right, bottom), and the IME's
-    navigation bar (ime_navigation_bar()), once the keyboard shows.
+    """The touchable region of the software keyboard, (left, top, right, bottom), the height of
+    the navigation bar covering its bottom (0 if none), and the center (x, y) of the IME switcher
+    button in that bar (or None), once the keyboard shows.
 
     The region holds only the bar while the keyboard is hidden, and grows while the keyboard slides
     in; it is taken when it is taller than the bar and has not changed since it was last read."""
@@ -233,9 +280,17 @@ def keyboard_region(serial):
         match = re.search(r"Window\{\S+ u0 InputMethod\}:.*?touchable region=SkRegion\(\((\d+),(\d+),(\d+),(\d+)\)\)",
                           windows, re.S)
         region = tuple(int(v) for v in match.groups()) if match else None
-        bar = ime_navigation_bar(serial)
-        if region and region == last and region[3] - region[1] > (bar[0] if bar else 0):
-            return region, bar
+        ime_bar = ime_navigation_bar(serial)
+        sys_bar = system_navigation_bar_window(windows, region) if ime_bar is None and region else None
+        bar_height = ime_bar[0] if ime_bar else (sys_bar[0] if sys_bar else 0)
+        if region and region == last and region[3] - region[1] > bar_height:
+            if ime_bar:
+                switcher = (ime_bar[1], region[3] - bar_height // 2) if ime_bar[1] is not None else None
+            elif sys_bar:
+                switcher = system_ime_switcher(serial, sys_bar[2], sys_bar[1])
+            else:
+                switcher = None
+            return region, bar_height, switcher
         last = region
         time.sleep(0.5)
     raise RuntimeError(f"the software keyboard did not show; its last touchable region was {last}")
@@ -254,13 +309,11 @@ def adapt_to_device(serial, scenarios):
     adb(serial, "shell", "am", "start", "-S", "-W", "-n", ACTIVITY, "--ez", "logHostInput", "true")
     time.sleep(2)
     scenarios.tap(terminal_tap)
-    (left, top, right, bottom), bar = keyboard_region(serial)
-    bar_height, switcher_x = bar or (0, None)
+    (left, top, right, bottom), bar_height, switcher = keyboard_region(serial)
     keys_bottom = bottom - bar_height
-    switcher = (switcher_x, bottom - bar_height // 2) if switcher_x is not None else None
     scenarios.LAYOUTS = scenarios.layouts_for(left, top, right, keys_bottom, switcher)
     print(f"Keyboard region {(left, top, right, bottom)} on a {width}x{height} screen, "
-          f"IME navigation bar {bar_height} high, IME switcher at {switcher}")
+          f"navigation bar {bar_height} high, IME switcher at {switcher}")
 
     def language():
         """Types "a" and Enter, and tells the language by what reaches the host."""

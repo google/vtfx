@@ -6,13 +6,13 @@ For each item, write why it is worth doing, what to do, and when it is done. Kee
 
 ## 1. Items
 
-### 1.8 Find Gboard's keys with three-button navigation on recent Android versions
+### 1.8 Run the IME e2e with three-button navigation on a device
 
-**Why.** `scripts/e2e_ime.py --serial` finds the keys from the keyboard's touchable region, leaving out the navigation bar that the IME draws with gesture navigation (section 8 of [testing.md](design/testing.md)). On a real device with Android 17 and Gboard 17.2.3 switched to three-button navigation, the keyboard's touchable region (`(0, 1466, 1080, 2424)`) also covered the system's navigation bar, which the IME does not draw (`mImeDrawsImeNavBar=false`), and the language key was a globe at the right end of that bar, drawn by the launcher's taskbar window, with no language key in Gboard's bottom row. So the bottom row of keys computed there falls in the navigation bar, as it did with gesture navigation before; the cases were not run.
+**Why.** With three-button navigation on recent Android versions (Android 17 with Gboard 17.2.3, and API 36 with Gboard 15.1), the IME does not draw its navigation bar (`mImeDrawsImeNavBar=false`), the keyboard's touchable region also covers the system's navigation bar, and the language key is a globe in that bar, drawn by the launcher's taskbar window. `scripts/e2e_ime.py --serial` now takes the system's bar off the region and finds its IME switcher in the launcher's dump (section 8 of [testing.md](design/testing.md)), written from the dumps of a real device (API 36), whose adb connection dropped before the script ran its cases there.
 
-**What.** Take the height of the system's navigation bar (the `navigationBars` insets in `dumpsys window`, or the frame of the window that draws it) off the region when it overlaps the keyboard, and find where the IME switcher button of that bar is, from a dump that gives its views or from where the platform places it. Keep the gesture navigation path and the emulator working.
+**What.** On a device with three-button navigation, run `e2e_ime.py --serial` and fix what fails; then run it with gesture navigation, and on the emulator, to check that they still work.
 
-**Done when.** `e2e_ime.py --serial` runs its cases on a device with three-button navigation on Android 17, and section 8 of testing.md says how the keys are found there.
+**Done when.** `e2e_ime.py --serial` runs its cases on a device with three-button navigation and on one with gesture navigation.
 
 ### 1.10 Hide the platform's default focus highlight on `TerminalInputView`
 

@@ -73,6 +73,43 @@ DUMP_LTWH = """\
 """
 
 
+# Parts of `dumpsys window windows` and `dumpsys activity service` on a real device (API 36) with
+# three-button navigation and three languages: `mImeDrawsImeNavBar=false`, the InputMethod touchable
+# region covers the launcher's Taskbar window, and the Taskbar draws the IME switcher button.
+WINDOWS_THREE_BUTTON = """\
+  Window #0 Window{6e42834 u0 ScreenDecorOverlayBottom}:
+    mDisplayId=0 mOwnerUid=10246 package=com.android.systemui
+    mAttrs={(0,0)(fillxwrap) gr=BOTTOM ty=NAVIGATION_BAR_PANEL fmt=TRANSLUCENT}
+    Frames: parent=[0,0][1080,2424] display=[0,0][1080,2424] frame=[0,2361][1080,2424]
+    isVisible=true
+  Window #3 Window{404499d u0 Taskbar}:
+    mDisplayId=0 mSession=Session{bcbd4db 5558:u0a10235}
+    mOwnerUid=10235 showForAllUsers=true package=com.google.android.apps.nexuslauncher appop=NONE
+    mAttrs={(0,0)(fillx126) gr=BOTTOM CENTER_VERTICAL ty=NAVIGATION_BAR fmt=TRANSLUCENT}
+    Frames: parent=[0,0][1080,2424] display=[0,0][1080,2424] frame=[0,2298][1080,2424] last=[0,2298][1080,2424]
+    isVisible=true
+  Window #7 Window{d4099bb u0 InputMethod}:
+    mDisplayId=0
+    touchable region=SkRegion((0,1466,1080,2424))
+    Frames: parent=[0,173][1080,2424] display=[0,173][1080,2424] frame=[0,173][1080,2424]
+    isVisible=true
+"""
+
+TASKBAR_SERVICE = """\
+    TaskbarManager:
+      Taskbar at display 0:
+        TaskbarActivityContext:
+          mNavMode=THREE_BUTTONS
+          mImeDrawsImeNavBar=false
+          NavbarButtonsViewController:
+            mState=FLAG_IME_SWITCHER_BUTTON_VISIBLE|FLAG_IME_VISIBLE|FLAG_BACK_DISMISS_IME
+            NearestTouchFrame:
+              mWindowOffset=[0, 0]
+              mIsVertical=false
+              mTouchableRegions={android.widget.ImageView{407f7f7 V.ED..CL. ........ 1,5-180,121 #7f0a00b9 app:id/back}=Rect(181, 5 - 396, 121), android.widget.ImageView{e9960cd V.ED..CL. ........ 538,5-717,121 #7f0a02ee app:id/recent_apps}=Rect(681, 5 - 898, 121), android.widget.ImageView{4fc0664 V.ED..CL. ........ 254,5-464,121 #7f0a01de app:id/home}=Rect(397, 5 - 680, 121), android.widget.ImageView{e5add82 V.ED..CL. ........ 0,0-89,126 #7f0a0204 app:id/ime_switcher}=Rect(899, 0 - 945, 126), android.widget.ImageView{ba1c93 IFED..C.. ......I. 0,0-89,126 #7f0a001c app:id/accessibility_button}=Rect(944, 0 - 1080, 126)}
+"""
+
+
 def navigation_bar(dump):
     with mock.patch.object(e2e_ime, "adb", return_value=dump):
         return e2e_ime.ime_navigation_bar("SERIAL")
@@ -92,6 +129,112 @@ class ImeNavigationBarTest(unittest.TestCase):
     def test_bar_without_its_two_buttons_is_rejected(self):
         with self.assertRaises(RuntimeError):
             navigation_bar(DUMP_POS.replace("KeyButtonView", "View", 1))
+
+
+class SystemNavigationBarTest(unittest.TestCase):
+    def test_overlapping_taskbar_window_is_subtracted_from_bottom(self):
+        self.assertEqual(
+            e2e_ime.system_navigation_bar_window(WINDOWS_THREE_BUTTON, (0, 1466, 1080, 2424)),
+            (126, (0, 2298, 1080, 2424), "com.google.android.apps.nexuslauncher"),
+        )
+
+    def test_non_overlapping_navigation_bar_returns_none(self):
+        # Older Android releases place the InputMethod touchable region above the navigation bar.
+        self.assertIsNone(
+            e2e_ime.system_navigation_bar_window(WINDOWS_THREE_BUTTON, (0, 1466, 1080, 2298)),
+        )
+
+    def test_navigation_bar_panel_and_hidden_or_other_display_bars_are_ignored(self):
+        hidden = WINDOWS_THREE_BUTTON.replace(
+            "frame=[0,2298][1080,2424] last=[0,2298][1080,2424]\n    isVisible=true",
+            "frame=[0,2298][1080,2424] last=[0,2298][1080,2424]\n    isVisible=false",
+        )
+        self.assertIsNone(e2e_ime.system_navigation_bar_window(hidden, (0, 1466, 1080, 2424)))
+        other_display = WINDOWS_THREE_BUTTON.replace("mDisplayId=0 mSession", "mDisplayId=1 mSession")
+        self.assertIsNone(e2e_ime.system_navigation_bar_window(other_display, (0, 1466, 1080, 2424)))
+
+    def test_system_ime_switcher_center_is_mapped_to_screen(self):
+        with mock.patch.object(e2e_ime, "adb", return_value=TASKBAR_SERVICE):
+            self.assertEqual(
+                e2e_ime.system_ime_switcher("SERIAL", "com.google.android.apps.nexuslauncher", (0, 2298, 1080, 2424)),
+                (922, 2361),
+            )
+
+    def test_system_ime_switcher_adds_window_offset(self):
+        shifted = TASKBAR_SERVICE.replace("mWindowOffset=[0, 0]", "mWindowOffset=[10, 4]")
+        with mock.patch.object(e2e_ime, "adb", return_value=shifted):
+            self.assertEqual(
+                e2e_ime.system_ime_switcher("SERIAL", "com.google.android.apps.nexuslauncher", (0, 2298, 1080, 2424)),
+                (932, 2365),
+            )
+
+    def test_hidden_or_missing_system_ime_switcher_is_none(self):
+        invisible = TASKBAR_SERVICE.replace("e5add82 V.ED..CL.", "e5add82 IFED..CL.")
+        with mock.patch.object(e2e_ime, "adb", return_value=invisible):
+            self.assertIsNone(
+                e2e_ime.system_ime_switcher("SERIAL", "com.google.android.apps.nexuslauncher", (0, 2298, 1080, 2424)),
+            )
+        with mock.patch.object(e2e_ime, "adb", return_value=""):
+            self.assertIsNone(
+                e2e_ime.system_ime_switcher("SERIAL", "com.android.systemui", (0, 2298, 1080, 2424)),
+            )
+
+
+class KeyboardRegionTest(unittest.TestCase):
+    def test_three_button_navigation_waits_for_keys_above_system_bar(self):
+        bar_only = WINDOWS_THREE_BUTTON.replace("SkRegion((0,1466,1080,2424))", "SkRegion((0,2298,1080,2424))")
+        no_ime_bar = DUMP_POS.replace("mImeDrawsImeNavBar=true", "mImeDrawsImeNavBar=false")
+        windows_seq = iter([bar_only, bar_only, WINDOWS_THREE_BUTTON, WINDOWS_THREE_BUTTON])
+
+        def fake_adb(serial, *args, **kwargs):
+            if args == ("shell", "dumpsys", "window", "windows"):
+                return next(windows_seq)
+            if args == ("shell", "dumpsys", "input_method"):
+                return no_ime_bar
+            if args == ("shell", "dumpsys", "activity", "service", "com.google.android.apps.nexuslauncher"):
+                return TASKBAR_SERVICE
+            raise AssertionError(f"unexpected adb call: {args}")
+
+        with mock.patch.object(e2e_ime, "adb", side_effect=fake_adb), mock.patch.object(e2e_ime.time, "sleep"):
+            self.assertEqual(
+                e2e_ime.keyboard_region("SERIAL"),
+                ((0, 1466, 1080, 2424), 126, (922, 2361)),
+            )
+
+    def test_gesture_navigation_uses_ime_bar_without_querying_service(self):
+        calls = []
+
+        def fake_adb(serial, *args, **kwargs):
+            calls.append(args)
+            if args == ("shell", "dumpsys", "window", "windows"):
+                return WINDOWS_THREE_BUTTON
+            if args == ("shell", "dumpsys", "input_method"):
+                return DUMP_POS
+            raise AssertionError(f"unexpected adb call: {args}")
+
+        with mock.patch.object(e2e_ime, "adb", side_effect=fake_adb), mock.patch.object(e2e_ime.time, "sleep"):
+            self.assertEqual(
+                e2e_ime.keyboard_region("SERIAL"),
+                ((0, 1466, 1080, 2424), 126, (897, 2361)),
+            )
+        self.assertFalse(any("service" in c for c in calls))
+
+    def test_older_three_button_navigation_keeps_full_region_when_no_overlap(self):
+        no_overlap = WINDOWS_THREE_BUTTON.replace("SkRegion((0,1466,1080,2424))", "SkRegion((0,1466,1080,2298))")
+        no_ime_bar = DUMP_POS.replace("mImeDrawsImeNavBar=true", "mImeDrawsImeNavBar=false")
+
+        def fake_adb(serial, *args, **kwargs):
+            if args == ("shell", "dumpsys", "window", "windows"):
+                return no_overlap
+            if args == ("shell", "dumpsys", "input_method"):
+                return no_ime_bar
+            raise AssertionError(f"unexpected adb call: {args}")
+
+        with mock.patch.object(e2e_ime, "adb", side_effect=fake_adb), mock.patch.object(e2e_ime.time, "sleep"):
+            self.assertEqual(
+                e2e_ime.keyboard_region("SERIAL"),
+                ((0, 1466, 1080, 2298), 0, None),
+            )
 
 
 class LayoutsForTest(unittest.TestCase):
