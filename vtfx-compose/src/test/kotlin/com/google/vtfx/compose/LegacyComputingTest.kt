@@ -29,6 +29,8 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import com.google.vtfx.session.TerminalSession
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -126,9 +128,146 @@ class LegacyComputingTest {
         assertEquals(UPPER_LEFT_SEXTANT_PIXELS, cursorPixelsLeftOver("\uD83E\uDF3B"))
     }
 
+    @Test
+    fun picturesAndUnassignedLegacyPointsAreLeftToFonts() {
+        for (cp in 0x1FBB0..0x1FBCD) {
+            assertFalse("U+%05X should be left to fonts".format(cp), LegacyComputing.isDrawn(cp))
+        }
+        for (cp in 0x1FBCE..0x1FBF9) {
+            assertTrue("U+%05X should be drawn".format(cp), LegacyComputing.isDrawn(cp))
+        }
+        for (cp in 0x1FBFA..0x1FBFF) {
+            assertFalse("U+%05X should be left to fonts".format(cp), LegacyComputing.isDrawn(cp))
+        }
+    }
+
+    @Test
+    fun thirdBlocksJoinAcrossRowsWithoutSeams() {
+        // Row 0 measures cell size; rows 2..4 stack U+1FBCE (left 2/3) and U+1FBCF (left 1/3).
+        val bitmap =
+            capture(
+                TerminalSession({}),
+                "\u001b[?25l\u001b[7m \u001b[m\r\n\r\n" +
+                    "\uD83E\uDFCE \uD83E\uDFCF\r\n" +
+                    "\uD83E\uDFCE \uD83E\uDFCF\r\n" +
+                    "\uD83E\uDFCE \uD83E\uDFCF",
+            )
+        val cellWidth = (0 until bitmap.width).first { bitmap.getPixel(it, 0) != FOREGROUND }
+        val cellHeight = (0 until bitmap.height).first { bitmap.getPixel(0, it) != FOREGROUND }
+        val startY = 2 * cellHeight + 2
+        val endY = 5 * cellHeight - 2
+
+        // Unbroken vertical column across all three rows for both U+1FBCE and U+1FBCF.
+        for (y in startY..endY) {
+            assertEquals("U+1FBCE at y=$y", FOREGROUND, bitmap.getPixel(1, y))
+            assertEquals("U+1FBCF at y=$y", FOREGROUND, bitmap.getPixel(2 * cellWidth + 1, y))
+        }
+        // U+1FBCE covers the middle of the cell width; U+1FBCF stops before it.
+        assertEquals(FOREGROUND, bitmap.getPixel(cellWidth / 2, startY))
+        assertEquals(BACKGROUND, bitmap.getPixel(2 * cellWidth + cellWidth / 2, startY))
+    }
+
+    @Test
+    fun centeredQuarterBlocksJoinAcrossRowsAndColumns() {
+        // U+1FBE5 above U+1FBE4 joins vertically; U+1FBE7 left of U+1FBE6 joins horizontally.
+        val bitmap =
+            capture(
+                TerminalSession({}),
+                "\u001b[?25l\u001b[7m \u001b[m\r\n\r\n" +
+                    "\uD83E\uDFE5 \uD83E\uDFE7\uD83E\uDFE6\r\n" +
+                    "\uD83E\uDFE4",
+            )
+        val cellWidth = (0 until bitmap.width).first { bitmap.getPixel(it, 0) != FOREGROUND }
+        val cellHeight = (0 until bitmap.height).first { bitmap.getPixel(0, it) != FOREGROUND }
+        val midX = cellWidth / 2
+        val row2MidY = 2 * cellHeight + cellHeight / 2
+        val row3MidY = 3 * cellHeight + cellHeight / 2
+
+        for (y in row2MidY + 1 until row3MidY) {
+            assertEquals("vertical join at y=$y", FOREGROUND, bitmap.getPixel(midX, y))
+        }
+        for (x in 2 * cellWidth + cellWidth / 2 + 1 until 3 * cellWidth + cellWidth / 2) {
+            assertEquals("horizontal join at x=$x", FOREGROUND, bitmap.getPixel(x, row2MidY))
+        }
+    }
+
+    @Test
+    fun justifiedQuarterCirclesMeetAtTheSharedCorner() {
+        // 2x2 circle: 1FBEE 1FBED over 1FBEC 1FBEF meets at (cellWidth, 3 * cellHeight).
+        val bitmap =
+            capture(
+                TerminalSession({}),
+                "\u001b[?25l\u001b[7m \u001b[m\r\n\r\n" +
+                    "\uD83E\uDFEE\uD83E\uDFED\r\n" +
+                    "\uD83E\uDFEC\uD83E\uDFEF",
+            )
+        val cellWidth = (0 until bitmap.width).first { bitmap.getPixel(it, 0) != FOREGROUND }
+        val cellHeight = (0 until bitmap.height).first { bitmap.getPixel(0, it) != FOREGROUND }
+        val cornerY = 3 * cellHeight
+
+        for (dy in -2..2) {
+            for (dx in -2..2) {
+                assertEquals(
+                    "shared center ($dx, $dy)",
+                    FOREGROUND,
+                    bitmap.getPixel(cellWidth + dx, cornerY + dy),
+                )
+            }
+        }
+    }
+
+    @Test
+    fun cellDiagonalsMeetAtTheSharedEdge() {
+        // U+1FBD0 (middle right to lower left) + U+1FBD1 (upper right to middle left) meet at
+        // the middle of the vertical boundary between columns 0 and 1.
+        val bitmap =
+            capture(
+                TerminalSession({}),
+                "\u001b[?25l\u001b[7m \u001b[m\r\n\r\n\uD83E\uDFD0\uD83E\uDFD1",
+            )
+        val cellWidth = (0 until bitmap.width).first { bitmap.getPixel(it, 0) != FOREGROUND }
+        val cellHeight = (0 until bitmap.height).first { bitmap.getPixel(0, it) != FOREGROUND }
+        val midY = 2 * cellHeight + cellHeight / 2
+
+        assertTrue(
+            "left of join should have ink",
+            (-1..1).any { bitmap.getPixel(cellWidth - 1, midY + it) != BACKGROUND },
+        )
+        assertTrue(
+            "right of join should have ink",
+            (-1..1).any { bitmap.getPixel(cellWidth, midY + it) != BACKGROUND },
+        )
+    }
+
+    @Test
+    fun segmentedDigitsDrawTenDistinctGlyphs() {
+        val digits = (0x1FBF0..0x1FBF9).joinToString("") { String(Character.toChars(it)) }
+        val bitmap = capture(TerminalSession({}), "\u001b[?25l\u001b[7m \u001b[m\r\n\r\n$digits")
+        val cellWidth = (0 until bitmap.width).first { bitmap.getPixel(it, 0) != FOREGROUND }
+        val cellHeight = (0 until bitmap.height).first { bitmap.getPixel(0, it) != FOREGROUND }
+        val patterns =
+            (0 until 10).map { i ->
+                val x0 = i * cellWidth
+                val y0 = 2 * cellHeight
+                buildString {
+                    for (y in y0 until y0 + cellHeight) {
+                        for (x in x0 until x0 + cellWidth) {
+                            append(if (bitmap.getPixel(x, y) != BACKGROUND) '#' else '.')
+                        }
+                    }
+                }
+            }
+
+        assertTrue("every digit should draw ink", patterns.all { '#' in it })
+        assertEquals("all ten digits should be distinct", 10, patterns.toSet().size)
+    }
+
     private companion object {
         /** The default foreground of the default style. */
         const val FOREGROUND = 0xFFE5E5E5.toInt()
+
+        /** The default background of the default style. */
+        const val BACKGROUND = 0xFF000000.toInt()
 
         /** The pixels of a sixth of a cell at the test's density. */
         const val UPPER_LEFT_SEXTANT_PIXELS = 20

@@ -363,6 +363,41 @@ class TerminalScreenshotTest {
     }
 
     /**
+     * The rest of Symbols for Legacy Computing drawn by `LegacyComputing` (U+1FBCE to U+1FBF9):
+     * third blocks, cell diagonals, justified half and quarter circles, centered quarter blocks,
+     * and segmented digits 0 to 9; below them, pairs and 2 by 2 groups showing their joins across
+     * rows and columns.
+     */
+    @Test
+    fun symbolsForLegacyComputingRest() {
+        fun text(codePoints: Iterable<Int>) =
+            codePoints.joinToString("") { String(Character.toChars(it)) }
+        fun spaced(codePoints: Iterable<Int>) =
+            codePoints.joinToString(" ") { String(Character.toChars(it)) }
+        val row1 = spaced(0x1FBCE..0x1FBDF)
+        val row2 = spaced(0x1FBE0..0x1FBEF)
+        val digits = text(0x1FBF0..0x1FBF9)
+        // Joins across columns and rows: two-cell diagonals, joined circles, quarter blocks, and
+        // third blocks stacked across two rows.
+        val joinTop =
+            text(
+                listOf(0x1FBD0, 0x1FBD1, 0x20, 0x1FBD2, 0x1FBD3, 0x20, 0x1FBD4, 0x20, 0x1FBD6) +
+                    listOf(0x20, 0x1FBE2, 0x20, 0x1FBE1, 0x1FBE3, 0x20, 0x1FBEA, 0x20) +
+                    listOf(0x1FBE9, 0x1FBEB, 0x20, 0x1FBEE, 0x1FBED, 0x20, 0x1FBE5, 0x20) +
+                    listOf(0x1FBE7, 0x1FBE6, 0x20, 0x1FBCE, 0x20, 0x1FBCF)
+            )
+        val joinBottom =
+            text(
+                listOf(0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x1FBD5, 0x20, 0x1FBD7) +
+                    listOf(0x20, 0x1FBE0, 0x20, 0x20, 0x20, 0x20, 0x1FBE8, 0x20) +
+                    listOf(0x20, 0x20, 0x20, 0x1FBEC, 0x1FBEF, 0x20, 0x1FBE4, 0x20) +
+                    listOf(0x20, 0x20, 0x20, 0x1FBCE, 0x20, 0x1FBCF)
+            )
+        show(output = "\u001b[?25l$row1\r\n$row2\r\n$digits\r\n\r\n$joinTop\r\n$joinBottom")
+        composeRule.onRoot().captureRoboImage()
+    }
+
+    /**
      * The progress bar and spinner characters U+EE00 to U+EE0B, one apart, then bars at 0%, 50%,
      * and 100%, each segments joined into one outlined bar, and the spinner frames in order.
      */
