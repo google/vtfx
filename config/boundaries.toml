@@ -403,6 +403,10 @@ members = [
     "android/view/View.onKeyUp",
     "android/view/View.onWindowFocusChanged",
     "android/view/View.requestFocus",
+    # Out of touch mode, the platform's default focus highlight would tint the terminal through a
+    # background that is not opaque; the cursor shows the focus (docs/design/compose-input.md
+    # section 7.1).
+    "android/view/View.setDefaultFocusHighlightEnabled",
     "android/view/View.setFocusable",
     "android/view/View.setFocusableInTouchMode",
     "android/view/View.setImportantForAccessibility",
