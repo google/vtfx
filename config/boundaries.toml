@@ -395,6 +395,9 @@ members = [
     "android/view/View.getWidth",
     "android/view/View.hasFocus",
     "android/view/View.hasWindowFocus",
+    # Watching the input view's position only while it is attached, so that the listener is never
+    # added to a floating ViewTreeObserver (docs/design/ime-contract.md section 7).
+    "android/view/View.isAttachedToWindow",
     "android/view/View.isFocused",
     "android/view/View.onAttachedToWindow",
     "android/view/View.onDetachedFromWindow",

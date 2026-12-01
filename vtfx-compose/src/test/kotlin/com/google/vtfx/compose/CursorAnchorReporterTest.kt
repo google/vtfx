@@ -195,6 +195,26 @@ class CursorAnchorReporterTest {
     }
 
     @Test
+    fun monitorRequestWhileDetachedDoesNotWatchAfterReattach() {
+        // The IME's request can arrive after the view left the window and before the input
+        // method manager closes the connection.
+        val input = connect()
+        (view.parent as ViewGroup).removeView(view)
+        input.requestCursorUpdates(InputConnection.CURSOR_UPDATE_MONITOR)
+
+        container.addView(view)
+        view.layout(0, 0, 100, 100)
+        moveBy(10, 20)
+        view.viewTreeObserver.dispatchOnPreDraw()
+        assertEquals(0, RecordingInputMethodManager.cursorAnchors.size)
+
+        input.closeConnection()
+        moveBy(30, 40)
+        view.viewTreeObserver.dispatchOnPreDraw()
+        assertEquals(0, RecordingInputMethodManager.cursorAnchors.size)
+    }
+
+    @Test
     fun recreatingTheInputConnectionStopsThePreviousReporter() {
         val first = connect()
         first.requestCursorUpdates(InputConnection.CURSOR_UPDATE_MONITOR)

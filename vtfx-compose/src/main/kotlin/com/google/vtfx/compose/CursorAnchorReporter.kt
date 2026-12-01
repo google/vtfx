@@ -87,7 +87,11 @@ internal class CursorAnchorReporter(
     }
 
     private fun startWatching() {
-        if (observedTree != null) return
+        // Detached, the view has a floating observer, which dies when the view attaches and merges
+        // it into the window's, so the listener could no longer be removed. The request arrived
+        // before the input method manager closed the connection; the IME asks the next one again.
+        // Watching only while attached keeps observedTree alive: onDetachedFromWindow() stops.
+        if (observedTree != null || !view.isAttachedToWindow) return
         view.getLocationOnScreen(location)
         lastScreenX = location[0]
         lastScreenY = location[1]
