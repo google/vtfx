@@ -6,14 +6,6 @@ For each item, write why it is worth doing, what to do, and when it is done. Kee
 
 ## 1. Items
 
-### 1.5 Type the characters of AltGr on hardware keyboards
-
-**Why.** `KeyEventHandler` takes the character of a key from `KeyEvent.getUnicodeChar` with every Alt bit of the meta state removed, and sends Alt as a modifier (section 7.1 of [compose-input.md](design/compose-input.md)). On layouts that type characters with AltGr, the right Alt, such as German or French, AltGr+Q should type `@`, but sends `ESC q`. Robolectric's virtual key character map has no AltGr, so only a real device with such a layout shows it; the human owner is getting one. It matters only for keys that the IME does not consume and passes to the view.
-
-**What.** On the device, check what AltGr+Q on a German layout and AltGr+2 on a French layout send, with Gboard and with no IME consuming the keys. If it is `ESC` and the base character, treat `META_ALT_RIGHT_ON` as AltGr: take the character with the right Alt kept in the meta state, and when it differs from the one without, send it as text without Alt, as xterm and the platform's text fields do. Left Alt stays a modifier. Update section 7.1 and record the choice in a decision.
-
-**Done when.** A test of `KeyEventHandler` with a key character map that has AltGr covers it, the device sends `@` for AltGr+Q on a German layout, and section 7.1 says how AltGr is told from Alt.
-
 ### 1.8 Find Gboard's keys with three-button navigation on recent Android versions
 
 **Why.** `scripts/e2e_ime.py --serial` finds the keys from the keyboard's touchable region, leaving out the navigation bar that the IME draws with gesture navigation (section 8 of [testing.md](design/testing.md)). On a real device with Android 17 and Gboard 17.2.3 switched to three-button navigation, the keyboard's touchable region (`(0, 1466, 1080, 2424)`) also covered the system's navigation bar, which the IME does not draw (`mImeDrawsImeNavBar=false`), and the language key was a globe at the right end of that bar, drawn by the launcher's taskbar window, with no language key in Gboard's bottom row. So the bottom row of keys computed there falls in the navigation bar, as it did with gesture navigation before; the cases were not run.

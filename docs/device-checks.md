@@ -92,17 +92,23 @@ If `0b` appears in 3.1.1 and no toast appears, the IME received the key before `
 
 ### 3.2 AltGr
 
-`KeyEventHandler` sends Alt as an ESC prefix and does not distinguish right Alt. Characters typed with AltGr (right Alt) may be sent as ESC and a character instead of the character. If they are, the fix is to prefer the character when the layout produces one with right Alt.
+Section 7.1 of [compose-input.md](design/compose-input.md), [decisions/0105](decisions/0105-altgr.md). When right Alt (`META_ALT_RIGHT_ON`) is held without left Alt, Ctrl, or Meta and produces a different character (or combining accent) in the layout's key character map, `KeyEventHandler` sends that character as text without Alt (or routes an AltGr combining accent, such as French `AltGr+2` for dead tilde, into dead-key composition). Keys without a distinct AltGr character and left Alt stay Alt-modified (`ESC` prefix).
 
-In Settings → System → Keyboard → Physical keyboard, set the layout to German.
+In Settings → System → Keyboard → Physical keyboard, set the layout to German (rows 3.2.1–3.2.3) or French (rows 3.2.4–3.2.7).
 
 | # | Action | Expected | If it is a bug |
 |---|---|---|---|
-| 3.2.1 | `AltGr+Q` | `40` (`@`) | `1b71` (ESC q) |
-| 3.2.2 | `AltGr+7` | `7b` (`{`) | `1b37` or similar |
-| 3.2.3 | Left `Alt+Q` | `1b71` (ESC q; the default behavior of Alt) | — |
+| 3.2.1 | German: `AltGr+Q` | `40` (`@`) | `1b71` (ESC q) |
+| 3.2.2 | German: `AltGr+7` | `7b` (`{`) | `1b37` or similar |
+| 3.2.3 | German: Left `Alt+Q` | `1b71` (ESC q; the default behavior of Alt) | — |
+| 3.2.4 | French: `AltGr+0` | `40` (`@`) | `1bc3a0` (ESC à) |
+| 3.2.5 | French: `AltGr+3` | `23` (`#`) | `1b22` (ESC `"`) |
+| 3.2.6 | French: `AltGr+2` then `n` | `c3b1` (`ñ`; Android's French layout maps `AltGr+2` to dead tilde) | `1bc3a9` (ESC é) then `6e` |
+| 3.2.7 | French: Left `Alt+2` | `1bc3a9` (ESC é) | — |
 
-`scripts/device_checks.py` runs these rows with a virtual USB keyboard whose layout it sets to German. On a Pixel XL (Android 10, Gboard 18.4), on 2026-10-26, all three rows were as expected, but not through `KeyEventHandler`: with Latin input, Gboard takes the keys of AltGr and commits the characters of the layout itself (`@`, `{`, and `€` for `AltGr+E`). With Japanese input, Gboard takes them too, and nothing reaches the host before it commits. With a US layout, `AltGr+Q` reaches the app and is sent as `1b71`, as Alt is. From Android 14, the layout of a physical keyboard is chosen on other screens of Settings, which the script does not drive yet, so 3.2 was not run on the Pixel 8. What remains is an IME that passes the keys of AltGr to the app, where `KeyEventHandler` would send ESC and the key without AltGr; no such IME was available.
+`scripts/device_checks.py` runs rows 3.2.1–3.2.3 with a virtual USB keyboard whose layout it sets to German. On a Pixel XL (Android 10, Gboard 18.4), on 2026-10-26, all three rows were as expected, but not through `KeyEventHandler`: with Latin input, Gboard takes the keys of AltGr and commits the characters of the layout itself (`@`, `{`, and `€` for `AltGr+E`). With Japanese input, Gboard takes them too, and nothing reaches the host before it commits. With a US layout, `AltGr+Q` reaches the app and is sent as `1b71`, as Alt is. From Android 14, the layout of a physical keyboard is chosen on other screens of Settings, which the script does not drive yet, so 3.2 was not run on the Pixel 8.
+
+On a real desktop device (API 37, Gboard 18.0.3), on 2026-12-01, with uhid virtual USB keyboards made through `hid -` whose German and French layouts were set per IME subtype in Physical keyboard settings: with Gboard (English US subtype), all rows 3.2.1–3.2.7 and German `AltGr+E` (`e282ac`, `€`) were as expected (Gboard consumes the keys itself). With an IME that does not consume keys (a minimal pass-through test IME, not in the repository), before [decisions/0105](decisions/0105-altgr.md) `KeyEventHandler` sent `1b71`, `1b37`, `1b65`, `1bc3a0`, `1b22`, and `1bc3a9` `6e`; with the AltGr handling of 0105, all rows 3.2.1–3.2.7 and German `AltGr+E` (`e282ac`), German `AltGr+A` (`1b61`, no AltGr character), German `Ctrl+AltGr+Q` (`1b11`), and French `AltGr+2` twice (`cb9c`) and `AltGr+2` then Space (`7e`) passed through `KeyEventHandler`.
 
 ### 3.3 Dead keys
 

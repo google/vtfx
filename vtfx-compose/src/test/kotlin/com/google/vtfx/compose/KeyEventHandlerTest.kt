@@ -396,10 +396,128 @@ class KeyEventHandlerTest {
         assertEquals("\u001b[233;3u", harness.take())
     }
 
+    @Test
+    @Config(shadows = [DeadKeyCharacterMap::class])
+    fun altGrSendsLayoutCharacterWithoutAlt() {
+        val harness = Harness()
+
+        assertTrue(harness.press(KeyEvent.KEYCODE_Q, ALT_GR, scanCode = 16))
+        assertTrue(harness.release(KeyEvent.KEYCODE_Q, ALT_GR, scanCode = 16))
+        assertEquals("@", harness.take())
+        assertEquals(
+            KeyStroke.Character('@'.code, none, '@'.code, null),
+            key(KeyEvent.KEYCODE_Q, ALT_GR, scanCode = 16),
+        )
+
+        assertTrue(harness.press(KeyEvent.KEYCODE_7, ALT_GR, scanCode = 8))
+        assertEquals("{", harness.take())
+
+        assertTrue(harness.press(KeyEvent.KEYCODE_E, ALT_GR, scanCode = 18))
+        assertEquals("€", harness.take())
+
+        assertTrue(harness.press(KeyEvent.KEYCODE_Q, SHIFT or ALT_GR, scanCode = 16))
+        assertEquals("Ω", harness.take())
+    }
+
+    @Test
+    @Config(shadows = [DeadKeyCharacterMap::class])
+    fun altGrDeadKeyComposesWithFollowingCharacter() {
+        val harness = Harness()
+
+        assertNull(key(KeyEvent.KEYCODE_2, ALT_GR))
+        assertTrue(harness.press(KeyEvent.KEYCODE_2, ALT_GR))
+        assertTrue(harness.release(KeyEvent.KEYCODE_2, ALT_GR))
+        assertEquals("", harness.take())
+        assertTrue(harness.press(KeyEvent.KEYCODE_N))
+        assertEquals("ñ", harness.take())
+
+        assertTrue(harness.press(KeyEvent.KEYCODE_2, ALT_GR))
+        assertTrue(harness.release(KeyEvent.KEYCODE_2, ALT_GR))
+        assertTrue(harness.press(KeyEvent.KEYCODE_2, ALT_GR))
+        assertEquals("˜", harness.take())
+
+        assertTrue(harness.press(KeyEvent.KEYCODE_2, ALT_GR))
+        assertTrue(harness.release(KeyEvent.KEYCODE_2, ALT_GR))
+        assertTrue(harness.press(KeyEvent.KEYCODE_X))
+        assertEquals("˜x", harness.take())
+    }
+
+    @Test
+    @Config(shadows = [DeadKeyCharacterMap::class])
+    fun leftAltStaysModifierOnAltGrKeys() {
+        val harness = Harness()
+
+        assertTrue(harness.press(KeyEvent.KEYCODE_Q, ALT, scanCode = 16))
+        assertEquals("\u001bq", harness.take())
+
+        assertTrue(harness.press(KeyEvent.KEYCODE_7, ALT, scanCode = 8))
+        assertEquals("\u001b7", harness.take())
+    }
+
+    @Test
+    @Config(shadows = [DeadKeyCharacterMap::class])
+    fun altGrOnKeyWithoutAltGrCharacterKeepsAltModifier() {
+        val harness = Harness()
+
+        assertTrue(harness.press(KeyEvent.KEYCODE_EQUALS))
+        assertTrue(harness.press(KeyEvent.KEYCODE_A, ALT_GR, scanCode = 30))
+        assertEquals("\u001ba", harness.take())
+
+        // The pending dead-key accent was dropped because AltGr+A acted as Alt+A.
+        assertTrue(harness.press(KeyEvent.KEYCODE_E))
+        assertEquals("e", harness.take())
+    }
+
+    @Test
+    @Config(shadows = [DeadKeyCharacterMap::class])
+    fun ctrlMetaAndLeftAltWithAltGrKeepModifiers() {
+        val harness = Harness()
+
+        assertTrue(harness.press(KeyEvent.KEYCODE_Q, CTRL or ALT_GR, scanCode = 16))
+        assertEquals("\u001b\u0011", harness.take())
+
+        // Windows-style Ctrl+LeftAlt is not AltGr on Android.
+        assertTrue(harness.press(KeyEvent.KEYCODE_Q, CTRL or ALT, scanCode = 16))
+        assertEquals("\u001b\u0011", harness.take())
+
+        assertTrue(harness.press(KeyEvent.KEYCODE_Q, META or ALT_GR, scanCode = 16))
+        assertEquals("\u001bq", harness.take())
+
+        assertTrue(harness.press(KeyEvent.KEYCODE_Q, ALT or ALT_GR, scanCode = 16))
+        assertEquals("\u001bq", harness.take())
+    }
+
+    @Test
+    @Config(shadows = [DeadKeyCharacterMap::class])
+    fun kittyKeyboardProtocolSendsAltGrCharacterAsText() {
+        val harness = Harness()
+        harness.session.feed("\u001b[>5u".toByteArray())
+
+        assertTrue(harness.press(KeyEvent.KEYCODE_Q, ALT_GR, scanCode = 16))
+        assertEquals("@", harness.take())
+
+        assertTrue(harness.press(KeyEvent.KEYCODE_Q, SHIFT or ALT_GR, scanCode = 16))
+        assertEquals("Ω", harness.take())
+
+        assertTrue(harness.press(KeyEvent.KEYCODE_2, ALT_GR))
+        assertTrue(harness.press(KeyEvent.KEYCODE_N, scanCode = 49))
+        assertEquals("ñ", harness.take())
+
+        // Ctrl+AltGr keeps Ctrl+Alt and reports the base key.
+        assertTrue(harness.press(KeyEvent.KEYCODE_Q, CTRL or ALT_GR, scanCode = 16))
+        assertEquals("\u001b[113;7u", harness.take())
+
+        // Sticky Ctrl applies to the AltGr character itself, matching IME commits.
+        harness.session.stickyModifiers = KeyModifiers.of(ctrl = true)
+        assertTrue(harness.press(KeyEvent.KEYCODE_Q, ALT_GR, scanCode = 16))
+        assertEquals("\u001b[64;5u", harness.take())
+    }
+
     private companion object {
         const val SHIFT = KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON
         const val CTRL = KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON
         const val ALT = KeyEvent.META_ALT_ON or KeyEvent.META_ALT_LEFT_ON
+        const val ALT_GR = KeyEvent.META_ALT_ON or KeyEvent.META_ALT_RIGHT_ON
         const val META = KeyEvent.META_META_ON or KeyEvent.META_META_LEFT_ON
         val none = KeyModifiers.None
         val shift = KeyModifiers.of(shift = true)

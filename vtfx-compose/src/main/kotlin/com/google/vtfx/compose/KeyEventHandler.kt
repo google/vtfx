@@ -31,7 +31,7 @@ import com.google.vtfx.session.TerminalSession
  * (docs/design/ime-contract.md section 6.3, docs/design/compose-input.md section 7.1).
  *
  * One instance belongs to each [TerminalInputView] and keeps the pending accent of dead-key
- * composition (docs/decisions/0104).
+ * composition (docs/decisions/0104, docs/decisions/0105).
  */
 internal class KeyEventHandler {
     /**
@@ -62,8 +62,10 @@ internal class KeyEventHandler {
             }
             return true
         }
-        val hasNonShiftModifier = modifiers.ctrl || modifiers.alt || modifiers.meta
-        val unicode = unicodeOf(event)
+        val resolved = resolveCharacter(event, modifiers)
+        val hasNonShiftModifier =
+            resolved.modifiers.ctrl || resolved.modifiers.alt || resolved.modifiers.meta
+        val unicode = resolved.unicode
         if (unicode == 0) {
             if (down && hasNonShiftModifier) pendingAccent = 0
             return false
@@ -81,9 +83,9 @@ internal class KeyEventHandler {
         if (down) {
             if (hasNonShiftModifier) {
                 pendingAccent = 0
-                session.edit { it.onKeyDown(characterStroke(event, unicode, modifiers)) }
+                session.edit { it.onKeyDown(strokeFor(event, resolved)) }
             } else {
-                handleCharacter(session, event, unicode, modifiers)
+                handleCharacter(session, event, resolved)
             }
         }
         return true
@@ -96,11 +98,11 @@ internal class KeyEventHandler {
             previous == accent -> {
                 if (repeatCount > 0) return
                 pendingAccent = 0
-                session.edit { it.onKeyDown(composedStroke(accent)) }
+                session.edit { it.onKeyDown(textStroke(accent)) }
             }
             else -> {
                 pendingAccent = accent
-                session.edit { it.onKeyDown(composedStroke(previous)) }
+                session.edit { it.onKeyDown(textStroke(previous)) }
             }
         }
     }
@@ -108,28 +110,34 @@ internal class KeyEventHandler {
     private fun handleCharacter(
         session: TerminalSession,
         event: KeyEvent,
-        unicode: Int,
-        modifiers: KeyModifiers,
+        resolved: ResolvedCharacter,
     ) {
         val accent = pendingAccent
         if (accent == 0) {
-            session.edit { it.onKeyDown(characterStroke(event, unicode, modifiers)) }
+            session.edit { it.onKeyDown(strokeFor(event, resolved)) }
             return
         }
         pendingAccent = 0
         // KeyEvent.getDeadChar delegates to KeyCharacterMap.getDeadChar, which casts its second
         // argument to a UTF-16 char; supplementary-plane code points never compose.
-        val composed = if (unicode <= 0xFFFF) KeyEvent.getDeadChar(accent, unicode) else 0
+        val composed =
+            if (resolved.unicode <= 0xFFFF) KeyEvent.getDeadChar(accent, resolved.unicode) else 0
         if (composed != 0) {
-            session.edit { it.onKeyDown(composedStroke(composed)) }
+            session.edit { it.onKeyDown(textStroke(composed)) }
         } else {
-            val next = characterStroke(event, unicode, modifiers)
+            val next = strokeFor(event, resolved)
             session.edit { editor ->
-                editor.onKeyDown(composedStroke(accent))
+                editor.onKeyDown(textStroke(accent))
                 editor.onKeyDown(next)
             }
         }
     }
+
+    private class ResolvedCharacter(
+        val unicode: Int,
+        val modifiers: KeyModifiers,
+        val fromAltGr: Boolean,
+    )
 
     companion object {
         /**
@@ -148,9 +156,10 @@ internal class KeyEventHandler {
             specialKey(event)?.let {
                 return KeyStroke.Special(it, modifiers)
             }
-            val unicode = unicodeOf(event)
+            val resolved = resolveCharacter(event, modifiers)
+            val unicode = resolved.unicode
             if (unicode == 0 || unicode and KeyCharacterMap.COMBINING_ACCENT != 0) return null
-            return characterStroke(event, unicode, modifiers)
+            return strokeFor(event, resolved)
         }
 
         private fun modifiersOf(event: KeyEvent): KeyModifiers =
@@ -171,11 +180,43 @@ internal class KeyEventHandler {
         }
 
         /**
-         * Returns the character (or combining accent) of [event] with Shift applied and Ctrl, Alt,
-         * and Meta removed (docs/decisions/0083).
+         * Resolves the character (or combining accent) of [event] with Shift applied. When right
+         * Alt (AltGr) is held without left Alt, Ctrl, or Meta and produces a different character in
+         * the layout's key character map, that character is taken without Alt
+         * (docs/decisions/0105); otherwise Ctrl, Alt, and Meta are removed from the character
+         * lookup and kept as modifiers (docs/decisions/0083).
          */
-        private fun unicodeOf(event: KeyEvent): Int =
-            event.getUnicodeChar(event.metaState and NON_SHIFT_MODIFIERS.inv())
+        private fun resolveCharacter(event: KeyEvent, modifiers: KeyModifiers): ResolvedCharacter {
+            val baseMeta = event.metaState and NON_SHIFT_MODIFIERS.inv()
+            val baseUnicode = event.getUnicodeChar(baseMeta)
+            val altGrOnly =
+                event.metaState and KeyEvent.META_ALT_RIGHT_ON != 0 &&
+                    event.metaState and KeyEvent.META_ALT_LEFT_ON == 0 &&
+                    !modifiers.ctrl &&
+                    !modifiers.meta
+            if (altGrOnly) {
+                val altGrUnicode = event.getUnicodeChar(baseMeta or ALT_GR_META)
+                if (altGrUnicode != 0 && altGrUnicode != baseUnicode) {
+                    return ResolvedCharacter(
+                        unicode = altGrUnicode,
+                        modifiers = KeyModifiers.None,
+                        fromAltGr = true,
+                    )
+                }
+            }
+            return ResolvedCharacter(
+                unicode = baseUnicode,
+                modifiers = modifiers,
+                fromAltGr = false,
+            )
+        }
+
+        private fun strokeFor(event: KeyEvent, resolved: ResolvedCharacter): KeyStroke.Character =
+            if (resolved.fromAltGr) {
+                textStroke(resolved.unicode)
+            } else {
+                characterStroke(event, resolved.unicode, resolved.modifiers)
+            }
 
         private fun characterStroke(
             event: KeyEvent,
@@ -194,10 +235,10 @@ internal class KeyEventHandler {
         }
 
         /**
-         * A character produced by dead-key composition, which comes from a sequence of keys rather
-         * than a single physical key (docs/decisions/0104).
+         * A character sent as plain text without modifiers or a base-layout key, used for dead-key
+         * composition (docs/decisions/0104) and AltGr characters (docs/decisions/0105).
          */
-        private fun composedStroke(codePoint: Int): KeyStroke.Character =
+        private fun textStroke(codePoint: Int): KeyStroke.Character =
             KeyStroke.Character(
                 codePoint,
                 KeyModifiers.None,
@@ -207,6 +248,8 @@ internal class KeyEventHandler {
 
         private const val NON_SHIFT_MODIFIERS =
             KeyEvent.META_CTRL_MASK or KeyEvent.META_ALT_MASK or KeyEvent.META_META_MASK
+
+        private const val ALT_GR_META = KeyEvent.META_ALT_ON or KeyEvent.META_ALT_RIGHT_ON
 
         /**
          * The keys of a US PC-101 keyboard without modifiers, by the Linux scan codes that Android
