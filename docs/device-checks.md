@@ -439,7 +439,7 @@ Checked on a Pixel 9 (Android 15) on 2026-10-28: 18.1 and 18.2 as expected, judg
 
 ## 19. Selection handles
 
-Section 14 of [compose-input.md](design/compose-input.md), [decisions/0097](decisions/0097-selection-handles.md). The handles are popups that move with the finger. Robolectric checks what a drag selects (`SelectionHandlesTest`) and the look (`TerminalScreenshotTest.selectionHandles`), but its windows do not move; on a device, the popup's window moves while the finger drags it, and the finger's position must still follow the finger.
+Section 14 of [compose-input.md](design/compose-input.md), [decisions/0097](decisions/0097-selection-handles.md). The handles are popups that move with the finger. Robolectric checks what a drag selects and that each handle's popup sets system gesture exclusion (`SelectionHandlesTest`) and the look (`TerminalScreenshotTest.selectionHandles`), but its windows do not move and it does not run the system's edge gesture detector; on a device, the popup's window moves while the finger drags it, the finger's position must still follow the finger, and a drag of a handle at an edge must not trigger Back.
 
 | # | Action | Expected |
 |---|---|---|
@@ -448,10 +448,13 @@ Section 14 of [compose-input.md](design/compose-input.md), [decisions/0097](deci
 | 19.3 | Drag the start handle to the previous row and lift it | The start follows to the previous row; the handle does not pass the end handle when dragged beyond it |
 | 19.4 | Long-press the first column of the last row and drag the end handle | Both handles hang below the terminal, over the key bar, and the end handle can be dragged; the start handle, at the window's left edge, hangs right of its tip |
 | 19.5 | With handles shown, tap the terminal, and select again with a mouse | The handles go on the tap, and a mouse selection shows none |
+| 19.6 | With gesture navigation enabled, select text reaching the window's left edge (first column) and drag the start handle with a finger, then select text reaching the right edge (last column) and drag the end handle | Each drag moves the handle and changes the selection without triggering the system's Back gesture |
 
-What to tell us: the device and Android version, a recording of 19.2 to 19.4, and whether the handle stayed under the finger.
+What to tell us: the device and Android version, a recording of 19.2 to 19.4, whether the handle stayed under the finger, and for 19.6 whether either edge drag triggered Back.
 
 Run on a Pixel 9 (Android 14) on 2026-10-28 with touches injected with `adb shell input touchscreen motionevent`: 19.1 to 19.5 as expected, judged from screenshots, except the mouse of 19.5, which was not attached. Each finger move of three cells moved the end three cells while the popup moved with the handle. Before the menu's rectangle covered the handles, the menu of a long press on the first row went below the row, over the handles; and before handles turned at the window's edge, the start handle of a selection from the first column was outside the window. A human dragged the handles by finger on a Pixel 9 Pro Fold on 2026-10-28, and they worked.
+
+Row 19.6 was run on a real phone (API 36) with gesture navigation on 2026-12-01, with touches injected with `adb shell input swipe` and `input touchscreen motionevent`, which the system's edge gesture detector takes as it takes a finger's: the same swipes from the window's edges, beside and just below the handles, went back. The window manager listed each handle's popup in the display's system gesture exclusion (`dumpsys window displays`), and every drag that started on a handle at either edge moved the selection, with the activity still resumed. The exclusion is the one that Compose's popups set by default (section 14 of [compose-input.md](design/compose-input.md)). Where the grid's columns leave a few pixels at the window's right edge (2 px there), a swipe that starts in those pixels, beside the end handle, still goes back.
 
 ## 20. Zoom, fling, and the loupe
 

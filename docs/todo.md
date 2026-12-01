@@ -22,14 +22,6 @@ For each item, write why it is worth doing, what to do, and when it is done. Kee
 
 **Done when.** `e2e_ime.py --serial` runs its cases on a device with three-button navigation on Android 17, and section 8 of testing.md says how the keys are found there.
 
-### 1.9 Keep the system's back gesture off the selection handles
-
-**Why.** The selection handles hang in popups over the edges of the window (section 14 of [compose-input.md](design/compose-input.md)): the start handle at the window's left edge hangs right of its tip, within about 25 dp of the edge (row 19.4 of [device-checks.md](device-checks.md)), where gesture navigation takes a drag from the edge as Back. vtfx sets no system gesture exclusion, so dragging a handle there may go back instead of moving the selection. Section 19 of device-checks.md was run with injected touches, and whether a finger's drag of a handle at an edge is taken by the back gesture has not been checked.
-
-**What.** Exclude each handle's touch area from system gestures with `Modifier.systemGestureExclusion()` on the handle inside its popup, which is a window of its own, and check that the exclusion reaches the system from a popup. Add a row to section 19 of device-checks.md, and say it in section 14 of compose-input.md.
-
-**Done when.** On a real device with gesture navigation, a finger drags the start handle at the window's left edge and the end handle at its right edge without going back, and section 14 says so.
-
 ### 1.10 Hide the platform's default focus highlight on `TerminalInputView`
 
 **Why.** `TerminalInputView` is a plain `View` without a background, drawn over the terminal's background and under the grid (`Terminal` in `Terminal.kt`), and the grid paints only backgrounds other than the default. When the window leaves touch mode, as on a hardware key press, the platform draws its default focus highlight over a focused view that has no focused state, so it would show over the terminal's default background. It has not been checked on a device.

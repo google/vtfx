@@ -200,7 +200,9 @@ private fun SelectionHandle(
     val currentOnDragEnd by rememberUpdatedState(onDragEnd)
     Popup(
         popupPositionProvider = HandlePosition(pointsRight, tip.round()),
-        // Beyond the window's edges too, as the handle hangs below the last row.
+        // Beyond the window's edges too, as the handle hangs below the last row. This overload
+        // keeps excludeFromSystemGesture on, so the handle's popup window stays out of gesture
+        // navigation's Back swipe at the window's edges.
         properties = PopupProperties(clippingEnabled = false),
     ) {
         Spacer(

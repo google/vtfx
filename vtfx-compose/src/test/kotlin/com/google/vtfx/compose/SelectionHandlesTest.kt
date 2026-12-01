@@ -16,6 +16,7 @@
 
 package com.google.vtfx.compose
 
+import android.view.View
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
@@ -239,6 +240,34 @@ class SelectionHandlesTest {
         longPress(1)
 
         assertTrue(toolbar.menus.single().rect.height > handleHeight)
+    }
+
+    @Test
+    fun startHandle_excludesItsTouchAreaFromSystemGestures() {
+        show("hello world")
+        val handleSize = with(composeRule.density) { HANDLE_SIZE.roundToPx() }
+
+        longPress(1)
+
+        val popup =
+            (composeRule.onNodeWithTag(START_HANDLE_TAG).fetchSemanticsNode().root as View).rootView
+        assertTrue(
+            popup.systemGestureExclusionRects.any { it.contains(0, 0, handleSize, handleSize) }
+        )
+    }
+
+    @Test
+    fun endHandle_excludesItsTouchAreaFromSystemGestures() {
+        show("hello world")
+        val handleSize = with(composeRule.density) { HANDLE_SIZE.roundToPx() }
+
+        longPress(1)
+
+        val popup =
+            (composeRule.onNodeWithTag(END_HANDLE_TAG).fetchSemanticsNode().root as View).rootView
+        assertTrue(
+            popup.systemGestureExclusionRects.any { it.contains(0, 0, handleSize, handleSize) }
+        )
     }
 
     private companion object {
