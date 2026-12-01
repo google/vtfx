@@ -13,11 +13,3 @@ For each item, write why it is worth doing, what to do, and when it is done. Kee
 **What.** On a device with three-button navigation, run `e2e_ime.py --serial` and fix what fails; then run it with gesture navigation, and on the emulator, to check that they still work.
 
 **Done when.** `e2e_ime.py --serial` runs its cases on a device with three-button navigation and on one with gesture navigation.
-
-### 1.10 Hide the platform's default focus highlight on `TerminalInputView`
-
-**Why.** `TerminalInputView` is a plain `View` without a background, drawn over the terminal's background and under the grid (`Terminal` in `Terminal.kt`), and the grid paints only backgrounds other than the default. When the window leaves touch mode, as on a hardware key press, the platform draws its default focus highlight over a focused view that has no focused state, so it would show over the terminal's default background. It has not been checked on a device.
-
-**What.** On a real device with a light terminal background, type on a hardware keyboard and look for a tint over the terminal. If it shows, set `defaultFocusHighlightEnabled = false` in `TerminalInputView`; the terminal's cursor already shows where the focus is.
-
-**Done when.** No highlight shows over the terminal in non-touch mode, with a test that `TerminalInputView` disables it, or the device shows that the platform draws none and the item is dropped.

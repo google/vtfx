@@ -77,6 +77,10 @@ internal class TerminalInputView(context: Context) : View(context), InputHost {
     init {
         isFocusable = true
         isFocusableInTouchMode = true
+        // Out of touch mode, the platform would draw its default focus highlight over this view,
+        // which has no focused state. The grid's opaque background covers it today, but not a
+        // translucent one, and the terminal's cursor already shows where the focus is.
+        defaultFocusHighlightEnabled = false
         // The rows over this view expose the text to accessibility services (docs/decisions/0085).
         // This view only connects the IME; exposed, it would cover the rows and take a screen
         // reader's touches.

@@ -95,6 +95,11 @@ class TerminalInputViewTest {
     }
 
     @Test
+    fun thePlatformDrawsNoDefaultFocusHighlight() {
+        assertFalse(view.defaultFocusHighlightEnabled)
+    }
+
+    @Test
     fun losingTheWindowFocusReportsFocusOutAndResetsTheIme() {
         val input = focusAndType(first)
         view.dispatchWindowFocusChanged(false)
