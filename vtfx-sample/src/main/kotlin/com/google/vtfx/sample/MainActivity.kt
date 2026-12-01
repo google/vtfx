@@ -84,6 +84,9 @@ class MainActivity : ComponentActivity() {
             val directory = File(getExternalFilesDir(null), ThroughputBenchmark.DIRECTORY)
             ThroughputBenchmark(directory, options.workload, options.seconds).start()
         }
+        if (options.snapshot && savedInstanceState == null) {
+            SnapshotBenchmark(options.seconds).start()
+        }
         // The locale of Han glyphs, such as "ja", for checking them on a device in another
         // language.
         val locale = options.locale?.let { LocaleList(it) }

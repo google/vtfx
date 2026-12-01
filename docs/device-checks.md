@@ -18,7 +18,7 @@ adb -s SERIAL install -r vtfx-sample/build/outputs/apk/debug/vtfx-sample-debug.a
 
 The sample app is a terminal connected to a fake host (a small shell that echoes input). `help` lists the commands. The extra key bar (Esc, Tab, Ctrl, Alt, arrows, Direct, Find) is shown only while the software keyboard is shown.
 
-The extras that can be passed at startup are as follows. The activity is exported and any app could pass them, so only a debuggable build takes `logHostInput`, and only a debuggable build or the benchmark build (section 5) takes `benchmark` and `throughput` ([decisions/0089](decisions/0089-performance.md)).
+The extras that can be passed at startup are as follows. The activity is exported and any app could pass them, so only a debuggable build takes `logHostInput`, and only a debuggable build or the benchmark build (section 5) takes `benchmark`, `throughput`, and `snapshot` ([decisions/0089](decisions/0089-performance.md)).
 
 | extra | Meaning |
 |---|---|
@@ -26,6 +26,7 @@ The extras that can be passed at startup are as follows. The activity is exporte
 | `--es locale ja` | The locale for Han glyphs (`TerminalStyle.locale`) |
 | `--ez benchmark true` | Runs the rendering benchmark |
 | `--ez throughput true` | Runs the throughput benchmark (section 17); `--es workload NAME` measures only that workload, and `--es seconds N` measures each for N seconds instead of 3 |
+| `--ez snapshot true` | Runs the snapshot benchmark (`VtfxSnapshotBenchmark`: `unchanged`, `oneLine`, `scroll`, and `allLines` on 120 × 40 colored text); `--es seconds N` measures each for N seconds instead of 3 |
 
 Watch the bytes that reached the host in another terminal as follows. One line is one send.
 

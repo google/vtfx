@@ -26,9 +26,11 @@ internal class LaunchOptions(
     val benchmark: Boolean,
     /** Whether to run [ThroughputBenchmark]. */
     val throughput: Boolean,
+    /** Whether to run [SnapshotBenchmark]. */
+    val snapshot: Boolean,
     /** The only workload that [ThroughputBenchmark] measures, or null for all of them. */
     val workload: String?,
-    /** How many seconds [ThroughputBenchmark] measures each workload for. */
+    /** How many seconds [ThroughputBenchmark] or [SnapshotBenchmark] measures each case for. */
     val seconds: Double,
     /** A language tag for the locale of Han glyphs, such as "ja", or null. */
     val locale: String?,
@@ -42,6 +44,9 @@ internal class LaunchOptions(
 
         /** A boolean extra that turns on [throughput]. */
         const val EXTRA_THROUGHPUT = "throughput"
+
+        /** A boolean extra that turns on [snapshot]. */
+        const val EXTRA_SNAPSHOT = "snapshot"
 
         /** A string extra for [workload]. */
         const val EXTRA_WORKLOAD = "workload"
@@ -71,6 +76,7 @@ internal class LaunchOptions(
                 logHostInput = debuggable && booleanExtra(EXTRA_LOG_HOST_INPUT),
                 benchmark = (debuggable || profileable) && booleanExtra(EXTRA_BENCHMARK),
                 throughput = (debuggable || profileable) && booleanExtra(EXTRA_THROUGHPUT),
+                snapshot = (debuggable || profileable) && booleanExtra(EXTRA_SNAPSHOT),
                 workload = stringExtra(EXTRA_WORKLOAD),
                 seconds =
                     stringExtra(EXTRA_SECONDS)?.toDoubleOrNull()?.takeIf { it > 0 }

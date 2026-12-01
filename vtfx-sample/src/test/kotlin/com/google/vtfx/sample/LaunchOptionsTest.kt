@@ -26,6 +26,7 @@ class LaunchOptionsTest {
             LaunchOptions.EXTRA_LOG_HOST_INPUT to true,
             LaunchOptions.EXTRA_BENCHMARK to true,
             LaunchOptions.EXTRA_THROUGHPUT to true,
+            LaunchOptions.EXTRA_SNAPSHOT to true,
         )
 
     private val strings = mutableMapOf("locale" to "ja")
@@ -44,6 +45,7 @@ class LaunchOptionsTest {
         assertTrue(options.logHostInput)
         assertTrue(options.benchmark)
         assertTrue(options.throughput)
+        assertTrue(options.snapshot)
         assertEquals("ja", options.locale)
     }
 
@@ -54,6 +56,7 @@ class LaunchOptionsTest {
         assertFalse(options.logHostInput)
         assertFalse(options.benchmark)
         assertFalse(options.throughput)
+        assertFalse(options.snapshot)
         assertEquals("ja", options.locale)
     }
 
@@ -64,6 +67,7 @@ class LaunchOptionsTest {
 
         assertTrue(options.benchmark)
         assertTrue(options.throughput)
+        assertTrue(options.snapshot)
     }
 
     @Test
