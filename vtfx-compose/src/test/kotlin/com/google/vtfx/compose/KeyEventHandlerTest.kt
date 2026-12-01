@@ -21,8 +21,11 @@ import android.view.KeyEvent
 import com.google.vtfx.core.KeyModifiers
 import com.google.vtfx.core.KeyStroke
 import com.google.vtfx.core.TerminalKey
+import com.google.vtfx.session.TerminalSession
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -31,19 +34,69 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [SDK])
 class KeyEventHandlerTest {
-    private fun key(keyCode: Int, metaState: Int = 0, scanCode: Int = 0) =
-        KeyEventHandler.toKeyStroke(
-            KeyEvent(
-                0,
-                0,
-                KeyEvent.ACTION_DOWN,
-                keyCode,
-                0,
-                metaState,
-                KeyCharacterMap.VIRTUAL_KEYBOARD,
-                scanCode,
-            )
+    private fun event(
+        keyCode: Int,
+        metaState: Int = 0,
+        scanCode: Int = 0,
+        action: Int = KeyEvent.ACTION_DOWN,
+        repeatCount: Int = 0,
+    ) =
+        KeyEvent(
+            0,
+            0,
+            action,
+            keyCode,
+            repeatCount,
+            metaState,
+            KeyCharacterMap.VIRTUAL_KEYBOARD,
+            scanCode,
         )
+
+    private fun key(keyCode: Int, metaState: Int = 0, scanCode: Int = 0) =
+        KeyEventHandler.toKeyStroke(event(keyCode, metaState, scanCode))
+
+    private class Harness {
+        val sent = StringBuilder()
+        val session = TerminalSession({ sent.append(String(it, Charsets.UTF_8)) })
+        val handler = KeyEventHandler()
+
+        fun press(
+            keyCode: Int,
+            metaState: Int = 0,
+            scanCode: Int = 0,
+            repeatCount: Int = 0,
+        ): Boolean =
+            handler.handle(
+                session,
+                KeyEvent(
+                    0,
+                    0,
+                    KeyEvent.ACTION_DOWN,
+                    keyCode,
+                    repeatCount,
+                    metaState,
+                    KeyCharacterMap.VIRTUAL_KEYBOARD,
+                    scanCode,
+                ),
+            )
+
+        fun release(keyCode: Int, metaState: Int = 0, scanCode: Int = 0): Boolean =
+            handler.handle(
+                session,
+                KeyEvent(
+                    0,
+                    0,
+                    KeyEvent.ACTION_UP,
+                    keyCode,
+                    0,
+                    metaState,
+                    KeyCharacterMap.VIRTUAL_KEYBOARD,
+                    scanCode,
+                ),
+            )
+
+        fun take(): String = sent.toString().also { sent.setLength(0) }
+    }
 
     @Test
     fun specialKeys() {
@@ -127,9 +180,227 @@ class KeyEventHandlerTest {
         assertNull(key(KeyEvent.KEYCODE_VOLUME_UP))
     }
 
+    @Test
+    @Config(shadows = [DeadKeyCharacterMap::class])
+    fun deadKeyComposesWithFollowingCharacter() {
+        val harness = Harness()
+
+        assertTrue(harness.press(KeyEvent.KEYCODE_EQUALS))
+        assertTrue(harness.release(KeyEvent.KEYCODE_EQUALS))
+        assertEquals("", harness.take())
+
+        assertTrue(harness.press(KeyEvent.KEYCODE_E))
+        assertTrue(harness.release(KeyEvent.KEYCODE_E))
+        assertEquals("é", harness.take())
+    }
+
+    @Test
+    @Config(shadows = [DeadKeyCharacterMap::class])
+    fun deadKeyComposesWithShiftedCharacterAndShiftedDeadKey() {
+        val harness = Harness()
+
+        assertTrue(harness.press(KeyEvent.KEYCODE_EQUALS))
+        assertTrue(harness.release(KeyEvent.KEYCODE_EQUALS))
+        assertTrue(harness.press(KeyEvent.KEYCODE_E, SHIFT))
+        assertEquals("É", harness.take())
+
+        assertTrue(harness.press(KeyEvent.KEYCODE_EQUALS, SHIFT))
+        assertTrue(harness.release(KeyEvent.KEYCODE_EQUALS, SHIFT))
+        assertTrue(harness.press(KeyEvent.KEYCODE_A))
+        assertEquals("à", harness.take())
+    }
+
+    @Test
+    @Config(shadows = [DeadKeyCharacterMap::class])
+    fun deadKeyFollowedByNonComposingCharacterSendsAccentThenCharacter() {
+        val harness = Harness()
+
+        assertTrue(harness.press(KeyEvent.KEYCODE_EQUALS))
+        assertTrue(harness.release(KeyEvent.KEYCODE_EQUALS))
+        assertTrue(harness.press(KeyEvent.KEYCODE_B))
+
+        assertEquals("´b", harness.take())
+    }
+
+    @Test
+    @Config(shadows = [DeadKeyCharacterMap::class])
+    fun deadKeyFollowedBySpaceSendsSpacingAccent() {
+        val harness = Harness()
+
+        assertTrue(harness.press(KeyEvent.KEYCODE_EQUALS))
+        assertTrue(harness.release(KeyEvent.KEYCODE_EQUALS))
+        assertTrue(harness.press(KeyEvent.KEYCODE_SPACE))
+
+        assertEquals("´", harness.take())
+    }
+
+    @Test
+    @Config(shadows = [DeadKeyCharacterMap::class])
+    fun sameDeadKeyTwiceSendsSpacingAccentAndClearsPending() {
+        val harness = Harness()
+
+        assertTrue(harness.press(KeyEvent.KEYCODE_EQUALS))
+        assertTrue(harness.release(KeyEvent.KEYCODE_EQUALS))
+        assertTrue(harness.press(KeyEvent.KEYCODE_EQUALS))
+        assertTrue(harness.release(KeyEvent.KEYCODE_EQUALS))
+        assertEquals("´", harness.take())
+
+        assertTrue(harness.press(KeyEvent.KEYCODE_E))
+        assertEquals("e", harness.take())
+    }
+
+    @Test
+    @Config(shadows = [DeadKeyCharacterMap::class])
+    fun holdingDeadKeyAutoRepeatKeepsPendingAccent() {
+        val harness = Harness()
+
+        assertTrue(harness.press(KeyEvent.KEYCODE_EQUALS))
+        assertTrue(harness.press(KeyEvent.KEYCODE_EQUALS, repeatCount = 1))
+        assertEquals("", harness.take())
+
+        assertTrue(harness.press(KeyEvent.KEYCODE_E))
+        assertEquals("é", harness.take())
+    }
+
+    @Test
+    @Config(shadows = [DeadKeyCharacterMap::class])
+    fun differentDeadKeySendsFirstSpacingAccentAndKeepsSecondPending() {
+        val harness = Harness()
+
+        assertTrue(harness.press(KeyEvent.KEYCODE_EQUALS))
+        assertTrue(harness.release(KeyEvent.KEYCODE_EQUALS))
+        assertTrue(harness.press(KeyEvent.KEYCODE_GRAVE))
+        assertTrue(harness.release(KeyEvent.KEYCODE_GRAVE))
+        assertEquals("´", harness.take())
+
+        assertTrue(harness.press(KeyEvent.KEYCODE_O))
+        assertEquals("ô", harness.take())
+    }
+
+    @Test
+    @Config(shadows = [DeadKeyCharacterMap::class])
+    fun modifierKeysAloneKeepPendingAccent() {
+        val harness = Harness()
+
+        assertTrue(harness.press(KeyEvent.KEYCODE_EQUALS))
+        assertTrue(harness.release(KeyEvent.KEYCODE_EQUALS))
+        assertFalse(harness.press(KeyEvent.KEYCODE_SHIFT_LEFT, SHIFT))
+        assertFalse(harness.release(KeyEvent.KEYCODE_SHIFT_LEFT))
+        assertFalse(harness.press(KeyEvent.KEYCODE_CTRL_LEFT, CTRL))
+        assertFalse(harness.release(KeyEvent.KEYCODE_CTRL_LEFT))
+        assertFalse(harness.press(KeyEvent.KEYCODE_ALT_LEFT, ALT))
+        assertFalse(harness.release(KeyEvent.KEYCODE_ALT_LEFT))
+        assertFalse(harness.press(KeyEvent.KEYCODE_META_LEFT, META))
+        assertFalse(harness.release(KeyEvent.KEYCODE_META_LEFT))
+        assertFalse(harness.press(KeyEvent.KEYCODE_CAPS_LOCK, KeyEvent.META_CAPS_LOCK_ON))
+        assertFalse(harness.release(KeyEvent.KEYCODE_CAPS_LOCK))
+        assertEquals("", harness.take())
+
+        assertTrue(harness.press(KeyEvent.KEYCODE_E))
+        assertEquals("é", harness.take())
+    }
+
+    @Test
+    @Config(shadows = [DeadKeyCharacterMap::class])
+    fun ctrlAltAndMetaKeysDropPendingAccent() {
+        val harness = Harness()
+
+        assertTrue(harness.press(KeyEvent.KEYCODE_EQUALS))
+        assertTrue(harness.press(KeyEvent.KEYCODE_E, CTRL))
+        assertEquals("\u0005", harness.take())
+        assertTrue(harness.press(KeyEvent.KEYCODE_E))
+        assertEquals("e", harness.take())
+
+        assertTrue(harness.press(KeyEvent.KEYCODE_EQUALS))
+        assertTrue(harness.press(KeyEvent.KEYCODE_E, ALT))
+        assertEquals("\u001be", harness.take())
+        assertTrue(harness.press(KeyEvent.KEYCODE_E))
+        assertEquals("e", harness.take())
+
+        assertTrue(harness.press(KeyEvent.KEYCODE_EQUALS))
+        assertTrue(harness.press(KeyEvent.KEYCODE_E, META))
+        assertEquals("\u001be", harness.take())
+        assertTrue(harness.press(KeyEvent.KEYCODE_E))
+        assertEquals("e", harness.take())
+
+        // A dead key with Ctrl is not consumed and drops any pending accent.
+        assertTrue(harness.press(KeyEvent.KEYCODE_EQUALS))
+        assertFalse(harness.press(KeyEvent.KEYCODE_EQUALS, CTRL))
+        assertEquals("", harness.take())
+        assertTrue(harness.press(KeyEvent.KEYCODE_E))
+        assertEquals("e", harness.take())
+    }
+
+    @Test
+    @Config(shadows = [DeadKeyCharacterMap::class])
+    fun terminalKeysDropPendingAccent() {
+        val harness = Harness()
+
+        assertTrue(harness.press(KeyEvent.KEYCODE_EQUALS))
+        assertTrue(harness.press(KeyEvent.KEYCODE_DPAD_LEFT))
+        assertEquals("\u001b[D", harness.take())
+        assertTrue(harness.press(KeyEvent.KEYCODE_E))
+        assertEquals("e", harness.take())
+
+        assertTrue(harness.press(KeyEvent.KEYCODE_EQUALS))
+        assertTrue(harness.press(KeyEvent.KEYCODE_ENTER))
+        assertEquals("\r", harness.take())
+        assertTrue(harness.press(KeyEvent.KEYCODE_E))
+        assertEquals("e", harness.take())
+
+        assertTrue(harness.press(KeyEvent.KEYCODE_EQUALS))
+        assertTrue(harness.press(KeyEvent.KEYCODE_DEL))
+        assertEquals("\u007f", harness.take())
+        assertTrue(harness.press(KeyEvent.KEYCODE_E))
+        assertEquals("e", harness.take())
+
+        assertTrue(harness.press(KeyEvent.KEYCODE_EQUALS))
+        assertTrue(harness.press(KeyEvent.KEYCODE_ESCAPE))
+        assertEquals("\u001b", harness.take())
+        assertTrue(harness.press(KeyEvent.KEYCODE_E))
+        assertEquals("e", harness.take())
+    }
+
+    @Test
+    @Config(shadows = [DeadKeyCharacterMap::class])
+    fun kittyKeyboardProtocolSendsComposedCharacterAsText() {
+        val harness = Harness()
+        // Enable kitty keyboard protocol flags 1 (disambiguate) and 4 (report alternate keys).
+        harness.session.feed("\u001b[>5u".toByteArray())
+
+        assertTrue(harness.press(KeyEvent.KEYCODE_EQUALS))
+        assertTrue(harness.press(KeyEvent.KEYCODE_E, scanCode = 18))
+        assertEquals("é", harness.take())
+
+        assertTrue(harness.press(KeyEvent.KEYCODE_EQUALS))
+        assertTrue(harness.press(KeyEvent.KEYCODE_E, SHIFT, scanCode = 18))
+        assertEquals("É", harness.take())
+
+        assertTrue(harness.press(KeyEvent.KEYCODE_EQUALS))
+        assertTrue(harness.press(KeyEvent.KEYCODE_B, scanCode = 48))
+        assertEquals("´b", harness.take())
+
+        assertTrue(harness.press(KeyEvent.KEYCODE_EQUALS))
+        assertTrue(harness.press(KeyEvent.KEYCODE_EQUALS))
+        assertEquals("´", harness.take())
+
+        // Ctrl+E drops the accent and encodes with the kitty protocol.
+        assertTrue(harness.press(KeyEvent.KEYCODE_EQUALS))
+        assertTrue(harness.press(KeyEvent.KEYCODE_E, CTRL, scanCode = 18))
+        assertEquals("\u001b[101;5u", harness.take())
+
+        // With sticky Alt armed, the composed character takes it without a base layout key.
+        harness.session.stickyModifiers = KeyModifiers.of(alt = true)
+        assertTrue(harness.press(KeyEvent.KEYCODE_EQUALS))
+        assertTrue(harness.press(KeyEvent.KEYCODE_E, scanCode = 18))
+        assertEquals("\u001b[233;3u", harness.take())
+    }
+
     private companion object {
         const val SHIFT = KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON
         const val CTRL = KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON
+        const val ALT = KeyEvent.META_ALT_ON or KeyEvent.META_ALT_LEFT_ON
+        const val META = KeyEvent.META_META_ON or KeyEvent.META_META_LEFT_ON
         val none = KeyModifiers.None
         val shift = KeyModifiers.of(shift = true)
     }

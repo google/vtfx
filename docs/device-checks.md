@@ -104,6 +104,21 @@ In Settings → System → Keyboard → Physical keyboard, set the layout to Ger
 
 `scripts/device_checks.py` runs these rows with a virtual USB keyboard whose layout it sets to German. On a Pixel XL (Android 10, Gboard 18.4), on 2026-10-26, all three rows were as expected, but not through `KeyEventHandler`: with Latin input, Gboard takes the keys of AltGr and commits the characters of the layout itself (`@`, `{`, and `€` for `AltGr+E`). With Japanese input, Gboard takes them too, and nothing reaches the host before it commits. With a US layout, `AltGr+Q` reaches the app and is sent as `1b71`, as Alt is. From Android 14, the layout of a physical keyboard is chosen on other screens of Settings, which the script does not drive yet, so 3.2 was not run on the Pixel 8. What remains is an IME that passes the keys of AltGr to the app, where `KeyEventHandler` would send ESC and the key without AltGr; no such IME was available.
 
+### 3.3 Dead keys
+
+Section 7.1 of [compose-input.md](design/compose-input.md), [decisions/0104](decisions/0104-dead-keys.md). With a layout that has dead keys, such as German or French, a dead key that reaches `KeyEventHandler` waits for the next key and composes with it.
+
+Set the layout to German, as in 3.2, with an IME that passes the keys of a physical keyboard to the app.
+
+| # | Action | Expected |
+|---|---|---|
+| 3.3.1 | Dead `´`, then `e` | `c3a9` (`é`) |
+| 3.3.2 | Dead `´` twice | `c2b4` (`´`) |
+| 3.3.3 | Dead `´`, then `x` | `c2b4 78` (`´x`) |
+| 3.3.4 | Dead `^`, then `e`; on a French layout too | `c3aa` (`ê`) |
+
+On a real desktop device (API 37) on 2026-12-01, with a virtual USB keyboard made with `hid -` over adb, its layout set to German and to French in the physical keyboard settings, and a minimal test IME that does not consume keys (not in the repository), all four rows were as expected, on both layouts where they apply; dead `^` twice sent `cb86` (`ˆ`), and a dead key then Space sent the layout's character for it (`'` for `´`, `^` for `^`), as `KeyCharacterMap.getDeadChar` gives. The build before dead keys were composed sent `e` for 3.3.1 and nothing for 3.3.2. With Gboard (18.0), Gboard took the dead keys itself and committed `é` and `ê`, so they did not reach `KeyEventHandler`.
+
 ## 4. TalkBack
 
 Section 11 of [compose-input.md](design/compose-input.md). On the emulator, only the node bounds and the tree structure were checked (because input from `adb` does not go through explore by touch).

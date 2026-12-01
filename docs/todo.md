@@ -30,14 +30,6 @@ For each item, write why it is worth doing, what to do, and when it is done. Kee
 
 **Done when.** No highlight shows over the terminal in non-touch mode, with a test that `TerminalInputView` disables it, or the device shows that the platform draws none and the item is dropped.
 
-### 1.12 Compose dead keys on hardware keyboards
-
-**Why.** `KeyEventHandler.toKeyStroke` returns null for a key whose character is a combining accent, so on layouts with dead keys, such as US International, German, or French, the accent is lost: dead ´ then e sends `e`, not `é`. Dead keys reach the view as key events without going through the IME, so vtfx has to compose them itself with `KeyCharacterMap` ([ime-languages.md](research/ime-languages.md)). As for AltGr (item 1.5), it matters only for keys that the IME does not consume.
-
-**What.** Keep a pending accent in the key handling of each terminal: a dead key sets it; a following character composed with `KeyCharacterMap.getDeadChar` is sent as text; a character that does not compose sends the accent and then the character; the same dead key twice sends the spacing accent. Modifier keys alone keep it; a key with Ctrl, Alt, or Meta, a terminal key (section 7.1 of [compose-input.md](design/compose-input.md)), losing the focus, and binding another session drop it. Decide what the kitty keyboard protocol reports for a composed character, and record the choices in a decision. Do it together with item 1.5, on the same device.
-
-**Done when.** Tests with a key character map that has dead keys cover composing, not composing, a repeated dead key, and dropping, a real device with a German or French layout types `é` with dead ´ and e, and section 7.1 describes dead keys.
-
 ### 1.13 Tell the IME when the terminal moves on the screen
 
 **Why.** `CursorAnchorReporter` maps the cursor and the composing text to the screen with the view's location at the time it sends, and it sends on the IME's request, on edits, on redraws after output, and on zooming and panning (section 7 of [ime-contract.md](design/ime-contract.md)). When the view moves on the screen without any of these, as when the user drags a window in desktop windowing, or the app's layout moves the terminal without resizing it, the IME keeps placing its candidates at the old place until the host writes something.

@@ -50,6 +50,12 @@ internal class TerminalInputView(context: Context) : View(context), InputHost {
     /** The connection last made for the bound session, or null. */
     private var connection: TerminalInputConnection? = null
 
+    /**
+     * Handles hardware keys and keeps any pending dead-key accent for this terminal
+     * (docs/decisions/0104).
+     */
+    private var keyHandler = KeyEventHandler()
+
     /** Whether the window has the focus, as last dispatched to this view. */
     private var windowFocused = false
 
@@ -79,6 +85,9 @@ internal class TerminalInputView(context: Context) : View(context), InputHost {
 
     fun bind(display: TerminalDisplay?) {
         if (display === this.display) return
+        // Drop any pending dead-key accent, and isolate any stale InputConnection for the previous
+        // session from this view's new handler (docs/decisions/0104).
+        keyHandler = KeyEventHandler()
         this.display?.let { if (it.inputHost === this) it.inputHost = null }
         this.display = display
         // The connection edits the previous session until the IME restarts.
@@ -123,6 +132,7 @@ internal class TerminalInputView(context: Context) : View(context), InputHost {
                 view = this,
                 session = session,
                 cursorAnchor = anchor,
+                keyHandler = keyHandler,
                 onPaste = { session.pasteFromClipboard() },
                 onEditorChanged = {
                     anchor.onEditorChanged()
@@ -137,8 +147,18 @@ internal class TerminalInputView(context: Context) : View(context), InputHost {
      * focus, then to the IME, then to [onKeyDown] and [onKeyUp]. A key consumed here reaches
      * neither the IME nor the session.
      */
-    override fun dispatchKeyEventPreIme(event: KeyEvent): Boolean =
-        onPreImeKeyEvent(event) || super.dispatchKeyEventPreIme(event)
+    override fun dispatchKeyEventPreIme(event: KeyEvent): Boolean {
+        if (onPreImeKeyEvent(event)) {
+            if (
+                event.action == KeyEvent.ACTION_DOWN &&
+                    !KeyEventHandler.isModifierKey(event.keyCode)
+            ) {
+                keyHandler.reset()
+            }
+            return true
+        }
+        return super.dispatchKeyEventPreIme(event)
+    }
 
     /** Hardware keys that the IME did not consume (docs/design/ime-contract.md section 6.3). */
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean =
@@ -149,14 +169,14 @@ internal class TerminalInputView(context: Context) : View(context), InputHost {
 
     private fun handleKey(event: KeyEvent): Boolean {
         val display = display ?: return false
-        val handled = KeyEventHandler.handle(display.session, event)
+        val handled = keyHandler.handle(display.session, event)
         if (handled) display.notifyEditorChanged()
         return handled
     }
 
     override fun onFocusChanged(gainFocus: Boolean, direction: Int, previouslyFocusedRect: Rect?) {
         super.onFocusChanged(gainFocus, direction, previouslyFocusedRect)
-        if (gainFocus) display?.inputHost = this
+        if (gainFocus) display?.inputHost = this else keyHandler.reset()
         updateSessionFocus()
         onFocusChange(gainFocus)
     }
@@ -164,6 +184,7 @@ internal class TerminalInputView(context: Context) : View(context), InputHost {
     override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
         super.onWindowFocusChanged(hasWindowFocus)
         windowFocused = hasWindowFocus
+        if (!hasWindowFocus) keyHandler.reset()
         updateSessionFocus()
     }
 
@@ -180,6 +201,7 @@ internal class TerminalInputView(context: Context) : View(context), InputHost {
      */
     override fun onDetachedFromWindow() {
         windowFocused = false
+        keyHandler.reset()
         updateSessionFocus()
         super.onDetachedFromWindow()
     }

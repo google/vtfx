@@ -55,6 +55,7 @@ internal class TerminalInputConnection(
     private val view: View,
     private val session: TerminalSession,
     private val cursorAnchor: CursorAnchorReporter,
+    private val keyHandler: KeyEventHandler,
     private val onPaste: () -> Unit,
     /**
      * Called after a call of the IME changed the edit buffer, outside batch edits. Input sent to
@@ -219,7 +220,7 @@ internal class TerminalInputConnection(
 
     override fun sendKeyEvent(event: KeyEvent): Boolean {
         // The IME is told that the event was sent, whether or not it is a terminal key.
-        val unused = KeyEventHandler.handle(session, event)
+        val unused = keyHandler.handle(session, event)
         reportSelection()
         return true
     }

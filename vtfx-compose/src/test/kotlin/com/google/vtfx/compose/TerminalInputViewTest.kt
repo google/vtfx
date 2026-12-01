@@ -273,4 +273,135 @@ class TerminalInputViewTest {
         )
         assertEquals("", input.getTextBeforeCursor(100, 0).toString())
     }
+
+    private fun tapKey(target: TerminalInputView, keyCode: Int, metaState: Int = 0) {
+        target.dispatchKeyEvent(key(KeyEvent.ACTION_DOWN, keyCode, metaState))
+        target.dispatchKeyEvent(key(KeyEvent.ACTION_UP, keyCode, metaState))
+    }
+
+    @Test
+    @Config(shadows = [DeadKeyCharacterMap::class])
+    fun deadKeyComposesThroughTerminalInputView() {
+        val unused = focusAndType(first)
+
+        tapKey(view, KeyEvent.KEYCODE_EQUALS)
+        assertEquals("", first.take())
+        tapKey(view, KeyEvent.KEYCODE_E)
+
+        assertEquals("é", first.take())
+    }
+
+    @Test
+    @Config(shadows = [DeadKeyCharacterMap::class])
+    fun losingViewFocusDropsPendingDeadKeyAccent() {
+        val unused = focusAndType(first)
+        tapKey(view, KeyEvent.KEYCODE_EQUALS)
+
+        assertTrue(other.requestFocus())
+        assertTrue(view.requestFocus())
+        assertEquals("\u001b[O\u001b[I", first.take())
+
+        tapKey(view, KeyEvent.KEYCODE_E)
+        assertEquals("e", first.take())
+    }
+
+    @Test
+    @Config(shadows = [DeadKeyCharacterMap::class])
+    fun losingWindowFocusDropsPendingDeadKeyAccent() {
+        val unused = focusAndType(first)
+        tapKey(view, KeyEvent.KEYCODE_EQUALS)
+
+        view.dispatchWindowFocusChanged(false)
+        view.dispatchWindowFocusChanged(true)
+        assertEquals("\u001b[O\u001b[I", first.take())
+
+        tapKey(view, KeyEvent.KEYCODE_E)
+        assertEquals("e", first.take())
+    }
+
+    @Test
+    @Config(shadows = [DeadKeyCharacterMap::class])
+    fun detachingFromWindowDropsPendingDeadKeyAccent() {
+        val unused = focusAndType(first)
+        tapKey(view, KeyEvent.KEYCODE_EQUALS)
+
+        val parent = view.parent as LinearLayout
+        parent.removeView(view)
+        parent.addView(view, 0)
+        assertTrue(view.requestFocus())
+        view.dispatchWindowFocusChanged(true)
+        assertEquals("\u001b[O\u001b[I", first.take())
+
+        tapKey(view, KeyEvent.KEYCODE_E)
+        assertEquals("e", first.take())
+    }
+
+    @Test
+    @Config(shadows = [DeadKeyCharacterMap::class])
+    fun bindingAnotherSessionDropsPendingDeadKeyAccent() {
+        val unused = focusAndType(first)
+        tapKey(view, KeyEvent.KEYCODE_EQUALS)
+
+        view.bind(second.display)
+        assertEquals("\u001b[O", first.take())
+        assertEquals("\u001b[I", second.take())
+
+        tapKey(view, KeyEvent.KEYCODE_E)
+        assertEquals("", first.take())
+        assertEquals("e", second.take())
+    }
+
+    @Test
+    @Config(shadows = [DeadKeyCharacterMap::class])
+    fun appConsumedPreImeKeyDropsPendingDeadKeyAccent() {
+        val unused = focusAndType(first)
+        val ctrlShift =
+            KeyEvent.META_CTRL_ON or
+                KeyEvent.META_CTRL_LEFT_ON or
+                KeyEvent.META_SHIFT_ON or
+                KeyEvent.META_SHIFT_LEFT_ON
+        view.onPreImeKeyEvent = { it.keyCode == KeyEvent.KEYCODE_K && it.isCtrlPressed }
+        tapKey(view, KeyEvent.KEYCODE_EQUALS)
+
+        assertTrue(
+            view.dispatchKeyEventPreIme(key(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_K, ctrlShift))
+        )
+        assertTrue(
+            view.dispatchKeyEventPreIme(key(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_K, ctrlShift))
+        )
+
+        tapKey(view, KeyEvent.KEYCODE_E)
+        assertEquals("e", first.take())
+    }
+
+    @Test
+    @Config(shadows = [DeadKeyCharacterMap::class])
+    fun separateTerminalViewsKeepIndependentPendingDeadKeyAccents() {
+        val secondView = TerminalInputView(activity.get())
+        (view.parent as LinearLayout).addView(secondView)
+        view.bind(first.display)
+        secondView.bind(second.display)
+
+        tapKey(view, KeyEvent.KEYCODE_EQUALS)
+        tapKey(secondView, KeyEvent.KEYCODE_E)
+
+        assertEquals("", first.take())
+        assertEquals("e", second.take())
+    }
+
+    @Test
+    @Config(shadows = [DeadKeyCharacterMap::class])
+    fun staleInputConnectionAfterRebindDoesNotAffectNewSessionPendingAccent() {
+        val oldInput = focusAndType(first)
+        view.bind(second.display)
+        assertEquals("\u001b[O", first.take())
+        assertEquals("\u001b[I", second.take())
+
+        // A dead key on the old connection before the IME restarts must not leak into second.
+        oldInput.sendKeyEvent(key(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_EQUALS, 0))
+        oldInput.sendKeyEvent(key(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_EQUALS, 0))
+
+        tapKey(view, KeyEvent.KEYCODE_E)
+        assertEquals("e", second.take())
+    }
 }

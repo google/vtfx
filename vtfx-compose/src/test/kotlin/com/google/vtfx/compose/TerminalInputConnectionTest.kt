@@ -66,6 +66,7 @@ class TerminalInputConnectionTest {
             view = view,
             session = session,
             cursorAnchor = CursorAnchorReporter(view, session, { null }) { GridZoom.None },
+            keyHandler = KeyEventHandler(),
             onPaste = { pastes++ },
             onEditorChanged = { changes++ },
         )
@@ -284,6 +285,7 @@ class TerminalInputConnectionTest {
                 view = view,
                 session = session,
                 cursorAnchor = CursorAnchorReporter(view, session, { null }) { GridZoom.None },
+                keyHandler = KeyEventHandler(),
                 onPaste = { session.paste("x") },
                 onEditorChanged = {},
             )
