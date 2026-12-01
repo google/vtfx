@@ -32,6 +32,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalTextToolbar
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.TextToolbarStatus
@@ -79,6 +81,7 @@ class TerminalGesturesTest {
             clipboard = clipboard,
         )
     private val display = TerminalDisplay(session)
+    private val haptics = FakeHapticFeedback()
 
     private val linkClicks = mutableListOf<TerminalLinkClick>()
     private val clickedLinks
@@ -94,12 +97,14 @@ class TerminalGesturesTest {
     private fun show(output: String) {
         composeRule.setContent {
             view = LocalView.current
-            Terminal(
-                display,
-                Modifier.size(300.dp, 200.dp),
-                linkPatterns = linkPatterns,
-                onLinkClick = onLinkClick,
-            )
+            CompositionLocalProvider(LocalHapticFeedback provides haptics) {
+                Terminal(
+                    display,
+                    Modifier.size(300.dp, 200.dp),
+                    linkPatterns = linkPatterns,
+                    onLinkClick = onLinkClick,
+                )
+            }
         }
         composeRule.waitForIdle()
         session.feed(output.toByteArray())
@@ -219,6 +224,72 @@ class TerminalGesturesTest {
         assertEquals(listOf("hello"), copied)
         assertEquals(null, display.selection)
         assertEquals("", sent.toString())
+    }
+
+    @Test
+    fun aLongPressThatSelectsGivesOneLongPressHapticFeedback() {
+        show("hello big world")
+        pressAndHold(Offset(1f, 5f))
+        assertEquals(
+            display.selectionOf(Cell(0, 0), Cell(4, 0), SelectionUnit.Word),
+            display.selection,
+        )
+        assertEquals(listOf(HapticFeedbackType.LongPress), haptics.performed)
+        // Extending the selection across words and lifting the finger does not vibrate again.
+        moveAndLift(Offset(299f, 5f))
+        assertEquals(listOf(HapticFeedbackType.LongPress), haptics.performed)
+    }
+
+    @Test
+    fun aLongPressThatStopsAFlingSelectsNothingAndGivesNoHapticFeedback() {
+        show(lines(500))
+        composeRule.mainClock.autoAdvance = false
+        drag(moveMillis = 20)
+        composeRule.mainClock.advanceTimeBy(50)
+        assertTrue(display.fling != null)
+        composeRule.onRoot().performTouchInput {
+            down(Offset(1f, 5f))
+            advanceEventTime(LONG_PRESS_MILLIS)
+        }
+        composeRule.mainClock.advanceTimeBy(LONG_PRESS_MILLIS)
+        composeRule.onRoot().performTouchInput { up() }
+        composeRule.mainClock.advanceTimeBy(1000)
+        assertEquals(null, display.fling)
+        assertEquals(null, display.selection)
+        assertEquals(emptyList<HapticFeedbackType>(), haptics.performed)
+    }
+
+    @Test
+    fun aLongPressInThePaddingSelectsNothingAndGivesNoHapticFeedback() {
+        composeRule.setContent {
+            CompositionLocalProvider(LocalHapticFeedback provides haptics) {
+                Terminal(
+                    display,
+                    Modifier.size(300.dp, 200.dp),
+                    style = TerminalStyle(padding = PaddingValues(30.dp)),
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        session.feed("hello world".toByteArray())
+        composeRule.waitForIdle()
+        val padding = with(composeRule.density) { 30.dp.toPx() }
+        composeRule.onRoot().performTouchInput { longClick(Offset(padding / 4, padding / 4)) }
+        composeRule.waitForIdle()
+        assertEquals(null, display.selection)
+        assertEquals(emptyList<HapticFeedbackType>(), haptics.performed)
+    }
+
+    @Test
+    fun tapsAndSwipesGiveNoHapticFeedback() {
+        show(lines(100))
+        composeRule.onRoot().performTouchInput { click(Offset(1f, 5f)) }
+        composeRule.waitForIdle()
+        composeRule.onRoot().performTouchInput { swipeDown() }
+        composeRule.waitForIdle()
+        composeRule.onRoot().performTouchInput { swipeUp() }
+        composeRule.waitForIdle()
+        assertEquals(emptyList<HapticFeedbackType>(), haptics.performed)
     }
 
     @Test

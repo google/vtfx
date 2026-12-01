@@ -46,6 +46,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
@@ -63,6 +64,7 @@ import androidx.compose.ui.node.observeReads
 import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFontFamilyResolver
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalTextToolbar
 import androidx.compose.ui.platform.TextToolbar
@@ -282,6 +284,7 @@ internal fun Terminal(
     val currentLinkFinder by rememberUpdatedState(linkFinder)
     val currentOnPreImeKeyEvent by rememberUpdatedState(onPreImeKeyEvent)
     val currentOnContextClick by rememberUpdatedState(onContextClick)
+    val currentHaptics by rememberUpdatedState(LocalHapticFeedback.current)
     // The terminal's position in the root, where the mouse's positions start.
     var origin by remember { mutableStateOf(Offset.Zero) }
     // The pointer icon: a hand over a link that a click would open, the arrow while the host gets
@@ -443,9 +446,12 @@ internal fun Terminal(
                         onTap = onTap,
                         linkAt = clickableLinkAt,
                         onLinkTap = onLinkTap,
-                        // The menu of the last selection would cover the loupe, and point at the
-                        // last selection, until the finger is lifted (docs/decisions/0100).
-                        onSelectionStart = { toolbar.hide() },
+                        onSelectionStart = {
+                            // The menu of the last selection would cover the loupe, and point at
+                            // the last selection, until the finger is lifted (docs/decisions/0100).
+                            toolbar.hide()
+                            currentHaptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        },
                         onSelectionEnd = { position ->
                             display.showHandles()
                             showMenu(

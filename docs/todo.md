@@ -38,14 +38,6 @@ For each item, write why it is worth doing, what to do, and when it is done. Kee
 
 **Done when.** No highlight shows over the terminal in non-touch mode, with a test that `TerminalInputView` disables it, or the device shows that the platform draws none and the item is dropped.
 
-### 1.11 Give haptic feedback when a long press starts a selection
-
-**Why.** A long press selects the word under it (section 2 of [compose-input.md](design/compose-input.md)) without haptic feedback; only moving a selection handle gives it (`TextHandleMove` in `SelectionHandles.kt`). The platform's text views confirm a long press with `LONG_PRESS` feedback, so the terminal feels different from the app's other text.
-
-**What.** Perform `HapticFeedbackType.LongPress` from `LocalHapticFeedback` when a long press selects a word, and not when the long press selects nothing (section 2). Say it in section 2 of compose-input.md.
-
-**Done when.** A test with a fake `HapticFeedback` sees one `LongPress` for a long press that selects, and none for a tap or a swipe.
-
 ### 1.12 Compose dead keys on hardware keyboards
 
 **Why.** `KeyEventHandler.toKeyStroke` returns null for a key whose character is a combining accent, so on layouts with dead keys, such as US International, German, or French, the accent is lost: dead ´ then e sends `e`, not `é`. Dead keys reach the view as key events without going through the IME, so vtfx has to compose them itself with `KeyCharacterMap` ([ime-languages.md](research/ime-languages.md)). As for AltGr (item 1.5), it matters only for keys that the IME does not consume.
