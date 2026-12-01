@@ -42,6 +42,7 @@ internal object BuiltinGlyphs {
             Braille.isDrawn(codePoint) ||
             Powerline.isDrawn(codePoint) ||
             LegacyComputing.isDrawn(codePoint) ||
+            LegacyComputingSupplement.isDrawn(codePoint) ||
             ProgressGlyphs.isDrawn(codePoint) ||
             GitBranchGlyphs.isDrawn(codePoint)
 
@@ -60,6 +61,10 @@ internal object BuiltinGlyphs {
                 with(Powerline) { drawPowerline(codePoint, topLeft, size, color) }
             LegacyComputing.isDrawn(codePoint) ->
                 with(LegacyComputing) { drawLegacyComputing(codePoint, topLeft, size, color, fill) }
+            LegacyComputingSupplement.isDrawn(codePoint) ->
+                with(LegacyComputingSupplement) {
+                    drawLegacyComputingSupplement(codePoint, topLeft, size, color, fill)
+                }
             ProgressGlyphs.isDrawn(codePoint) ->
                 with(ProgressGlyphs) { drawProgress(codePoint, topLeft, size, color, fill) }
             GitBranchGlyphs.isDrawn(codePoint) ->

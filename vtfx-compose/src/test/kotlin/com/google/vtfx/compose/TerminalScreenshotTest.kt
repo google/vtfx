@@ -398,6 +398,24 @@ class TerminalScreenshotTest {
     }
 
     /**
+     * Every block octant (U+1CD00 to U+1CDE5), 32 to a row, followed by a bar and wave of octants
+     * joining across columns.
+     */
+    @Test
+    fun blockOctants() {
+        fun text(codePoints: Iterable<Int>) =
+            codePoints.joinToString("") { String(Character.toChars(it)) }
+        val rows = (0x1CD00..0x1CDE5).chunked(32).joinToString("\r\n") { text(it) }
+        val joined =
+            text(
+                listOf(0x1CD06, 0x1CD06, 0x1CD06, 0x1CD06, 0x20, 0x1CD27, 0x1CD27, 0x1CD27, 0x20) +
+                    listOf(0x1CDE5, 0x1CDE4, 0x1CDE5, 0x1CDE4, 0x20, 0x1CD00, 0x1CD03, 0x1CD06)
+            )
+        show(output = "\u001b[?25l$rows\r\n$joined")
+        composeRule.onRoot().captureRoboImage()
+    }
+
+    /**
      * The progress bar and spinner characters U+EE00 to U+EE0B, one apart, then bars at 0%, 50%,
      * and 100%, each segments joined into one outlined bar, and the spinner frames in order.
      */
