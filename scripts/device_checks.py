@@ -64,7 +64,7 @@ KEYBOARD_DESCRIPTOR = [
 MODIFIERS = {"ctrl": 0x01, "shift": 0x02, "alt": 0x04, "meta": 0x08, "rctrl": 0x10, "rshift": 0x20, "ralt": 0x40}
 KEYS = {chr(ord("a") + i): 0x04 + i for i in range(26)}
 KEYS.update({str(i): 0x1E + i - 1 for i in range(1, 10)})
-KEYS.update({"0": 0x27, "enter": 0x28, "esc": 0x29, "backspace": 0x2A, "tab": 0x2B, "space": 0x2C,
+KEYS.update({"0": 0x27, "enter": 0x28, "esc": 0x29, "backspace": 0x2A, "tab": 0x2B, "space": 0x2C, ".": 0x37,
              "right": 0x4F, "left": 0x50, "down": 0x51, "up": 0x52})
 
 
@@ -323,9 +323,28 @@ def check_keys_after_enter(device, keyboards):
              "pass" if data == expected else "fail")]
 
 
+def check_alt_chords(device, keyboards):
+    """3.4: Alt chords that Gboard takes for its shortcuts reach the host as ESC and the key."""
+    keyboard = keyboards(US_KEYBOARD)
+    results = []
+    rows = (("3.4.1", "latin", ("alt+v",), b"\x1bv"), ("3.4.2", "latin", ("alt+.",), b"\x1b."),
+            ("3.4.3", "latin", ("alt+left",), b"\x1b[1;3D"), ("3.4.4", "japanese", ("alt+v",), b"\x1bv"),
+            ("3.4.5", "japanese", ("a", "alt+v"), "あ".encode() + b"\x1bv"))
+    for row, mode, chords, expected in rows:
+        ensure_gboard_mode(device, keyboard, mode)
+        device.start_sample()
+        keyboard.type(*chords)
+        data = device.host_bytes()
+        language = "English" if mode == "latin" else "Japanese"
+        results.append((row, f"{', '.join(chords)} with Gboard ({language})", f"`{expected.hex()}`", f"`{data.hex()}`",
+                        "pass" if data == expected else "fail"))
+    return results
+
+
 CHECKS = {
     "3.1": check_interception,
     "3.2": check_altgr,
+    "3.4": check_alt_chords,
     "15.2": check_keys_after_enter,
 }
 

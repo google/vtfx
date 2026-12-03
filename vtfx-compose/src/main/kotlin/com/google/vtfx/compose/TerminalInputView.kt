@@ -153,6 +153,10 @@ internal class TerminalInputView(context: Context) : View(context), InputHost {
      * Hardware keys before the IME: the window dispatches them here first, while this view has the
      * focus, then to the IME, then to [onKeyDown] and [onKeyUp]. A key consumed here reaches
      * neither the IME nor the session.
+     *
+     * After the app's [onPreImeKeyEvent], a key that the session gets with Alt goes to the session
+     * here, so that the IME cannot take it for a shortcut of its own, as Gboard takes Alt+V for its
+     * clipboard (docs/decisions/0106).
      */
     override fun dispatchKeyEventPreIme(event: KeyEvent): Boolean {
         if (onPreImeKeyEvent(event)) {
@@ -164,6 +168,7 @@ internal class TerminalInputView(context: Context) : View(context), InputHost {
             }
             return true
         }
+        if (KeyEventHandler.sendsAlt(event) && handleKey(event)) return true
         return super.dispatchKeyEventPreIme(event)
     }
 

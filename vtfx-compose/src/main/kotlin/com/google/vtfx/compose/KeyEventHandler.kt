@@ -150,6 +150,14 @@ internal class KeyEventHandler {
                 keyCode == KeyEvent.KEYCODE_NUM_LOCK ||
                 keyCode == KeyEvent.KEYCODE_SCROLL_LOCK
 
+        /**
+         * Returns whether [event] is a terminal key that the session gets with Alt as a modifier.
+         * [TerminalInputView] hands such keys to the session before the IME, which would otherwise
+         * take some of them for its own shortcuts (docs/decisions/0106). An AltGr character is not
+         * one: it is sent without Alt (docs/decisions/0105).
+         */
+        fun sendsAlt(event: KeyEvent): Boolean = toKeyStroke(event)?.modifiers?.alt == true
+
         /** Returns the key stroke for [event], or null if it is not a terminal key (e.g. Back). */
         fun toKeyStroke(event: KeyEvent): KeyStroke? {
             val modifiers = modifiersOf(event)

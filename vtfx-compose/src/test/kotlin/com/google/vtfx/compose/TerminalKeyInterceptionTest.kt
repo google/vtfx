@@ -27,6 +27,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isAltPressed
 import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
@@ -286,8 +287,65 @@ class TerminalKeyInterceptionTest {
         assertEquals("\u001b[99;6u", sent.toString())
     }
 
+    @Test
+    fun anAltChordReachesTheSessionBeforeTheIme() {
+        show(takesShortcut = false)
+        // Gboard takes Alt+V for its clipboard (docs/decisions/0106).
+        pressThroughIme(KeyEvent.KEYCODE_V, ALT, imeTakesKeys = true)
+        assertEquals("\u001bv", sent.toString())
+    }
+
+    @Test
+    fun anAltChordWithASpecialKeyReachesTheSessionBeforeTheIme() {
+        show(takesShortcut = false)
+        pressThroughIme(KeyEvent.KEYCODE_DPAD_LEFT, ALT, imeTakesKeys = true)
+        assertEquals("\u001b[1;3D", sent.toString())
+    }
+
+    @Test
+    fun anAltChordIsSentOnceWhenTheImePassesKeysOn() {
+        show(takesShortcut = false)
+        pressThroughIme(KeyEvent.KEYCODE_V, ALT, imeTakesKeys = false)
+        assertEquals("\u001bv", sent.toString())
+    }
+
+    @Test
+    fun thePreImeHookTakesAnAltChordBeforeTheSession() {
+        composeRule.setContent {
+            root = LocalView.current.rootView
+            Terminal(
+                session,
+                Modifier.size(300.dp, 200.dp),
+                onPreImeKeyEvent = { event -> event.isAltPressed && event.key == Key.V },
+            )
+        }
+        composeRule.onRoot().performTouchInput { click(center) }
+        composeRule.waitForIdle()
+        sent.setLength(0)
+        pressThroughIme(KeyEvent.KEYCODE_V, ALT, imeTakesKeys = false)
+        assertEquals("", sent.toString())
+    }
+
+    @Test
+    fun aCtrlChordStillGoesToTheIme() {
+        show(takesShortcut = false)
+        pressThroughIme(KeyEvent.KEYCODE_C, CTRL, imeTakesKeys = true)
+        assertEquals("", sent.toString())
+    }
+
+    @Test
+    @Config(shadows = [DeadKeyCharacterMap::class])
+    fun anAltGrCharacterStillGoesToTheIme() {
+        show(takesShortcut = false)
+        // German AltGr+Q is '@', which the IME types (docs/decisions/0105).
+        pressThroughIme(KeyEvent.KEYCODE_Q, ALT_GR, imeTakesKeys = true)
+        assertEquals("", sent.toString())
+    }
+
     private companion object {
         const val CTRL = KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON
         const val CTRL_SHIFT = CTRL or KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON
+        const val ALT = KeyEvent.META_ALT_ON or KeyEvent.META_ALT_LEFT_ON
+        const val ALT_GR = KeyEvent.META_ALT_ON or KeyEvent.META_ALT_RIGHT_ON
     }
 }

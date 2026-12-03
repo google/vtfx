@@ -125,6 +125,20 @@ Set the layout to German, as in 3.2, with an IME that passes the keys of a physi
 
 On a real desktop device (API 37) on 2026-12-01, with a virtual USB keyboard made with `hid -` over adb, its layout set to German and to French in the physical keyboard settings, and a minimal test IME that does not consume keys (not in the repository), all four rows were as expected, on both layouts where they apply; dead `^` twice sent `cb86` (`ˆ`), and a dead key then Space sent the layout's character for it (`'` for `´`, `^` for `^`), as `KeyCharacterMap.getDeadChar` gives. The build before dead keys were composed sent `e` for 3.3.1 and nothing for 3.3.2. With Gboard (18.0), Gboard took the dead keys itself and committed `é` and `ê`, so they did not reach `KeyEventHandler`.
 
+### 3.4 Alt chords that the IME uses
+
+Section 7.1 of [compose-input.md](design/compose-input.md), [decisions/0106](decisions/0106-alt-chords-before-the-ime.md). Gboard keeps some Alt chords for its own shortcuts (Alt+V for its clipboard, Alt+. for emoji). `TerminalInputView` sends keys held with Alt to the host before the IME, so they reach it as `ESC` and the key.
+
+| # | Action | Expected |
+|---|---|---|
+| 3.4.1 | With Gboard (English), press `Alt+V` | `1b76`, and Gboard's clipboard does not open |
+| 3.4.2 | Press `Alt+.` | `1b2e`, and the emoji picker does not open |
+| 3.4.3 | Press `Alt+Left` | `1b5b313b3344` |
+| 3.4.4 | With Gboard's Japanese (kana input), press `Alt+V` | `1b76` |
+| 3.4.5 | With Gboard's Japanese, type `a` (composing `あ`), then press `Alt+V` | `e38182 1b76`: the composing text, then the key |
+
+`scripts/device_checks.py` runs these rows. On a Pixel Tablet (Android 16, API 36, Gboard 16.2.4), on 2026-12-03, with a virtual USB keyboard made through uhid, the build before [decisions/0106](decisions/0106-alt-chords-before-the-ime.md) sent nothing for `Alt+V`, `Alt+.`, `Alt+Space`, `Ctrl+Alt+V`, and `Alt+Shift+V` with Gboard (English), while other Alt chords (`Alt+Q`, `Alt+W`, `Alt+1` to `Alt+3`, `Alt+Left`) and Ctrl chords reached the host. With 0106, all five rows were as expected, and `Alt+Space` sent `1b20`, `Ctrl+Alt+V` `1b16`, `Alt+Shift+V` `1b56`, and `k`, `a`, `Alt+Space` in Japanese `e3818b 1b20`. Rows 3.1.1, 3.1.2, and 15.2 were still as expected. On that device, the script's switching of Gboard's language reported a failure even when the switch took effect, so the rows were run with the same keys by a separate script. `Ctrl+C` while Gboard's Japanese had composing text sent nothing, as before 0106: Gboard takes it, and keys without Alt still go through the IME.
+
 ## 4. TalkBack
 
 Section 11 of [compose-input.md](design/compose-input.md). On the emulator, only the node bounds and the tree structure were checked (because input from `adb` does not go through explore by touch).

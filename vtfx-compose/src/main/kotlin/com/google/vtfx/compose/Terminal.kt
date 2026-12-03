@@ -168,8 +168,10 @@ import kotlinx.coroutines.flow.drop
  *   has the focus, before the IME and the session see it: presses, repeated presses, and releases.
  *   Return true to consume the event, which then reaches neither the IME nor the session, and
  *   consume a key's release with its press. Return false for the keys the app does not use,
- *   including system keys such as Back. Keys from a software keyboard and keys sent with
- *   [TerminalSession.sendKey] do not pass through it.
+ *   including system keys such as Back. A key held with Alt that the app does not consume goes to
+ *   the session without passing through the IME, so that the IME cannot take it for a shortcut of
+ *   its own. Keys from a software keyboard and keys sent with [TerminalSession.sendKey] do not pass
+ *   through it.
  */
 @Composable
 public fun Terminal(
