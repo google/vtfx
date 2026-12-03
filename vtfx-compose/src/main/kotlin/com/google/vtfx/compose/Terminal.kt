@@ -85,7 +85,6 @@ import com.google.vtfx.core.LinkPattern
 import com.google.vtfx.core.TerminalLimits
 import com.google.vtfx.core.TerminalSnapshot
 import com.google.vtfx.session.TerminalSession
-import com.google.vtfx.session.TerminalSessionListener
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.roundToInt
@@ -99,13 +98,13 @@ import kotlinx.coroutines.flow.drop
  *
  * The number of columns and rows follows the size of this composable, inside the padding of
  * [style][TerminalStyle.padding]; the session reports them through
- * [TerminalSessionListener.onResize] when the composable is first laid out, even if they are the
- * session's size, and then when they change. A tap focuses the terminal and shows the keyboard, and
- * a vertical swipe scrolls through the scrollback (or, when the host asks for them, sends mouse
- * wheel events or arrow keys), going on after a flick until a touch stops it. A pinch zooms into a
- * part of the terminal, up to 4 times, without changing its columns and rows; one finger then moves
- * the zoomed part before it scrolls, and typing brings the cursor into view. [TerminalState.zoom]
- * of [state] tells the zoom.
+ * [com.google.vtfx.session.TerminalSessionListener.onResize] when the composable is first laid out,
+ * even if they are the session's size, and then when they change. A tap focuses the terminal and
+ * shows the keyboard, and a vertical swipe scrolls through the scrollback (or, when the host asks
+ * for them, sends mouse wheel events or arrow keys), going on after a flick until a touch stops it.
+ * A pinch zooms into a part of the terminal, up to 4 times, without changing its columns and rows;
+ * one finger then moves the zoomed part before it scrolls, and typing brings the cursor into view.
+ * [TerminalState.zoom] of [state] tells the zoom.
  *
  * A tap on a link, and a mouse click on it with Ctrl held, call [onLinkClick], which then neither
  * focuses the terminal nor shows the keyboard; a mouse click without Ctrl acts as a click
