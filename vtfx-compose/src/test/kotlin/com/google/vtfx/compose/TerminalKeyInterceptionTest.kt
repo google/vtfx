@@ -333,19 +333,9 @@ class TerminalKeyInterceptionTest {
         assertEquals("", sent.toString())
     }
 
-    @Test
-    @Config(shadows = [DeadKeyCharacterMap::class])
-    fun anAltGrCharacterStillGoesToTheIme() {
-        show(takesShortcut = false)
-        // German AltGr+Q is '@', which the IME types (docs/decisions/0105).
-        pressThroughIme(KeyEvent.KEYCODE_Q, ALT_GR, imeTakesKeys = true)
-        assertEquals("", sent.toString())
-    }
-
     private companion object {
         const val CTRL = KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON
         const val CTRL_SHIFT = CTRL or KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON
         const val ALT = KeyEvent.META_ALT_ON or KeyEvent.META_ALT_LEFT_ON
-        const val ALT_GR = KeyEvent.META_ALT_ON or KeyEvent.META_ALT_RIGHT_ON
     }
 }

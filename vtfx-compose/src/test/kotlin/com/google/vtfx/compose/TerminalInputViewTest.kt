@@ -356,6 +356,22 @@ class TerminalInputViewTest {
         assertEquals("e", second.take())
     }
 
+    /**
+     * An AltGr character is sent without Alt, so it goes to the IME, which types it, instead of
+     * reaching the session before the IME as Alt chords do (docs/decisions/0106).
+     */
+    @Test
+    @Config(shadows = [DeadKeyCharacterMap::class])
+    fun anAltGrCharacterGoesToTheIme() {
+        val unused = focusAndType(first)
+        val altGr = KeyEvent.META_ALT_ON or KeyEvent.META_ALT_RIGHT_ON
+        // German AltGr+Q is '@' (docs/decisions/0105).
+        for (action in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) {
+            assertFalse(view.dispatchKeyEventPreIme(key(action, KeyEvent.KEYCODE_Q, altGr)))
+        }
+        assertEquals("", first.take())
+    }
+
     @Test
     @Config(shadows = [DeadKeyCharacterMap::class])
     fun appConsumedPreImeKeyDropsPendingDeadKeyAccent() {
