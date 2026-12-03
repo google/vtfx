@@ -3,7 +3,7 @@
 This file lists the notable changes of each release of vtfx, newest first.
 Versions follow Semantic Versioning; before 1.0, any release may break compatibility ([topic 2 of docs/decisions/0087](docs/decisions/0087-public-api.md)).
 
-## 0.10.1 - Unreleased
+## 0.10.1 - 2026-12-03
 
 No changes that apps or their users can notice: the release carries a change to the tests only.
 
