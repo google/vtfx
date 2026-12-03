@@ -3,6 +3,12 @@
 This file lists the notable changes of each release of vtfx, newest first.
 Versions follow Semantic Versioning; before 1.0, any release may break compatibility ([topic 2 of docs/decisions/0087](docs/decisions/0087-public-api.md)).
 
+## 0.10.0 - Unreleased
+
+### Changed
+
+- `vtfx-compose`: Keys typed with Alt on a hardware keyboard now go to the host before the IME, so IME shortcuts such as Gboard's Alt+V (its clipboard) and Alt+. (its emoji picker) no longer take them from programs that read Alt as Meta, such as Emacs, readline, and shells: Alt+V now sends ESC v. The app's `onPreImeKeyEvent` still sees these keys first. AltGr characters, dead keys, and keys without Alt still go through the IME.
+
 ## 0.9.1 - 2026-12-01
 
 ### Fixed
