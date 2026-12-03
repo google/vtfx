@@ -14,6 +14,16 @@
  * limitations under the License.
  */
 
+// Without this block, the plugins of this build, and the Kotlin artifacts that kotlin-dsl depends
+// on, come from the Gradle Plugin Portal alone, which serves the Kotlin artifacts by passing on
+// requests to Maven Central and fails the build when it cannot.
+pluginManagement {
+    repositories {
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+
 dependencyResolutionManagement {
     repositories {
         google()
