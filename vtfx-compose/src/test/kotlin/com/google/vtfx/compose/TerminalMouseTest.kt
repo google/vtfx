@@ -259,6 +259,43 @@ class TerminalMouseTest {
         assertEquals("", sent.toString())
     }
 
+    @Test
+    fun wheelOnTheAlternateScreenSendsNothingWhenMode1007IsReset() {
+        show("\u001b[?1049h\u001b[?1007l")
+        mouse { scroll(-1f) }
+        mouse { scroll(1f) }
+        assertEquals("", sent.toString())
+        assertEquals(0, display.scrollOffset)
+
+        // Setting mode 1007 again restores arrow-key scrolling.
+        composeRule.runOnIdle { session.feed("\u001b[?1007h".toByteArray()) }
+        composeRule.waitForIdle()
+        mouse { scroll(-1f) }
+        assertEquals("\u001b[A".repeat(3), sent.toString())
+    }
+
+    @Test
+    fun wheelOnTheAlternateScreenReportsMouseWithMode1007Reset() {
+        show("\u001b[?1049h\u001b[?1007l\u001b[?1000h\u001b[?1006h")
+        mouse {
+            moveTo(cell(2, 1))
+            scroll(-1f)
+        }
+        assertEquals("\u001b[<64;3;2M", sent.toString())
+        sent.setLength(0)
+        // Shift bypasses mouse reporting; with mode 1007 reset, it sends nothing.
+        withKey(Key.ShiftLeft) { scroll(-1f) }
+        assertEquals("", sent.toString())
+    }
+
+    @Test
+    fun wheelOnTheMainScreenScrollsScrollbackWhenMode1007IsReset() {
+        show("${lines(100)}\u001b[?1007l")
+        mouse { scroll(-1f) }
+        assertEquals(3, display.scrollOffset)
+        assertEquals("", sent.toString())
+    }
+
     // --- Two-finger swipe on a touchpad ---
     // Compose gives it as a pan of the mouse. In panMoveBy(), a positive y moves the fingers down.
 
@@ -313,6 +350,44 @@ class TerminalMouseTest {
     fun twoFingerSwipeWithShiftScrollsTheScrollbackWhileTheHostAsksForTheMouse() {
         show("${lines(100)}\u001b[?1000h\u001b[?1006h")
         trackpadWithShift { panAndRest(Offset(0f, cellHeight * 2)) }
+        assertEquals(2, display.scrollOffset)
+        assertEquals("", sent.toString())
+    }
+
+    @Test
+    fun twoFingerSwipeAndFlingOnTheAlternateScreenSendNothingWhenMode1007IsReset() {
+        show("\u001b[?1049h\u001b[?1007l")
+        trackpad { panAndRest(Offset(0f, cellHeight * 2)) }
+        assertEquals("", sent.toString())
+        trackpad {
+            panStart()
+            repeat(4) { panMoveBy(Offset(0f, cellHeight / 2)) }
+            panEnd()
+        }
+        assertEquals("", sent.toString())
+        assertEquals(null, display.fling)
+
+        // Setting mode 1007 again restores arrow-key scrolling.
+        composeRule.runOnIdle { session.feed("\u001b[?1007h".toByteArray()) }
+        composeRule.waitForIdle()
+        trackpad { panAndRest(Offset(0f, cellHeight * 2)) }
+        assertEquals("\u001b[A".repeat(2), sent.toString())
+    }
+
+    @Test
+    fun twoFingerSwipeOnTheAlternateScreenReportsWheelWithMode1007Reset() {
+        show("\u001b[?1049h\u001b[?1007l\u001b[?1000h\u001b[?1006h")
+        trackpad {
+            moveTo(cell(2, 1))
+            panAndRest(Offset(0f, cellHeight * 2))
+        }
+        assertEquals("\u001b[<64;3;2M".repeat(2), sent.toString())
+    }
+
+    @Test
+    fun twoFingerSwipeOnTheMainScreenScrollsScrollbackWhenMode1007IsReset() {
+        show("${lines(100)}\u001b[?1007l")
+        trackpad { panAndRest(Offset(0f, cellHeight * 2)) }
         assertEquals(2, display.scrollOffset)
         assertEquals("", sent.toString())
     }

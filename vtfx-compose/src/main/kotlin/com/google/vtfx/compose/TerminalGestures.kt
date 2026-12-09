@@ -176,8 +176,9 @@ internal fun Modifier.terminalGestures(
  *   times; the grid keeps its columns and rows. Lifting one finger lets the other go on moving it.
  * - One finger moves the zoomed display first, and scrolls with the rest when the display reaches
  *   its top or bottom: as the mouse wheel if the host asked for mouse events, as the arrow keys on
- *   the alternate screen (as xterm's alternateScroll), and through the scrollback otherwise. Not
- *   zoomed, only vertical moves count, so that an ancestor can take horizontal ones.
+ *   the alternate screen while alternate scroll (mode 1007) is set (and nothing while it is reset;
+ *   docs/decisions/0108), and through the scrollback otherwise. Not zoomed, only vertical moves
+ *   count, so that an ancestor can take horizontal ones.
  * - The move goes on after the finger is lifted, as a fling that [FlingRunner] runs and the next
  *   touch stops; that touch is then neither a tap nor a long press.
  * - A long press, which [terminalGestures] takes before its finger moves, keeps the finger.
@@ -304,11 +305,14 @@ internal enum class SwipeScrolling {
     /** As the mouse wheel, which the host asked for. */
     Wheel,
 
-    /** As the arrow keys, on the alternate screen, as xterm's alternateScroll. */
+    /** As the arrow keys, on the alternate screen with alternate scroll (mode 1007) set. */
     ArrowKeys,
 
     /** Through the scrollback of the main screen. */
-    Scrollback;
+    Scrollback,
+
+    /** Sends and scrolls nothing (on the alternate screen with mode 1007 reset). */
+    None;
 
     companion object {
         /**
@@ -317,7 +321,8 @@ internal enum class SwipeScrolling {
         fun of(session: TerminalSession, reporting: Boolean): SwipeScrolling =
             when {
                 reporting -> Wheel
-                session.isAlternateScreen() -> ArrowKeys
+                session.isAlternateScreen() ->
+                    if (session.modes().alternateScroll) ArrowKeys else None
                 else -> Scrollback
             }
     }
@@ -330,7 +335,8 @@ internal enum class SwipeScrolling {
  * decided when it started. Through the scrollback, it stops at the ends of the scrollback. As the
  * arrow keys or through the scrollback, it stops when the host switches to the other screen, which
  * the swipe did not scroll: arrow keys would be input that the user did not give to the program on
- * the main screen, or to the one that took the alternate screen.
+ * the main screen, or to the one that took the alternate screen. As the arrow keys, it also stops
+ * when the host resets alternate scroll (mode 1007).
  */
 internal class SwipeScroller(
     private val display: TerminalDisplay,
@@ -372,13 +378,15 @@ internal class SwipeScroller(
         val stopped =
             when (scrolling) {
                 SwipeScrolling.Wheel -> false
-                SwipeScrolling.ArrowKeys -> !session.isAlternateScreen()
+                SwipeScrolling.ArrowKeys ->
+                    !session.isAlternateScreen() || !session.modes().alternateScroll
                 SwipeScrolling.Scrollback -> {
                     val offset = display.scrollOffset
                     session.isAlternateScreen() ||
                         (pixels > 0 && offset >= session.scrollbackSize) ||
                         (pixels < 0 && offset == 0)
                 }
+                SwipeScrolling.None -> true
             }
         if (stopped) {
             remainder = 0f
@@ -501,6 +509,7 @@ private fun scroll(
                 display.sendScrollKey(if (lines > 0) TerminalKey.Up else TerminalKey.Down)
             }
         SwipeScrolling.Scrollback -> display.scrollBy(lines)
+        SwipeScrolling.None -> {}
     }
 }
 

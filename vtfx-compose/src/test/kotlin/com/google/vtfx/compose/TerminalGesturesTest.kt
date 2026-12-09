@@ -762,6 +762,64 @@ class TerminalGesturesTest {
     }
 
     @Test
+    fun swipeAndFlingOnTheAlternateScreenSendNothingWhenMode1007IsReset() {
+        show("\u001b[?1049h\u001b[?1007l")
+        drag(moveMillis = 100, restMillis = 100)
+        composeRule.waitForIdle()
+        assertEquals("", sent.toString())
+        assertEquals(0, display.scrollOffset)
+
+        // A quick swipe (fling) also sends nothing and stops.
+        drag(moveMillis = 20)
+        composeRule.waitForIdle()
+        assertEquals("", sent.toString())
+        assertEquals(null, display.fling)
+
+        // Setting mode 1007 again restores arrow-key scrolling.
+        composeRule.runOnIdle { session.feed("\u001b[?1007h".toByteArray()) }
+        composeRule.waitForIdle()
+        composeRule.onRoot().performTouchInput { swipeDown() }
+        composeRule.waitForIdle()
+        assertTrue(
+            sent.toString(),
+            sent.isNotEmpty() && sent.toString().replace("\u001b[A", "").isEmpty(),
+        )
+    }
+
+    @Test
+    fun aFlingOfArrowKeysStopsWhenTheHostResetsMode1007() {
+        show("\u001b[?1049h")
+        composeRule.mainClock.autoAdvance = false
+        drag(moveMillis = 20)
+        composeRule.mainClock.advanceTimeBy(50)
+        assertTrue(display.fling != null)
+        composeRule.runOnIdle {
+            session.feed("\u001b[?1007l".toByteArray())
+            sent.setLength(0)
+        }
+        composeRule.mainClock.advanceTimeBy(1000)
+        assertEquals("", sent.toString())
+        assertEquals(null, display.fling)
+    }
+
+    @Test
+    fun swipeOnTheAlternateScreenReportsWheelWhenMouseTrackingIsOnWithMode1007Reset() {
+        show("\u001b[?1049h\u001b[?1007l\u001b[?1000h\u001b[?1006h")
+        composeRule.onRoot().performTouchInput { swipeDown() }
+        composeRule.waitForIdle()
+        assertTrue(sent.toString(), sent.toString().contains("\u001b[<64;"))
+    }
+
+    @Test
+    fun swipeOnTheMainScreenScrollsScrollbackWhenMode1007IsReset() {
+        show("${lines(100)}\u001b[?1007l")
+        drag(moveMillis = 100, restMillis = 100)
+        composeRule.waitForIdle()
+        assertTrue("${display.scrollOffset}", display.scrollOffset > 0)
+        assertEquals("", sent.toString())
+    }
+
+    @Test
     fun mouseModeReportsTapsAndWheel() {
         show("\u001b[?1000h\u001b[?1006h")
         composeRule.onRoot().performTouchInput {

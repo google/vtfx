@@ -621,6 +621,7 @@ private class MouseHandler(
                     onPointerIcon(pointerIcon(change.position, modifiers))
                 }
             }
+            SwipeScrolling.None -> {}
         }
     }
 }
