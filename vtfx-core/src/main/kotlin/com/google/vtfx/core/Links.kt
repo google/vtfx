@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+@file:OptIn(InternalVtfxApi::class)
+
 package com.google.vtfx.core
 
 // See docs/decisions/0087.

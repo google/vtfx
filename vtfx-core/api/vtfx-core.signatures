@@ -97,8 +97,6 @@ public final class com.google.vtfx.core.KeyStroke.Special : com.google.vtfx.core
 }
 
 public final class com.google.vtfx.core.LineSnapshot {
-    public final fun contentEquals(other: com.google.vtfx.core.LineSnapshot): kotlin.Boolean
-    public final fun contentHashCode(): kotlin.Int
     public final fun hyperlinkAt(column: kotlin.Int): com.google.vtfx.core.Hyperlink?
     public final fun styleAt(column: kotlin.Int): com.google.vtfx.core.CellStyle
     public final fun text(): kotlin.String

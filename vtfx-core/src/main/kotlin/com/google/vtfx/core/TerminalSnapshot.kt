@@ -134,11 +134,19 @@ internal constructor(
      * Whether [other] shows the same cells (characters, styles, underline colors, and hyperlinks),
      * for a display that keeps what it drew for each line. Hyperlinks are compared by id, which is
      * only meaningful within one terminal.
+     *
+     * @suppress
      */
+    @InternalVtfxApi
     public fun contentEquals(other: LineSnapshot): Boolean =
         this === other || line.contentEquals(other.line)
 
-    /** A hash consistent with [contentEquals]. */
+    /**
+     * A hash consistent with [contentEquals].
+     *
+     * @suppress
+     */
+    @InternalVtfxApi
     public fun contentHashCode(): Int {
         val cached = cachedHashCode
         if (cached != 0) return cached
