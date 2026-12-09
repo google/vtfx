@@ -47,7 +47,7 @@ The lower bound of the supported scope is the features of the terminfo entry `xt
 | Scrolling | DECSTBM, SU, SD, the scrollback (main screen only, saved on scrolling from the top edge; ED 3 and `TerminalSession.clearScrollback` clear it) | `spec/core`, `TerminalTest` |
 | SGR | 0–9, 21–25, 27–29, 30–49, 53, 55, 58, 59, 90–97, 100–107. 256 colors and truecolor (both the `;` and `:` forms). Underline styles (4:0–4:5) and the underline color (58, 59; section 8) | `TerminalTest` |
 | ANSI modes | IRM (4), LNM (20) | `spec/core`, `TerminalTest` |
-| DEC modes | 1, 5, 6, 7, 9, 12, 25, 47, 66, 1000, 1002, 1003, 1004, 1005, 1006, 1007, 1015, 1047, 1048, 1049, 2004, 2026 | `TerminalTest`, `EmulationCoverageTest`, `spec-proposals/core` |
+| DEC modes | 1, 5, 6, 7, 9, 12, 25, 47, 66, 1000, 1002, 1003, 1004, 1005, 1006, 1007, 1015, 1047, 1048, 1049, 2004, 2026 | `TerminalTest`, `EmulationCoverageTest`, `spec/core` |
 | Resets | DECSTR, RIS. RIS keeps the scrollback, the title, and the saved titles, as xterm does | `TerminalTest`, `EmulationCoverageTest` |
 | Cursor shape | DECSCUSR (0–6) | `EmulationCoverageTest`, screenshots |
 | Queries | DA1, DECID, DA2, DSR 5, DSR 6, DECXCPR, DECRQM (ANSI and DEC modes), DECRQSS (`m`, `r`, ` q`), XTVERSION, the flags of the kitty keyboard protocol (`CSI ? u`), XTWINOPS 14 (with 0 or 2) and 16 (sizes in pixels, section 9), XTWINOPS 18, `?` of OSC 4, 10, 11, and 12 | `EmulationCoverageTest`, `GraphicsTest`, the gate's `RepliesAndMouseTest`, `AttackTest` |
@@ -173,7 +173,7 @@ The underline color, the drawing of underlines and overlines, and the cursor's t
 - SGR 58 takes the same forms as 38 and 48 (`58;5;N`, `58;2;R;G;B`, `58:5:N`, `58:2::R:G:B`, `58:2:R:G:B`). SGR 59 and SGR 0 reset it, and so do DECSTR and RIS. DECSC and DECRC save and restore it with the rest of the rendition.
 - A line keeps the underline colors of its cells in a side array (`IntArray` of `TerminalColor` bits, 0 for none), allocated when the first color is written. A line without underline colors has no array, and a scrollback line keeps one only if a cell has a color. The array follows the cells through every edit, reflow, and the scrollback. The scrollback's memory budget counts it (section 10).
 - A cell gets the underline color only while the rendition underlines, so a color left set after the underline ends takes no memory. Erased cells have no underline color. The exception is the placeholder of an image, which keeps the underline color without an underline, since it gives the placement id (section 9.7).
-- `LineSnapshot.underlineColorAt(column)` exposes it; `TerminalColor.Default` means the color of the text. `contentEquals` compares it.
+- `LineSnapshot.underlineColorAt(column)` exposes it; `TerminalColor.Default` means the color of the text. `contentEquals` (`@InternalVtfxApi`) compares it.
 - DECRQSS for SGR reports it as `58;5;N` or `58;2;R;G;B`, and reports the rendition's color even if the rendition does not underline.
 
 ### 8.2 Drawing
@@ -273,7 +273,7 @@ Host output is untrusted (requirement 6.1). The policy and the reasons for each 
 |---|---|---|---|
 | Columns, rows | 2048 | Not configurable (`TerminalLimits.MAX_DIMENSION`) | `resize` and the like throw (an error of the app) |
 | Scrollback lines | 10,000 by default (at most 1,000,000) | `TerminalLimits.scrollbackLines` | The oldest lines are dropped |
-| Scrollback memory | 96 bytes per line and 13 bytes per cell, for `scrollbackLines` lines of the current width, by the estimate of `CompactLine` (15.8 MiB for 10,000 lines of 120 columns) | Follows `scrollbackLines` and the width (`ScreenBuffer.BYTES_PER_LINE`, `BYTES_PER_CELL`) | The oldest lines are dropped, even before there are `scrollbackLines` of them. The newest line is kept even if it alone is over the budget |
+| Scrollback memory | 96 bytes per line and 13 bytes per cell, for `scrollbackLines` lines of the current width, by the estimate of `CompactLine` (15.8 MiB for 10,000 lines of 120 columns) | Follows `scrollbackLines` and the width (`Scrollback.BYTES_PER_LINE`, `BYTES_PER_CELL`) | The oldest lines are dropped, even before there are `scrollbackLines` of them. The newest line is kept even if it alone is over the budget |
 | Length of OSC, DCS, and APC strings | 256 Ki UTF-16 units by default (at most 16 Mi) | `TerminalLimits.maxStringLength` | The whole string is dropped (not truncated and executed) |
 | Number of parameters | 32 | Not configurable (`Params.MAX_COUNT`) | The 33rd and later are dropped |
 | Parameter values | 65535 | Not configurable (`ProtocolLimits.MAX_PARAMETER`) | Set to 65535 |

@@ -164,6 +164,6 @@ The fixed limits are far beyond real fonts; they bound the time and memory that 
 
 ## 11. Known limitations
 
-- No ligatures, no hinting (its effect on display is to be checked on devices, [review-queue](../review-queue.md)), no CFF2, and CFF outlines are approximated. The residual risk is in FreeType's `glyf` loader and HarfBuzz's handling of `cmap` (formats 12 and 14) and `hmtx` on well-formed input.
+- No ligatures, no hinting (its effect on display is to be checked on devices, section 11 of [device-checks.md](../device-checks.md)), no CFF2, and CFF outlines are approximated. The residual risk is in FreeType's `glyf` loader and HarfBuzz's handling of `cmap` (formats 12 and 14) and `hmtx` on well-formed input.
 - `FontFile.sanitize` goes through `fromCanonical`, which copies the bytes before checking them, so sanitizing holds one more copy of the output (up to `FontLimits.maxOutputBytes`) for a moment, and a loaded font is held twice while `fromCanonical` runs (the checked copy and the direct buffer). Checking the bytes in the final direct buffer instead would remove the copy.
 - The ABI dump of the Android modules (`DumpAbiTask` in `build-logic`) does not leave out `@InternalVtfxApi` declarations: the filters that the task passes to the Build Tools API have no effect. So `vtfx-font-gate-android.api` lists `SanitizedTypefaces`, while `vtfx-font-gate-android.signatures`, the Kotlin signatures, leaves it out.

@@ -115,7 +115,7 @@ There is no path that opens a URL from host output alone (OSC 8 and so on). `Ter
 
 ### 5.2 Which URLs are allowed
 
-`TerminalGate.isAllowedUrl` allows a URL only if all of the following hold:
+`TerminalGate.isAllowedUrl` allows a URL only if all of the following hold (topic 9 of [decisions/0083](../decisions/0083-gate.md)):
 
 1. It is not empty and has at most 8192 UTF-16 code units.
 2. It has no whitespace, control characters, format characters (bidirectional controls and zero-width characters), or surrogates (characters outside the BMP), because the displayed URL and the actual URL may differ.
@@ -129,8 +129,6 @@ There is no path that opens a URL from host output alone (OSC 8 and so on). `Ter
    - Browsers percent-decode the host before they map and check it, so `%` would let ASCII text do the same: `https://good.example%2Eevil.example` goes to `good.example.evil.example`, and `https://%D0%B0pple.com` to a host with U+0430. A valid host has no use for `%`.
    - The authority starts after the `//` and ends at the first `/`, `?`, or `#`. The path, query, and fragment are not checked for these characters (`https://medium.com/@user` and `https://example.com/日本語` are allowed).
    - Other schemes are not checked for them (`mailto:a@b` stays openable when the app allows `mailto`).
-
-The refusal of characters that are not ASCII and of `%` in the authority was added by agents after the human approval of [decisions/0083](../decisions/0083-gate.md), and was approved in the security reviews of `vtfx-gate`.
 
 ### 5.3 Results
 
