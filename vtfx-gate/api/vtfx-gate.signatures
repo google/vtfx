@@ -10,6 +10,9 @@ public final class com.google.vtfx.gate.GatePolicy {
     public final val maxClipboardReadLength: kotlin.Int
     public final val maxClipboardWriteLength: kotlin.Int
     public final val urlSchemes: kotlin.collections.Set<kotlin.String>
+    public open fun hashCode(): kotlin.Int
+    public open fun toString(): kotlin.String
+    public open operator fun equals(other: kotlin.Any?): kotlin.Boolean
 }
 
 public companion object com.google.vtfx.gate.GatePolicy.Companion {

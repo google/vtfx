@@ -91,7 +91,13 @@ public sealed interface UrlOpenerResult : OpenUrlResult
 // The defaults are chosen in docs/decisions/0083.
 /**
  * Which requests from the host with external effects are allowed. The defaults refuse setting and
- * reading the clipboard, and allow opening http and https URLs. Immutable.
+ * reading the clipboard, and allow opening http and https URLs. Immutable, and equal to a policy
+ * with the same values.
+ *
+ * @throws IllegalArgumentException if [maxClipboardWriteLength][GatePolicy.maxClipboardWriteLength]
+ *   or [maxClipboardReadLength][GatePolicy.maxClipboardReadLength] is negative, or if
+ *   [urlSchemes][GatePolicy.urlSchemes] contains `file` (in any case) or a string that is not a URL
+ *   scheme.
  */
 public class GatePolicy(
     /**
@@ -140,6 +146,31 @@ public class GatePolicy(
         // docs/decisions/0083.
         require("file" !in this.urlSchemes) { "file URLs cannot be opened in another app" }
     }
+
+    override fun equals(other: Any?): Boolean =
+        other is GatePolicy &&
+            other.allowClipboardWrite == allowClipboardWrite &&
+            other.maxClipboardWriteLength == maxClipboardWriteLength &&
+            other.allowClipboardRead == allowClipboardRead &&
+            other.maxClipboardReadLength == maxClipboardReadLength &&
+            other.urlSchemes == urlSchemes
+
+    override fun hashCode(): Int =
+        listOf(
+                allowClipboardWrite,
+                maxClipboardWriteLength,
+                allowClipboardRead,
+                maxClipboardReadLength,
+                urlSchemes,
+            )
+            .hashCode()
+
+    override fun toString(): String =
+        "GatePolicy(allowClipboardWrite=$allowClipboardWrite, " +
+            "maxClipboardWriteLength=$maxClipboardWriteLength, " +
+            "allowClipboardRead=$allowClipboardRead, " +
+            "maxClipboardReadLength=$maxClipboardReadLength, " +
+            "urlSchemes=$urlSchemes)"
 
     public companion object {
         // Plain vals rather than consts, so that apps read the values of the vtfx they run with,

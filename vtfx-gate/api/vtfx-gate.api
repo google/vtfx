@@ -8,11 +8,14 @@ public final class com/google/vtfx/gate/GatePolicy {
 	public fun <init> ()V
 	public fun <init> (ZIZILjava/util/Set;)V
 	public synthetic fun <init> (ZIZILjava/util/Set;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun equals (Ljava/lang/Object;)Z
 	public final fun getAllowClipboardRead ()Z
 	public final fun getAllowClipboardWrite ()Z
 	public final fun getMaxClipboardReadLength ()I
 	public final fun getMaxClipboardWriteLength ()I
 	public final fun getUrlSchemes ()Ljava/util/Set;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
 }
 
 public final class com/google/vtfx/gate/GatePolicy$Companion {
