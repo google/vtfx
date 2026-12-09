@@ -19,7 +19,12 @@ package com.google.vtfx.core
 // The defaults are chosen in docs/decisions/0081.
 /**
  * Bounds on the resources that host output can make the terminal use. Input beyond a limit is
- * dropped. Immutable.
+ * dropped. Immutable, and equal to limits with the same values.
+ *
+ * @throws IllegalArgumentException if [scrollbackLines][TerminalLimits.scrollbackLines] is not in
+ *   0..[MAX_SCROLLBACK_LINES], [maxStringLength][TerminalLimits.maxStringLength] is not in
+ *   0..[MAX_STRING_LENGTH], or [maxImageBytes][TerminalLimits.maxImageBytes] is not in
+ *   0..[MAX_IMAGE_BYTES].
  */
 public class TerminalLimits(
     // Integer literals here have no digit separators: Dokka 2.2 leaves a value with them out of
@@ -55,6 +60,19 @@ public class TerminalLimits(
             "maxImageBytes out of range: $maxImageBytes"
         }
     }
+
+    override fun equals(other: Any?): Boolean =
+        other is TerminalLimits &&
+            other.scrollbackLines == scrollbackLines &&
+            other.maxStringLength == maxStringLength &&
+            other.maxImageBytes == maxImageBytes
+
+    override fun hashCode(): Int =
+        listOf(scrollbackLines, maxStringLength, maxImageBytes).hashCode()
+
+    override fun toString(): String =
+        "TerminalLimits(scrollbackLines=$scrollbackLines, maxStringLength=$maxStringLength, " +
+            "maxImageBytes=$maxImageBytes)"
 
     public companion object {
         // Plain vals rather than consts, so that apps read the values of the vtfx they run with,

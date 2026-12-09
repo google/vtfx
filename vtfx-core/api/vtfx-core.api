@@ -232,9 +232,12 @@ public final class com/google/vtfx/core/TerminalLimits {
 	public fun <init> ()V
 	public fun <init> (III)V
 	public synthetic fun <init> (IIIILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun equals (Ljava/lang/Object;)Z
 	public final fun getMaxImageBytes ()I
 	public final fun getMaxStringLength ()I
 	public final fun getScrollbackLines ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
 }
 
 public final class com/google/vtfx/core/TerminalLimits$Companion {

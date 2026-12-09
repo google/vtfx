@@ -198,6 +198,9 @@ public final class com.google.vtfx.core.TerminalLimits {
     public final val maxImageBytes: kotlin.Int
     public final val maxStringLength: kotlin.Int
     public final val scrollbackLines: kotlin.Int
+    public open fun hashCode(): kotlin.Int
+    public open fun toString(): kotlin.String
+    public open operator fun equals(other: kotlin.Any?): kotlin.Boolean
 }
 
 public companion object com.google.vtfx.core.TerminalLimits.Companion {
