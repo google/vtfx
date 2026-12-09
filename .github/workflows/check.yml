@@ -55,3 +55,18 @@ jobs:
           else
             echo "No base commit to compare with." >> "$GITHUB_STEP_SUMMARY"
           fi
+
+  compose-latest:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      # Builds and tests vtfx-compose and builds vtfx-sample against compose-bom-latest
+      # (docs/decisions/0109-compose-versions.md).
+      - name: Build and test with latest Compose BOM
+        run: ./gradlew --console=plain -Pvtfx.composeBom=latest :vtfx-compose:build :vtfx-sample:build

@@ -44,7 +44,6 @@ dependencies {
     // The IME editing model, which has no public API.
     implementation(project(":vtfx-input"))
 
-    implementation(platform(libs.compose.bom))
     implementation(libs.compose.foundation)
     implementation(libs.compose.ui)
 

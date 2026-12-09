@@ -20,3 +20,5 @@ plugins {
     id("vtfx.android-library")
     id("org.jetbrains.kotlin.plugin.compose")
 }
+
+dependencies { "implementation"(platform(composeBom())) }

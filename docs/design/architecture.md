@@ -205,7 +205,7 @@ The tests of each module are listed below. Where the oracles live, the gate rule
 
 - Kotlin, Gradle (Kotlin DSL), Jetpack Compose.
 - The package name and Maven groupId are `com.google.vtfx`.
-- CI is GitHub Actions. However, workflows only run commands that can also run locally (the check script, and the generation and check of the API reference), so that nothing depends on CI but the deployment of the API reference of the default branch to GitHub Pages ([decisions/0090](../decisions/0090-distribution.md)).
+- CI is GitHub Actions. However, workflows only run commands that can also run locally (the check script, the build and tests of `vtfx-compose` and `vtfx-sample` against `compose-bom-latest` ([decisions/0109](../decisions/0109-compose-versions.md)), and the generation and check of the API reference), so that nothing depends on CI but the deployment of the API reference of the default branch to GitHub Pages ([decisions/0090](../decisions/0090-distribution.md)).
 - The public API uses Kotlin's explicit API mode to make the public surface explicit.
 - Every module is compiled with Kotlin's unused return value checker, so that builds that check the use of results, as CheckReturnValue does, take the sources as they are ([decisions/0088](../decisions/0088-build-boundaries-and-tests.md)).
 - Every module is compiled with Kotlin's language and API version 2.0, so that the sources keep compiling in builds with an older Kotlin compiler ([decisions/0098](../decisions/0098-kotlin-2-0.md)).

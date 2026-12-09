@@ -29,7 +29,7 @@ extensions.configure<LibraryExtension> {
 
 dependencies {
     "androidTestImplementation"(libs.findLibrary("androidx-test-runner").get())
-    "androidTestImplementation"(platform(libs.findLibrary("compose-bom").get()))
+    "androidTestImplementation"(platform(composeBom()))
     "androidTestImplementation"(libs.findLibrary("compose-ui-test-junit4").get())
     // The Compose test rule brings Espresso 3.5, which calls an InputManager method that recent
     // Android versions removed.

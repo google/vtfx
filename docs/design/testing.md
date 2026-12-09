@@ -125,6 +125,8 @@ Runs the following in this order, and fails if any one fails.
 
 Long fuzzing and the emulator e2e take time, so they are not included. They run with separate scripts (sections 7 and 8). Short fuzzing is included in the `check` of `./gradlew build` in step 7 (section 7, [decisions/0088](../decisions/0088-build-boundaries-and-tests.md)).
 
+CI (`.github/workflows/check.yml`) also runs a second job (`compose-latest`) that builds and tests `vtfx-compose` and builds `vtfx-sample` against `compose-bom-latest` with `./gradlew --console=plain -Pvtfx.composeBom=latest :vtfx-compose:build :vtfx-sample:build`, catching deprecations and behavior changes in newer Compose releases that the minimum BOM alone would hide ([decisions/0109](../decisions/0109-compose-versions.md)). The same command runs locally.
+
 ## 10. Recording and replaying the output of real apps
 
 - On the development machine, run real apps (vim, less, htop, tmux, neovim, emacs, mc, btop, tig, fzf, ncdu) in a pseudo-terminal and record their output (`tools/recordings/record.py`, recordings in `recordings/`). The size is 80 × 24 with `TERM=xterm-256color`.
