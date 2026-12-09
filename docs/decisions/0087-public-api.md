@@ -1,8 +1,8 @@
 # The public API: scope, compatibility, and extensibility
 
 - Status: Provisional
-- Date: 2026-10-25
-- Related: Requirements 4.1, 4.2, 6.1, and 6.5, and section 8 of [REQUIREMENTS.md](../REQUIREMENTS.md); sections 2 and 7 of [architecture.md](../design/architecture.md); [usage.md](../usage.md); sections 5, 6, 7.2, and 13 of [compose-input.md](../design/compose-input.md); section 9 of [testing.md](../design/testing.md); section 11 of [fonts.md](../design/fonts.md); [0090](0090-distribution.md), [0088](0088-build-boundaries-and-tests.md), [0083](0083-gate.md), [0090](0090-distribution.md)
+- Date: 2026-12-09
+- Related: Requirements 4.1, 4.2, 6.1, and 6.5, and section 8 of [REQUIREMENTS.md](../REQUIREMENTS.md); sections 2 and 7 of [architecture.md](../design/architecture.md); [usage.md](../usage.md); section 8.1 of [emulation.md](../design/emulation.md); sections 5, 6, 7.2, and 13 of [compose-input.md](../design/compose-input.md); section 9 of [testing.md](../design/testing.md); section 11 of [fonts.md](../design/fonts.md); [0090](0090-distribution.md), [0088](0088-build-boundaries-and-tests.md), [0083](0083-gate.md), [0090](0090-distribution.md)
 
 ## Background
 
@@ -49,11 +49,13 @@ In xterm.js, addons (automatic links, search, shell integration, saving sessions
    - The other enums and sealed types that vtfx returns are shaped so that apps cannot match them exhaustively. `TerminalLink` is an abstract class with an internal constructor, so that apps write `else` and new kinds of links can be added in a minor version, while only vtfx makes links.
    - `MouseTracking` and `MouseEncoding`, and the properties of `TerminalModes` that hold them, are not public API (marked `@InternalVtfxApi`). If apps need it, the public API tells only whether the host asks for the mouse, as a `Boolean`; no app needs it yet.
    - The types that apps give to vtfx (`TerminalKey`, `KeyStroke`, `TerminalFont`, `AmbiguousWidth`) may take new entries and subtypes in a minor version.
+4. **`CellStyle` stays an inline `Long`.** `CellStyle` (`@JvmInline value class`) uses 63 of its 64 bits (foreground, background, underline style, and SGR flags), leaving one spare bit. Any further per-cell attribute that does not fit in that bit is carried beside the cells and exposed on `LineSnapshot` (backed by a side array allocated only on lines that use it), as the underline color of SGR 58 already is (`LineSnapshot.underlineColorAt`, section 8.1 of [emulation.md](../design/emulation.md)).
 
 **Why.**
 - **Data classes**: A new property (a new mode; the position of a link click, which [0085](0085-compose-interaction.md) foresees; a property on `KeyStroke` if more flags of the kitty keyboard protocol are supported later, topic 2 of [0083](0083-gate.md)) changes the signatures of the constructor and `copy`. Hidden overloads (topic 4) can keep the constructor, and a hand-written `copy` where needed, but a data class's generated `copy` cannot be kept alongside an overloaded `copy` for a new property cleanly, and `componentN` still fixes the order of the properties. For types vtfx returns, a data class also leaves `equals` and `toString` covering every property and lets apps build any state; an `internal` constructor alone leaves `copy` public, which Kotlin 2.4 warns about (an error with `allWarningsAsErrors`).
 - **Constants**: The values of public `const val`s are copied into apps at compile time, and the ABI check does not see a change of value. The `TerminalLimits` bounds bound arguments that vtfx checks with `require`, so lowering one would make apps compiled earlier throw `IllegalArgumentException`. `UNICODE_VERSION` would report the version that an app was compiled with, not that of the tables it runs with, and the defaults would show stale values. A single rule is simpler than deciding for each constant whether its value may change, and a check can enforce it.
 - **Enums and sealed types**: An exhaustive `when` compiled earlier throws `NoWhenBranchMatchedException` on an entry or subtype added later. Kotlin has no marker for a non-exhaustive type, like Rust's `#[non_exhaustive]` or Swift's `@unknown default`; libraries either treat a type as closed and add to it only in a major version (Compose's `LayoutDirection`), make it a value class with constants in its companion, on which `when` needs `else` (Compose's `PointerType` and `TextAlign`), or give it an entry for unknown values. The types that apps give to vtfx can grow without breaking apps. Of those that vtfx returns, `TerminalLink` (new kinds of links) and `MouseEncoding` (SGR-Pixels, mode 1016) are likely to grow, while `UnderlineStyle` (SGR 4:0 to 4:5), `CursorShape` (DECSCUSR), and `MouseTracking` are nearly closed. Only vtfx-compose reads the mouse modes of `TerminalModes`; neither the sample app nor [usage.md](../usage.md) does. Why `OpenUrlResult` is closed is in [0083](0083-gate.md).
+- **`CellStyle`**: Storing every cell's style as an unboxed `Long` keeps the cell grid in primitive `LongArray`s with no per-cell object allocation and fast copying and comparison across snapshots and scrollback. Because `@JvmInline value class` exposes its underlying primitive (`J`) in JVM method descriptors, widening `CellStyle` or making it a regular class after 1.0 would break the ABI. Carrying rarer or multi-bit per-cell attributes beside the cells in `LineSnapshot` (as SGR 58 underline color already does) preserves the memory and speed of the cell grid for the common case while allowing future attributes to be added compatibly.
 
 **Alternatives considered.**
 - **Keep the data classes, and keep the previous constructor and `copy` with hidden overloads (topic 4)**: Fewer changes, but `componentN` fixes the order of the properties, a data class's generated `copy` clashes with an overloaded `copy`, and for types vtfx returns, the properties in `equals` and `toString` and public construction stay fixed.
@@ -63,11 +65,13 @@ In xterm.js, addons (automatic links, search, shell integration, saving sessions
 - **Keep the `const val`s, and promise that the bounds only rise and that `UNICODE_VERSION` is the version at compile time**: No change, but it relies on every later change keeping the promise, and the ABI check does not see a change of value.
 - **Treat every enum and sealed type as closed**: Simple, but `TerminalLink` and `MouseEncoding` would likely need major versions.
 - **Allow additions in minor versions and ask apps in the documentation to write `else`**: Nothing enforces it, and apps that miss it crash.
+- **Turn `CellStyle` into a regular class (or widen its storage) before 1.0**: Would allow future multi-bit SGR attributes to live on `CellStyle` itself, at the cost of per-cell heap allocation or extra storage on every cell of the screen and scrollback, even though most lines use none of those attributes.
 
 **Impact of reversing.**
 - Data classes: turn the classes back into data classes; their constructors and `copy` then follow topic 4 (and removing `copy` and `componentN` again later would need a major version).
 - Constants: turn the `val`s back into `const val`s, and decide again how a change of value is reviewed, since the ABI check does not see it.
 - Enums and sealed types: make `TerminalLink` sealed again, or make the closed types open; return `MouseTracking` and `MouseEncoding` to the public API.
+- `CellStyle`: turning `CellStyle` into a regular class or changing its underlying type changes the JVM ABI of `CellStyle` and `LineSnapshot.styleAt`, so after 1.0 it requires a major version.
 
 ## 4. Adding parameters after 1.0
 
