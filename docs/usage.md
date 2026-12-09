@@ -285,3 +285,29 @@ This section describes the compatibility guarantees that apply from `1.0.0` on. 
 - **Behavior changes**: Observable behavior changes are allowed in minor versions as long as they do not contradict the contract documented in the KDoc of the public API, and are listed under `Changed` in [CHANGELOG.md](../CHANGELOG.md). Behavior changes that contradict the documented KDoc contract are made only in major versions.
 - **Security fixes**: Security fixes are released only for the latest `1.x` minor version, as patch releases (`1.Y.Z`). Earlier `1.x` minor versions do not receive backports.
 - **Release candidates**: Before `1.0.0` and before any later major version (`X.0.0`), release candidates are tagged as `vX.0.0-rc.N`. Breaking API changes may still be made between release candidates before the final `X.0.0` release.
+
+## 11. Building without Gradle
+
+Apps that build vtfx from source with another build system (such as Bazel) compile the modules directly without `build-logic`. The sources are kept free of Gradle-specific build steps and compiler flags ([decisions/0088](decisions/0088-build-boundaries-and-tests.md)).
+
+### Compilation requirements
+
+- **Kotlin language version and compiler flags**: Sources target Kotlin language and API version 2.0 (section 10) and need no custom compiler flags. Every file that uses `@InternalVtfxApi` declares `@file:OptIn(InternalVtfxApi::class)` itself, so `-opt-in` is not required (apps must still not opt in). If you compile with a Kotlin compiler older than 2.2 and need the same JVM default-method ABI as Gradle builds (for example on `TerminalSessionListener`), pass `-Xjvm-default=all-compatibility`; a build that compiles vtfx and the app together from source is consistent with itself without it.
+- **Compose compiler plugin**: Required only for `vtfx-compose` (and `vtfx-sample`).
+- **Committed generated tables**: The Unicode tables generated from `third_party/unicode` (`UnicodeWidthTables.kt` and `PlaceholderDiacritics.kt` in `vtfx-core`, and `UnicodeDefaultIgnorables.kt` in `vtfx-gate`) are committed in `src/main/kotlin/`. No code-generation step is needed during the build.
+- **Return-value checks**: Every call result in the main and test sources is used (intentionally discarded results are assigned to `val unused`), without using `@IgnorableReturnValue` or `val _`, so builds with `CheckReturnValue` checks (such as Error Prone or Android Lint) do not need to disable them for vtfx.
+
+### Using vtfx without Compose
+
+The full module graph and dependency directions are in section 2 of [architecture.md](design/architecture.md) (and `config/boundaries.toml`). Keep the module split intact so the `*-gate*` security boundaries stay separate.
+
+- **Terminal emulation without UI or Android** (section 8): Build only the four pure JVM modules: `vtfx-core` (no vtfx dependencies), `vtfx-input` (depends on `vtfx-core`), `vtfx-gate` (depends on `vtfx-core`), and `vtfx-session` (exposes `vtfx-core` and `vtfx-gate`; uses `vtfx-input`).
+- **Android without Compose** (a custom non-Compose UI): Add `vtfx-gate-android` (depends on `vtfx-gate`, no Compose dependency) to pass `AndroidClipboard` and `AndroidUrlOpener` to `TerminalSession`.
+- **Font sanitization without Compose** (optional): Add the pure JVM modules `vtfx-font-gate` (no vtfx dependencies) and `vtfx-font` (exposes `vtfx-font-gate`). `vtfx-font-gate-android` has no public API and is only used by `vtfx-compose`.
+- **With Compose**: Add `vtfx-compose` (with Compose `foundation`, Compose `ui`, and the Compose compiler plugin) and `vtfx-font-gate-android` (depends on `vtfx-font-gate`, plus `vtfx-core` at compile time for `@InternalVtfxApi`), exposing the modules listed in section 1.
+
+### Running tests
+
+- **Friend compilations**: Compile each module's test source set — and `vtfx-core/src/testFixtures/kotlin` — as a friend of its main source set so tests can access `internal` declarations (for example `associates` in Bazel's `kt_jvm_test`). The tests of `vtfx-input`, `vtfx-gate`, and `vtfx-compose` depend on `vtfx-core`'s test fixtures.
+- **Test framework**: All library module tests run on JUnit 4 (with TestParameterInjector for parameterized tests and `kotlin.test` for assertions). The Android module tests (`vtfx-gate-android`, `vtfx-compose`) additionally require Robolectric (and Compose UI test / Roborazzi dependencies for `vtfx-compose`).
+- **Test data and fuzz corpus properties**: Tests that load repository oracles, recordings, fixtures, or fuzz corpora read paths from JVM system properties: `vtfx.specDir` (`spec/`), `vtfx.specProposalsDir` (`spec-proposals/`), and `vtfx.recordingsDir` (`recordings/`) in `vtfx-core`; `vtfx.repoRoot` (repository root) in `vtfx-input`; `vtfx.recordingsDir`, `vtfx.officialGoldensDir` (`spec/screenshots/`), and `vtfx.provisionalGoldensDir` (`vtfx-compose/src/test/screenshots/`) in `vtfx-compose`; `vtfx.canonicalFixtures` (`vtfx-font-gate/src/fuzz/resources/com/google/vtfx/font/gate/canonical`) and `vtfx.thirdPartyFont.<filename>` in `vtfx-font`; and `vtfx.fuzzCorpusDir` (with each module's `src/fuzz/kotlin` source set on the test classpath) for the corpus replay tests of `vtfx-core`, `vtfx-input`, `vtfx-gate`, `vtfx-font`, and `vtfx-font-gate`.
