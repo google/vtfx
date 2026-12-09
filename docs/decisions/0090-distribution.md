@@ -1,7 +1,7 @@
 # Distribution, license, and supported platforms
 
-- Status: Approved
-- Date: 2026-10-25
+- Status: Provisional
+- Date: 2026-12-09
 - Related: Requirement 6.1, 6.3, 6.4, 6.5, 7.1, and section 8 of [REQUIREMENTS.md](../REQUIREMENTS.md), sections 2 and 7 of [architecture.md](../design/architecture.md), sections 3 and 6 of [ime-contract.md](../design/ime-contract.md), sections 4 and 6 of [gate-policy.md](../design/gate-policy.md), section 11 of [compose-input.md](../design/compose-input.md), sections 9 and 11 of [testing.md](../design/testing.md), sections 1 and 6 of [usage.md](../usage.md), "Publishing" and "API reference on GitHub Pages" in [review-queue.md](../review-queue.md), [research/minsdk-2026-10.md](../research/minsdk-2026-10.md), [research/ime-gboard-api29.md](../research/ime-gboard-api29.md), [0083](0083-gate.md), [0089](0089-performance.md), [0085](0085-compose-interaction.md), [0087](0087-public-api.md), [0088](0088-build-boundaries-and-tests.md), [0091](0091-security-review-and-process.md)
 
 ## Background
@@ -14,7 +14,7 @@ Section 8 of the requirements asks for the distribution method and the license t
 2. The group and the package name are `com.google.vtfx` (section 7 of [architecture.md](../design/architecture.md)), so that the project can be released as a Google open source project. The repository is https://github.com/google/vtfx.
 3. Apps need to depend only on `vtfx-compose`, which brings in the others, and JVM programs without a UI on `vtfx-session` (section 2 of [architecture.md](../design/architecture.md), section 1 of [usage.md](../usage.md)).
 4. The destination is Maven Central. The namespace `com.google.vtfx` is under `com.google`, which Google manages on the Central Portal; the permission to publish to it is requested when publishing is decided.
-5. The publishing configuration (`maven-publish`, the POM, signing, the Central Portal) is added when a human decides to publish to Maven Central.
+5. The publishing configuration (`maven-publish`, the POM, signing, the Central Portal) is added when a human decides to publish to Maven Central. Publishing to Maven Central is decided separately from 1.0 and may come after 1.0 (requirement 7.1, topic 2 of [0087](0087-public-api.md)); apps build vtfx from source until then.
 
 **Why.** Separate artifacts keep, in what apps receive, the module structure by which the security boundary (only the gate can send to the host) is checked mechanically. Maven Central needs no additional repositories or tokens in apps, published versions cannot be changed, and artifacts are signed.
 

@@ -214,9 +214,9 @@ These inputs are the adversaries. The code of vtfx is not: a change to it that b
    - Agents develop autonomously as in phase 2. What needs a human (decisions, work only humans can do, checks on real devices) is gathered in [review-queue.md](review-queue.md).
    - Humans review the changes to the code under review in 6.1 periodically, and before every release.
    - Ends when a human judges that the features and quality are enough for the author's own apps to adopt vtfx.
-5. Trial use with binary releases (0.x).
-   - Artifacts are published to Maven Central as 0.x versions. Breaking changes to the public API are still allowed (6.5).
-   - The author's own apps adopt vtfx. The checks on real devices are worked through, and the defects found in real use are fixed.
+5. Trial use in real apps (0.x).
+   - Real apps adopt 0.x versions by building vtfx from source. Publishing to Maven Central is not required: it is decided separately and may come after 1.0 ([0090](decisions/0090-distribution.md)). Breaking changes to the public API are still allowed (6.5).
+   - The checks on real devices are worked through, and the defects found in real use are fixed.
    - Ends when vtfx has a record of use in real apps and no open issues in the public API remain.
 6. Stabilization for 1.0.
    - 1.0 is when the stability of the public API starts to be guaranteed (6.5), under the compatibility policy that section 8 resolved. The public API is settled before it.

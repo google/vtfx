@@ -2,7 +2,7 @@
 
 - Status: Provisional
 - Date: 2026-12-09
-- Related: Requirements 4.1, 4.2, 6.1, and 6.5, and section 8 of [REQUIREMENTS.md](../REQUIREMENTS.md); sections 2 and 7 of [architecture.md](../design/architecture.md); [usage.md](../usage.md); section 8.1 of [emulation.md](../design/emulation.md); sections 5, 6, 7.2, and 13 of [compose-input.md](../design/compose-input.md); section 9 of [testing.md](../design/testing.md); section 11 of [fonts.md](../design/fonts.md); [0090](0090-distribution.md), [0088](0088-build-boundaries-and-tests.md), [0083](0083-gate.md), [0090](0090-distribution.md)
+- Related: Requirements 4.1, 4.2, 6.1, 6.5, and 7.1, and section 8 of [REQUIREMENTS.md](../REQUIREMENTS.md); sections 2 and 7 of [architecture.md](../design/architecture.md); [usage.md](../usage.md); section 8.1 of [emulation.md](../design/emulation.md); sections 5, 6, 7.2, and 13 of [compose-input.md](../design/compose-input.md); section 9 of [testing.md](../design/testing.md); section 11 of [fonts.md](../design/fonts.md); [0090](0090-distribution.md), [0088](0088-build-boundaries-and-tests.md), [0083](0083-gate.md)
 
 ## Background
 
@@ -34,7 +34,7 @@ In xterm.js, addons (automatic links, search, shell integration, saving sessions
 2. Before 1.0 (0.x), compatibility is not guaranteed. Changes to the public API are still always detected by the check (topic 5) and appear in commits as differences in the dump; for a change that breaks compatibility, the commit message gives the reason.
 3. From 1.0 on, changes that break compatibility are made only in major versions. An API to be removed is first marked `@Deprecated` (WARNING) pointing to its replacement, becomes ERROR after at least one minor version, and is removed in the next major version. A parameter added from 1.0 on keeps the previous signature (topic 4).
 4. `@InternalVtfxApi` declarations may change without notice in any version.
-5. When to start guaranteeing stability (1.0) is decided by humans once the publishing (Maven) policy is decided ("Publishing" in [review-queue.md](../review-queue.md)).
+5. When to start guaranteeing stability (1.0) is decided by humans at the end of phase 5 (requirement 7.1), once vtfx has a record of use in real apps and no open issues in the public API remain. Publishing to Maven Central is decided separately and is not a precondition of 1.0 ([0090](0090-distribution.md)).
 
 **Why.** Requirement 6.5 asks for the versioning, the deprecation procedure, and when to start guaranteeing stability. Before 1.0, the parts of the API whose likely changes would break apps compiled against an earlier version can still be changed cheaply (topic 3), and the check keeps every change visible in review.
 
