@@ -65,8 +65,10 @@ public enum class CursorShape {
 // Not a data class, so that modes can be added without changing what apps compiled earlier call
 // (docs/decisions/0087). Only vtfx makes them.
 /**
- * The modes that affect input and display, as set by the host. Immutable, and equal to modes with
- * the same values.
+ * The modes that affect input and display, as set by the host. Immutable. Equality, `hashCode`, and
+ * `toString` cover every input and display mode the terminal tracks, including internal modes (such
+ * as mouse and keyboard reporting modes) not exposed in the public API, so two instances whose
+ * public properties match may still differ.
  */
 public class TerminalModes
 internal constructor(

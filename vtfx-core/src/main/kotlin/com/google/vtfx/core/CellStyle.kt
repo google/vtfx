@@ -31,14 +31,22 @@ public value class TerminalColor internal constructor(internal val bits: Int) {
     public val isRgb: Boolean
         get() = kind == KIND_RGB
 
-    /** The palette index, if [isIndexed]. */
+    /**
+     * The palette index, if [isIndexed].
+     *
+     * @throws IllegalStateException if [isIndexed] is false.
+     */
     public val index: Int
         get() {
             check(isIndexed) { "Not an indexed color: $this" }
             return bits and 0xFF
         }
 
-    /** The color as 0xRRGGBB, if [isRgb]. */
+    /**
+     * The color as 0xRRGGBB, if [isRgb].
+     *
+     * @throws IllegalStateException if [isRgb] is false.
+     */
     public val rgb: Int
         get() {
             check(isRgb) { "Not an RGB color: $this" }
@@ -63,13 +71,21 @@ public value class TerminalColor internal constructor(internal val bits: Int) {
         /** The default color. */
         public val Default: TerminalColor = TerminalColor(0)
 
-        /** Returns the indexed color [index], which must be in 0..255. */
+        /**
+         * Returns the indexed color [index], which must be in 0..255.
+         *
+         * @throws IllegalArgumentException if [index] is not in 0..255.
+         */
         public fun indexed(index: Int): TerminalColor {
             require(index in 0..255) { "index out of range: $index" }
             return TerminalColor((KIND_INDEXED shl 24) or index)
         }
 
-        /** Returns the RGB color whose components are in 0..255. */
+        /**
+         * Returns the RGB color whose components are in 0..255.
+         *
+         * @throws IllegalArgumentException if [red], [green], or [blue] is not in 0..255.
+         */
         public fun rgb(red: Int, green: Int, blue: Int): TerminalColor {
             require(red in 0..255 && green in 0..255 && blue in 0..255) { "component out of range" }
             return TerminalColor((KIND_RGB shl 24) or (red shl 16) or (green shl 8) or blue)
