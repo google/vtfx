@@ -23,9 +23,14 @@ import java.util.Collections
  * OSC 52 after the [GatePolicy] allowed the request, and for the user's copy and paste, to which
  * the policy does not apply.
  *
- * Called on any thread, without a lock of vtfx held: with `TerminalSession`, the main thread for
- * copy and paste, and the thread that feeds the host's output for OSC 52. Implementations must be
- * thread-safe and must not throw.
+ * Called on any thread: with `TerminalSession`, the thread that triggers the user's copy or paste
+ * (the main thread with a Compose `Terminal`), without a lock of vtfx held; and the thread that
+ * feeds the host's output for OSC 52, holding only the lock that serializes the effects of host
+ * output (no lock that guards the state of vtfx is held).
+ *
+ * Implementations must be thread-safe, must not throw, and must not call back into vtfx: with
+ * `TerminalSession`, feeding output or sending input during an OSC 52 call throws
+ * [IllegalStateException].
  */
 public interface ClipboardAccess {
     /** Replaces the clipboard with [text]. */
