@@ -3,6 +3,21 @@
 This file lists the notable changes of each release of vtfx, newest first.
 Versions follow Semantic Versioning; before 1.0, any release may break compatibility ([topic 2 of docs/decisions/0087](docs/decisions/0087-public-api.md)).
 
+## 0.11.0 - Unreleased
+
+### Changed
+
+- `vtfx-compose`: A double click or a long press now selects a word up to the punctuation around it instead of up to the blanks: quotes, brackets, `|`, `,`, `;`, the vertical lines that tmux and other programs draw between panes (│, ┃, and ║), and CJK punctuation and brackets (such as 、。「」『』（）) end a word, so pressing on `"foo/bar.txt"` or `(https://example.com)` selects the path or the URL alone. Characters common in paths and URLs, such as `/`, `.`, `-`, `_`, `~`, `:`, `?`, `&`, `=`, and `@`, stay inside words. Pressing on such a delimiter selects it alone, and dragging or Shift+click after the press extends the selection by the same words.
+- `vtfx-core`, `vtfx-compose`: The host can now turn off alternate scroll (DEC private mode 1007, `CSI ? 1007 l`), so that swipes, flings, and the wheel on the alternate screen send nothing instead of Up and Down arrow keys, and turn it on again with `CSI ? 1007 h`. It is on by default, as vtfx behaved before, DECRQM reports it, and RIS turns it back on. While the host asks for the mouse, the wheel still goes to it as mouse reports.
+- `vtfx-core`: `KeyStroke.Character` and `KeyStroke.Special` are no longer data classes, so that properties can be added to them later without breaking apps: they keep their constructors and compare by value, but `copy` and destructuring (`component1()` and so on) no longer compile; build a new stroke with the constructor instead.
+- `vtfx-compose`: `onContextClick` of `Terminal` now takes a `TerminalContextClick`, whose `position` is the `Offset` it took before; callbacks that take an `Offset` no longer compile.
+- `vtfx-compose`: `TerminalStyle.locale` is renamed `localeList`, matching its type and Compose's `TextStyle.localeList`; the parameter of the constructor and of `copy` is renamed too.
+- `vtfx-session`: The parameters `cellWidth` and `cellHeight` of `TerminalSession.resize` are renamed `cellWidthPixels` and `cellHeightPixels`, matching `TerminalSessionListener.onResize`; calls that name them no longer compile.
+- `vtfx-core`: `LineSnapshot.contentEquals` and `contentHashCode` are no longer part of the public API: they compare hyperlinks by ids that mean something only within one terminal.
+- `vtfx-core`: `CharWidth.of` now throws `IllegalArgumentException` for a value that is not a Unicode code point. Before, a negative value threw `ArrayIndexOutOfBoundsException`, and one above U+10FFFF counted as one cell.
+- `vtfx-core`, `vtfx-gate`: `TerminalLimits` and `GatePolicy` now compare by value and have a readable `toString`.
+- `vtfx-compose`: Compose 1.12.0 (Compose BOM 2026.08.00) is now the oldest version that vtfx-compose works with, and the version it is built and tested against; before, it was built against Compose 1.12.1.
+
 ## 0.10.1 - 2026-12-03
 
 No changes that apps or their users can notice: the release carries a change to the tests only.
