@@ -159,10 +159,10 @@ import kotlinx.coroutines.flow.drop
  *   Ctrl held. Show its URL, and open it only when the user confirms. Null to make links not
  *   clickable.
  * @param onContextClick Called on the main thread when the user clicks the secondary mouse button
- *   and the host does not get the click, with the position of the click in pixels from the top left
- *   of this composable (within the padding that [modifier] may add), for the app's own menu; it can
- *   offer Copy while [TerminalState.hasSelection] of [state] is true. Null to show the menu of the
- *   long press at the click.
+ *   and the host does not get the click, with a [TerminalContextClick] holding the position of the
+ *   click in pixels from the top left of this composable (within the padding that [modifier] may
+ *   add), for the app's own menu; it can offer Copy while [TerminalState.hasSelection] of [state]
+ *   is true. Null to show the menu of the long press at the click.
  * @param onPreImeKeyEvent Called on the main thread with each hardware key event while the terminal
  *   has the focus, before the IME and the session see it: presses, repeated presses, and releases.
  *   Return true to consume the event, which then reaches neither the IME nor the session, and
@@ -180,7 +180,7 @@ public fun Terminal(
     style: TerminalStyle = TerminalStyle(),
     linkPatterns: List<LinkPattern> = listOf(LinkPattern.Urls),
     onLinkClick: ((TerminalLinkClick) -> Unit)? = null,
-    onContextClick: ((Offset) -> Unit)? = null,
+    onContextClick: ((TerminalContextClick) -> Unit)? = null,
     onPreImeKeyEvent: ((KeyEvent) -> Boolean)? = null,
 ) {
     val display = remember(session) { TerminalDisplay(session) }
@@ -205,7 +205,7 @@ internal fun Terminal(
     style: TerminalStyle = TerminalStyle(),
     linkPatterns: List<LinkPattern> = listOf(LinkPattern.Urls),
     onLinkClick: ((TerminalLinkClick) -> Unit)? = null,
-    onContextClick: ((Offset) -> Unit)? = null,
+    onContextClick: ((TerminalContextClick) -> Unit)? = null,
     onPreImeKeyEvent: ((KeyEvent) -> Boolean)? = null,
 ) {
     val session = display.session
@@ -356,7 +356,7 @@ internal fun Terminal(
                     val click = currentOnContextClick
                     if (click != null) {
                         toolbar.hide()
-                        click(position)
+                        click(TerminalContextClick(position))
                     } else {
                         showMenu(
                             toolbar,

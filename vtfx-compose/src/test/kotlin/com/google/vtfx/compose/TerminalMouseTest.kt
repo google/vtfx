@@ -48,6 +48,7 @@ import com.google.vtfx.core.KeyModifiers
 import com.google.vtfx.session.TerminalSession
 import com.google.vtfx.testing.hyperlink
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -75,10 +76,10 @@ class TerminalMouseTest {
     private val display = TerminalDisplay(session)
     private val toolbar = FakeTextToolbar()
     private val linkClicks = mutableListOf<TerminalLinkClick>()
-    private val contextClicks = mutableListOf<Offset>()
+    private val contextClicks = mutableListOf<TerminalContextClick>()
     private var onLinkClick: ((TerminalLinkClick) -> Unit)? by
         mutableStateOf({ click -> linkClicks += click })
-    private var onContextClick: ((Offset) -> Unit)? by mutableStateOf(null)
+    private var onContextClick: ((TerminalContextClick) -> Unit)? by mutableStateOf(null)
 
     /** The size of a cell, from the size of the grid and the session's size. */
     private var cellWidth = 0f
@@ -1055,7 +1056,7 @@ class TerminalMouseTest {
         show("hello world")
         mouse { doubleClick(cell(1, 0)) }
         mouse { rightClick(cell(2, 1)) }
-        assertEquals(listOf(cell(2, 1)), contextClicks)
+        assertEquals(listOf(TerminalContextClick(cell(2, 1))), contextClicks)
         assertEquals(emptyList<FakeTextToolbar.Menu>(), toolbar.menus)
         // The selection stays for the app's menu to copy.
         assertNotNull(display.selection)
@@ -1075,9 +1076,20 @@ class TerminalMouseTest {
         val density = composeRule.density.density
         mouse { rightClick(Offset(15.dp.value * density, 30.dp.value * density)) }
         // Relative to the top left of the terminal, inside the padding.
-        val position = contextClicks.single()
+        val position = contextClicks.single().position
         assertEquals(5f * density, position.x, 0.5f)
         assertEquals(10f * density, position.y, 0.5f)
+    }
+
+    @Test
+    fun contextClicksWithTheSameValuesAreEqual() {
+        val first = TerminalContextClick(Offset(1f, 2f))
+        val second = TerminalContextClick(Offset(1f, 2f))
+        val other = TerminalContextClick(Offset(3f, 4f))
+        assertEquals(first, second)
+        assertEquals(first.hashCode(), second.hashCode())
+        assertEquals("TerminalContextClick(position=${Offset(1f, 2f)})", first.toString())
+        assertNotEquals(first, other)
     }
 
     // --- Links ---

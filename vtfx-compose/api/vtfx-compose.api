@@ -23,6 +23,14 @@ public final class com/google/vtfx/compose/TerminalColors$Companion {
 	public final fun getLight ()Lcom/google/vtfx/compose/TerminalColors;
 }
 
+public final class com/google/vtfx/compose/TerminalContextClick {
+	public static final field $stable I
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getPosition-F1C5BW0 ()J
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
 public abstract interface class com/google/vtfx/compose/TerminalFont {
 }
 
