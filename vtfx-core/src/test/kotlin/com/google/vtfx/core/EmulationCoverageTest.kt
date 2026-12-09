@@ -20,6 +20,7 @@ package com.google.vtfx.core
 
 import java.time.Duration
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -395,6 +396,21 @@ class EmulationCoverageTest {
                 CharWidth.of(codePoint),
                 "U+%04X".format(codePoint),
             )
+        }
+
+        @Test
+        fun rejectsInvalidCodePoints() {
+            for (codePoint in listOf(Int.MIN_VALUE, -1, 0x110000, Int.MAX_VALUE)) {
+                assertFailsWith<IllegalArgumentException>("$codePoint") { CharWidth.of(codePoint) }
+                assertFailsWith<IllegalArgumentException>("$codePoint wide") {
+                    CharWidth.of(codePoint, AmbiguousWidth.Wide)
+                }
+            }
+            // Boundary valid code points succeed.
+            assertEquals(1, CharWidth.of(0))
+            assertEquals(1, CharWidth.of(0xFFFF))
+            assertEquals(1, CharWidth.of(0x10000))
+            assertEquals(1, CharWidth.of(0x10FFFF))
         }
 
         @Test

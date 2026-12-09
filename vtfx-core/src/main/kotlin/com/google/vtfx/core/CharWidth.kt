@@ -38,8 +38,20 @@ public object CharWidth {
      * Returns 0 for characters that combine with the previous one, and 1 or 2 otherwise. East Asian
      * Ambiguous characters are [ambiguousWidth] wide, except private use characters, which take one
      * cell either way, as hosts count them.
+     *
+     * @throws IllegalArgumentException if [codePoint] is not a valid Unicode code point
+     *   (`0..0x10FFFF`).
      */
     public fun of(codePoint: Int, ambiguousWidth: AmbiguousWidth = AmbiguousWidth.Narrow): Int {
+        require(Character.isValidCodePoint(codePoint)) { "invalid code point: $codePoint" }
+        return ofUnchecked(codePoint, ambiguousWidth)
+    }
+
+    /**
+     * Width of [codePoint], for hot paths within this module whose input is already guaranteed to
+     * be a valid Unicode code point (`0..0x10FFFF`).
+     */
+    internal fun ofUnchecked(codePoint: Int, ambiguousWidth: AmbiguousWidth): Int {
         val kind = if (codePoint < BMP_SIZE) BMP[codePoint].toInt() else kindOf(codePoint)
         return when (kind) {
             ZERO -> 0

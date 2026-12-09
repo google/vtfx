@@ -195,7 +195,7 @@ internal class Emulator(
      */
     private fun printMapped(codePoint: Int, insert: Boolean) {
         if (isRegionalIndicator(codePoint) && pairRegionalIndicator(codePoint)) return
-        val width = CharWidth.of(codePoint, ambiguousWidth)
+        val width = CharWidth.ofUnchecked(codePoint, ambiguousWidth)
         if (width == 0) {
             combine(codePoint)
             return
@@ -241,7 +241,7 @@ internal class Emulator(
      */
     private fun repeatLastPrinted(count: Int) {
         val mapped = if (lastPrinted < 0x7F) charsets.map(lastPrinted) else lastPrinted
-        val width = CharWidth.of(mapped, ambiguousWidth)
+        val width = CharWidth.ofUnchecked(mapped, ambiguousWidth)
         // As printMapped drops it, without wrapping first.
         if (width == 2 && columns < 2) return
         if (!insertMode || width == 0) {
