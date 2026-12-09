@@ -13,11 +13,3 @@ For each item, write why it is worth doing, what to do, and when it is done. Kee
 **What.** On a device with three-button navigation, run `e2e_ime.py --serial` and fix what fails; then run it with gesture navigation, and on the emulator, to check that they still work.
 
 **Done when.** `e2e_ime.py --serial` runs its cases on a device with three-button navigation and on one with gesture navigation.
-
-### 1.9 Move the latest Compose BOM past compileSdk 37
-
-**Why.** The CI job on the latest Compose BOM ([decisions/0109](decisions/0109-compose-versions.md)) is there to catch what newer Compose deprecates or changes, but Compose 1.13 (BOM `2026.11.01` and later) requires `compileSdk` 37.1, so `compose-bom-latest` stays on Compose 1.12.1 (BOM `2026.09.00`) while `compileSdk` is 37.
-
-**What.** Raise `compileSdk` to 37.1 in the convention plugins of `build-logic`, move `compose-bom-latest` to the newest stable BOM, update `gradle/verification-metadata.xml`, and fix what the CI job on the latest BOM reports. The minimum (`compose-bom`) does not change.
-
-**Done when.** `compose-bom-latest` is the newest stable Compose BOM, and `scripts/check.sh` and the Gradle command of the CI job on the latest BOM pass.

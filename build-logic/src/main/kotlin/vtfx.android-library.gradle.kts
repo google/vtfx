@@ -25,7 +25,7 @@ plugins {
 }
 
 android {
-    compileSdk = 37
+    compileSdk { version = release(37) { minorApiLevel = 1 } }
 
     defaultConfig {
         // See docs/REQUIREMENTS.md section 6.4 and docs/decisions/0090-distribution.md.

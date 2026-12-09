@@ -16,9 +16,9 @@
 agp = "9.4.1"
 kotlin = "2.4.21"
 # Minimum Compose BOM that vtfx-compose compiles and tests against, and the newest stable BOM
-# compatible with compileSdk for vtfx-sample and the latest-BOM CI job (docs/decisions/0109).
+# for vtfx-sample and the latest-BOM CI job (docs/decisions/0109).
 compose-bom = "2026.08.00"
-compose-bom-latest = "2026.09.00"
+compose-bom-latest = "2026.12.00"
 dokka = "2.2.0"
 activity-compose = "1.13.0"
 junit = "6.1.3"
