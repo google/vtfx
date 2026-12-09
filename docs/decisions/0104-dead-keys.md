@@ -34,4 +34,4 @@ A composed character (as well as a spacing accent emitted on a repeated dead key
 - **Copy `Shift`, `unshiftedCodePoint`, and `baseLayoutCodePoint` from the second key event**: has no observable effect under flags 1 and 4 without Ctrl, Alt, or Meta, and would misattribute the composed character (such as `é`) to the second key's physical position alone if sticky modifiers or future flags (8 or 16) inspected it.
 - **Send composed characters via `TerminalSession.sendText`**: would reset the IME input history on every accented letter, unlike unaccented letters on the same keyboard.
 
-**Impact of reversing.** Change `composedStroke` in `KeyEventHandler` (and `KeyEncoder` or `ImeEditor` if kitty flags 8 or 16 are added later), update section 7.1 of [compose-input.md](../design/compose-input.md), and update the kitty test in `KeyEventHandlerTest`.
+**Impact of reversing.** Change `textStroke` in `KeyEventHandler` (and `KeyEncoder` or `ImeEditor` if kitty flags 8 or 16 are added later), update section 7.1 of [compose-input.md](../design/compose-input.md), and update the kitty test in `KeyEventHandlerTest`.

@@ -228,7 +228,7 @@ The app has the search field; the terminal finds the matches, highlights them, a
 
 ## 17. Selecting by words and lines
 
-1. A drag after a double click extends the selection by words, and after a triple click by lines: from the end of the pressed word or line farther from the pointer to the far end of the word or line under it. A blank is a word of its own, so over blanks the selection grows a cell at a time. A selection keeps the unit of the press that made it (`TerminalSelection.unit`).
+1. A drag after a double click extends the selection by words, and after a triple click by lines: from the end of the pressed word or line farther from the pointer to the far end of the word or line under it. A blank or a word delimiter ([0107](0107-word-delimiters.md)) is a word of its own, so over blanks or delimiters the selection grows one character at a time. A selection keeps the unit of the press that made it (`TerminalSelection.unit`).
 2. Moving the finger after a long press extends the selection by words in the same way.
 3. Shift+click extends the selection by the unit that made it, from its far end: by words after a double click or a long press, by lines after a triple click, by cells after a drag or Select all.
 

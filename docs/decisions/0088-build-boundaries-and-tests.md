@@ -2,7 +2,7 @@
 
 - Status: Approved
 - Date: 2026-10-25
-- Related: Requirements 6.1 and 7.2, sections 5 and 7 of [architecture.md](../design/architecture.md), [boundaries.md](../design/boundaries.md), sections 1, 5, 6, 7, 9, and 13 of [testing.md](../design/testing.md), sections 7.1 and 9.7 of [emulation.md](../design/emulation.md), "Verification" and "Things to handle with care" in [AGENTS.md](../../AGENTS.md), [0087](0087-public-api.md), [0090](0090-distribution.md), [0084](0084-session-and-threads.md), [0091](0091-security-review-and-process.md), [0083](0083-gate.md), [0091](0091-security-review-and-process.md), [0086](0086-fonts.md), `build-logic`, `config/boundaries.toml`, `gradle/verification-metadata.xml`, `scripts/generate_unicode_tables.py`, `scripts/fuzz.sh`
+- Related: Requirements 6.1 and 7.2, sections 5 and 7 of [architecture.md](../design/architecture.md), [boundaries.md](../design/boundaries.md), sections 1, 5, 6, 7, 9, and 13 of [testing.md](../design/testing.md), sections 7.1 and 9.7 of [emulation.md](../design/emulation.md), "Verification" and "Things to handle with care" in [AGENTS.md](../../AGENTS.md), [0087](0087-public-api.md), [0090](0090-distribution.md), [0084](0084-session-and-threads.md), [0091](0091-security-review-and-process.md), [0083](0083-gate.md), [0086](0086-fonts.md), [0109](0109-compose-versions.md), `build-logic`, `config/boundaries.toml`, `gradle/verification-metadata.xml`, `scripts/generate_unicode_tables.py`, `scripts/fuzz.sh`
 
 ## Background
 
@@ -10,7 +10,7 @@ An app may build the vtfx sources with another build system (for example Bazel),
 
 ## 1. Sources that build without Gradle
 
-1. Each file that uses declarations marked `@InternalVtfxApi` ([0087](0087-public-api.md)) opts in with `@file:OptIn(InternalVtfxApi::class)`, in the main sources and in the tests; the conventions in `build-logic` pass no `optIn`. Apps still must not opt in: the sample app has no `@OptIn(InternalVtfxApi::class)`, so it still compiles with the public API alone.
+1. Each file that uses declarations marked `@InternalVtfxApi` ([0087](0087-public-api.md)) opts in with `@file:OptIn(InternalVtfxApi::class)`, in the main sources and in the tests; the conventions in `build-logic` pass no `optIn`. Apps still must not opt in: the sample app's main sources have no `@OptIn(InternalVtfxApi::class)`, so the app still compiles with the public API alone.
 2. No other compiler option of the conventions is needed to compile the sources: explicit API mode (`explicitApi()`) and warnings as errors (`allWarningsAsErrors`) only check the sources, and the JVM target (17, also for Java) chooses the bytecode version without changing the meaning of the sources. No Kotlin language feature that needs a flag (context parameters, `-Xjvm-default`, and so on) is used.
 3. What another build system still has to provide, because the sources are written for it: the Compose compiler plugin for `vtfx-compose` (and the sample app); test source sets (and the test fixtures of `vtfx-core`) compiled as friends of their main source set, so that tests see `internal` declarations, as Gradle does for every test compilation (in Bazel, `associates` of `kt_jvm_test`); and, only for running the tests, the system properties through which some tests read the oracles in `spec/` and the recordings in `recordings/` (`vtfx.specDir`, `vtfx.recordingsDir`), and Robolectric for the tests of the Android modules.
 
@@ -81,7 +81,7 @@ An app may build the vtfx sources with another build system (for example Bazel),
 `gradle/verification-metadata.xml` lists the SHA-256 checksum of every artifact and metadata file (POM, Gradle module) that the build resolves, and Gradle fails the build when an artifact is missing from the file or its checksum differs (section 5 of [architecture.md](../design/architecture.md)). Further:
 
 1. `verify-metadata` is on and `verify-signatures` is off.
-2. The file covers the build of this repository, including the included build `build-logic` and its plugins: Gradle applies the root build's file to the whole build. It is generated from the tasks of `scripts/check.sh` (`build`), the API reference (`:dokkaGenerate`), and the instrumented test APKs (`assembleAndroidTest`), so that the check, publishing, and the emulator tests resolve only listed artifacts.
+2. The file covers the build of this repository, including the included build `build-logic` and its plugins: Gradle applies the root build's file to the whole build. It is generated from the tasks of `scripts/check.sh` (`build`), the API reference (`:dokkaGenerate`), the instrumented test APKs (`assembleAndroidTest`), and the latest Compose BOM job (`-Pvtfx.composeBom=latest :vtfx-compose:build :vtfx-sample:build`, [0109](0109-compose-versions.md)), so that the checks, publishing, and the emulator tests resolve only listed artifacts.
 3. It applies only to builds of this repository. Apps that depend on the published artifacts, and composite builds that include vtfx as an included build, use their own verification settings (or none).
 4. The separate build in `tools/ime-probe` is not covered: Gradle looks for the file in that build's own `gradle/` directory, which does not exist. The probe is a research tool: it is not part of the published artifacts, and neither the check nor CI builds it.
 5. Sources and javadoc jars (`*-sources.jar`, `*-javadoc.jar`) are trusted without a checksum: only IDEs download them, no build classpath contains them, and listing them would make every IDE sync depend on which IDE features were used when the file was generated. There are no other trusted artifacts.
@@ -92,6 +92,9 @@ An app may build the vtfx sources with another build system (for example Bazel),
    ```sh
    GRADLE_USER_HOME="$(mktemp -d)" ./gradlew --no-configuration-cache \
        --write-verification-metadata sha256 build :dokkaGenerate assembleAndroidTest
+   GRADLE_USER_HOME="$(mktemp -d)" ./gradlew --no-configuration-cache \
+       --write-verification-metadata sha256 -Pvtfx.composeBom=latest \
+       :vtfx-compose:build :vtfx-sample:build
    ```
 
    The empty Gradle user home makes Gradle download every file again: with a warm cache, Gradle reuses the metadata it already parsed and leaves out parent POMs and BOMs, and a build with an empty cache, such as CI, then fails verification. The configuration cache is turned off so that every configuration, including the plugins, is resolved again. Gradle adds the entries for new artifacts and keeps the existing ones, the configuration (including the trusted artifacts above), and the license header; to drop the entries of artifacts no longer used, empty the `<components>` element first and run the command again. A task outside these (for example the emulator tests) that fails verification gets its entries the same way, with that task added to the command. Review the diff: each new checksum is trusted from the moment it is written. The file is under `gradle/`, which `config/protected-paths.toml` lists for security review.

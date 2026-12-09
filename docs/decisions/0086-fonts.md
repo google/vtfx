@@ -2,7 +2,7 @@
 
 - Status: Approved
 - Date: 2026-10-25
-- Related: Requirements 6.1 and 6.5 (customizability, safe defaults), [fonts.md](../design/fonts.md), section 2 of [architecture.md](../design/architecture.md), section 4.5 of [boundaries.md](../design/boundaries.md), section 7 of [testing.md](../design/testing.md), [0081](0081-resource-limits.md), [0087](0087-public-api.md), [0090](0090-distribution.md), [0088](0088-build-boundaries-and-tests.md), [0080](0080-kitty-graphics.md) (PNG decoded in Kotlin), [0091](0091-security-review-and-process.md), [0088](0088-build-boundaries-and-tests.md)
+- Related: Requirements 6.1 and 6.5 (customizability, safe defaults), [fonts.md](../design/fonts.md), section 2 of [architecture.md](../design/architecture.md), section 4.5 of [boundaries.md](../design/boundaries.md), section 7 of [testing.md](../design/testing.md), [0081](0081-resource-limits.md), [0087](0087-public-api.md), [0090](0090-distribution.md), [0088](0088-build-boundaries-and-tests.md), [0080](0080-kitty-graphics.md) (PNG decoded in Kotlin), [0091](0091-security-review-and-process.md)
 
 ## Background
 

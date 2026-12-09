@@ -153,7 +153,7 @@ The resulting behavior is in section 8 of [emulation.md](../design/emulation.md)
 1. The library is used mostly by touch, where such a mode is of little use, and its keys would compete with the app's shortcuts ([0085](0085-compose-interaction.md)). Revisit if desktop use with a keyboard ([0085](0085-compose-interaction.md)) asks for it.
 2. It helps to copy a column of a table, but it has no natural gesture on touch, and the rules of copying (the trailing blanks, a wide character at either edge, rows that autowrap joins) would have to be decided again for a rectangle. Revisit when there is demand.
 3. With runs of non-blank characters, a double click or a long press on `"foo/bar.txt"` or `(https://example.com)` takes the quotes or the parentheses too.
-4. The host cannot turn the conversion off, so an app on the alternate screen in which the arrow keys do something else (a REPL's history) gets them anyway.
+4. Without mode 1007, the host could not turn the conversion off, so an app on the alternate screen in which the arrow keys do something else (a REPL's history) would get them anyway.
 
 **Alternatives considered.**
 - **A vi-like mode in the library**: a large state machine of keys and a second cursor, mainly for keyboard use, which the app could build if the library let it set the selection.
@@ -163,5 +163,5 @@ The resulting behavior is in section 8 of [emulation.md](../design/emulation.md)
 
 **Impact of reversing.**
 - Items 1 and 2: add the mode or the shape of selection to `TerminalSelection` and `TerminalDisplay`, the gestures, the copying, and section 4 of compose-input.md.
-- Item 3: once implemented, go back to the runs of non-blank characters in the word selection of `vtfx-compose`.
-- Item 4: once implemented, remove the flag and its report, and turn swipes and the wheel on the alternate screen into arrow keys again in every case.
+- Item 3: go back to the runs of non-blank characters in the word selection of `vtfx-compose`.
+- Item 4: remove the flag and its report, and turn swipes and the wheel on the alternate screen into arrow keys again in every case.

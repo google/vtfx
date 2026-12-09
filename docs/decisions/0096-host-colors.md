@@ -2,15 +2,15 @@
 
 - Status: Approved
 - Date: 2026-10-27
-- Related: Requirements 5.1, 6.1, and section 8 of [REQUIREMENTS.md](../REQUIREMENTS.md), sections 3 to 6 and 8.3 of [emulation.md](../design/emulation.md), section 3 of [gate-policy.md](../design/gate-policy.md), section 2 of [session-and-threads.md](../design/session-and-threads.md), [terminal-comparison-2026-10.md](../research/terminal-comparison-2026-10.md), [0079](0079-emulation-scope.md), [0083](0083-gate.md)
+- Related: Requirements 5.1, 6.1, and 6.5 of [REQUIREMENTS.md](../REQUIREMENTS.md), sections 3 to 6, 8.3, and 12 of [emulation.md](../design/emulation.md), section 3 of [gate-policy.md](../design/gate-policy.md), section 2 of [session-and-threads.md](../design/session-and-threads.md), [terminal-comparison-2026-10.md](../research/terminal-comparison-2026-10.md), [0079](0079-emulation-scope.md), [0083](0083-gate.md)
 
 ## Background
 
-Tools that install color themes (base16-shell, tinted-theming, pywal) set the palette and the default colors with OSC 4, 10, 11, and 12, and reset them with OSC 104 and 110 to 112; neovim and tmux pass these on. Six of the eight terminals compared in [terminal-comparison-2026-10.md](../research/terminal-comparison-2026-10.md) support them. vtfx used to ignore them while answering color queries from the app's style, so a tool that set a color and then asked for it was told the old one. The colors still start from the app's `TerminalStyle` (requirement 8), and host output is untrusted (requirement 6.1).
+Tools that install color themes (base16-shell, tinted-theming, pywal) set the palette and the default colors with OSC 4, 10, 11, and 12, and reset them with OSC 104 and 110 to 112; neovim and tmux pass these on. Six of the eight terminals compared in [terminal-comparison-2026-10.md](../research/terminal-comparison-2026-10.md) support them. vtfx used to ignore them while answering color queries from the app's style, so a tool that set a color and then asked for it was told the old one. The colors still start from the app's `TerminalStyle` (requirement 6.5), and host output is untrusted (requirement 6.1).
 
 ## 1. The host may set the palette, the default colors, and the cursor color
 
-The host sets the 256 indexed colors (OSC 4), the default foreground and background (OSC 10, 11), and the cursor color (OSC 12), and resets them (OSC 104, 110 to 112). The core keeps what the host set (`HostColors`), in the snapshot; the display draws those colors in place of its style's, and replies to color queries report them, falling back on the display's for the colors the host did not set. The handling is in sections 3 to 5 of [emulation.md](../design/emulation.md), the replies in section 3 of [gate-policy.md](../design/gate-policy.md). The app has no setting to refuse them.
+The host sets the 256 indexed colors (OSC 4), the default foreground and background (OSC 10, 11), and the cursor color (OSC 12), and resets them (OSC 104, 110 to 112). The core keeps what the host set (`HostColors`), in the snapshot; the display draws those colors in place of its style's, and replies to color queries report them, falling back on the display's for the colors the host did not set. The handling is in sections 3 to 5 and 12 of [emulation.md](../design/emulation.md), the replies in section 3 of [gate-policy.md](../design/gate-policy.md). The app has no setting to refuse them.
 
 **Why.** The colors the host sets are a part of the terminal state that tools rely on, and drawing them is what the tools that send them expect. They add nothing that SGR does not already allow: the host can draw text in the color of the background or in any truecolor with SGR, so setting the palette gives it no new way to hide or fake text. A reply carries only the numbers of a color, which the gate formats itself, so no text from the host reaches the host's input (section 3 of [gate-policy.md](../design/gate-policy.md)). The state is a fixed 259 colors, so it needs no resource limit. A setting for the app to refuse the colors is left out until an app needs one.
 
@@ -36,4 +36,4 @@ The core keeps the colors, rather than the display, so that there is one state t
 - **Accept X11 color names** (as kitty and Ghostty do): a table in the core for a form that the tools that set themes do not need.
 - **Reset every color on RIS** (as alacritty does): differs from xterm, the reference, for no gain, since `reset` sends OSC 104.
 
-**Impact of reversing.** Change `HostColors.parse` and the handling in `Emulator`, the tests in `EmulationCoverageTest.HostColorSettings`, and sections 3 to 5 of [emulation.md](../design/emulation.md).
+**Impact of reversing.** Change `HostColors.parse` and the handling in `Emulator`, the tests in `EmulationCoverageTest.HostColorSettings`, and sections 3 to 5 and 12 of [emulation.md](../design/emulation.md).

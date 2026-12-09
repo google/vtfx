@@ -54,10 +54,10 @@ The values are in section 5 of [device-checks.md](../device-checks.md); the scen
 ## 3. The benchmark build and the test extras of the sample app
 
 1. **A `benchmark` build type** of vtfx-sample: the release build (not debuggable, the release variants of the libraries), signed with the debug key so that it installs over the debug build, with `<profileable android:shell="true"/>` in its own manifest. `scripts/benchmark.py` builds and installs it (section 5 of [device-checks.md](../device-checks.md)).
-2. **`benchmark` is taken by a debuggable build or one profileable by the shell; `logHostInput` only by a debuggable build**, so the release build takes neither. `locale` changes only the glyphs and is always taken (section 1 of [device-checks.md](../device-checks.md)).
+2. **`benchmark`, `throughput` (topic 4), and `snapshot` are taken by a debuggable build or one profileable by the shell; `logHostInput` only by a debuggable build**, so the release build takes none of them. `locale` changes only the glyphs and is always taken (section 1 of [device-checks.md](../device-checks.md)).
 3. **The flags are read at run time** (`ApplicationInfo.FLAG_DEBUGGABLE`, `ApplicationInfo.isProfileableByShell`), rather than from `BuildConfig.DEBUG` or a debug-only manifest or activity.
 
-**Why.** ART runs a debuggable app much slower than one that users install, so in the debug build the scene of topic 2 showed far more janky frames than an app would, and targets would be set on the wrong numbers. Any app can start the exported activity with the extras. `logHostInput` writes every byte sent to the host, passwords included, to logcat until the process ends, from where it would reach bug reports and log collectors; and the sample is what app developers copy. An app that starts the benchmark build with `benchmark` only makes it draw a benchmark and learns nothing, since the results go to logcat, which other apps cannot read. The build does not generate `BuildConfig.DEBUG`, and a debug-only manifest or activity would change how the scripts start the app.
+**Why.** ART runs a debuggable app much slower than one that users install, so in the debug build the scene of topic 2 showed far more janky frames than an app would, and targets would be set on the wrong numbers. Any app can start the exported activity with the extras. `logHostInput` writes every byte sent to the host, passwords included, to logcat until the process ends, from where it would reach bug reports and log collectors; and the sample is what app developers copy. An app that starts the benchmark build with `benchmark`, `throughput`, or `snapshot` only makes it run a benchmark and learns nothing, since the results go to logcat, which other apps cannot read. The build does not generate `BuildConfig.DEBUG`, and a debug-only manifest or activity would change how the scripts start the app.
 
 **Alternatives considered.**
 - **Keep running the benchmark in the debug build** and set lower targets: the numbers would measure ART's debuggable mode as much as vtfx.
@@ -65,7 +65,7 @@ The values are in section 5 of [device-checks.md](../device-checks.md); the scen
 - **A separate activity for tests, not exported**: `am start` from the shell could still start it, but the scripts and device-checks.md would change for little gain over the flags.
 - **A Macrobenchmark module** (`androidx.benchmark`): it measures frames from another process with its own tooling, but adds dependencies and a module for what `FrameMetrics` in the app already gives.
 
-**Impact of reversing.** Remove the `benchmark` build type and `src/benchmark/`, make `LaunchOptions.read` take `benchmark` only in debuggable builds again, and have `scripts/benchmark.py` install the debug build. Taking the extras in every build would make `LaunchOptions.read` take them without the flags, and drop the note in section 1 of device-checks.md.
+**Impact of reversing.** Remove the `benchmark` build type and `src/benchmark/`, make `LaunchOptions.read` take `benchmark`, `throughput`, and `snapshot` only in debuggable builds again, and have `scripts/benchmark.py` install the debug build. Taking the extras in every build would make `LaunchOptions.read` take them without the flags, and drop the note in section 1 of device-checks.md.
 
 ## 4. Throughput on devices
 

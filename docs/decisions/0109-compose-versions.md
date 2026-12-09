@@ -30,6 +30,6 @@ Apps that depend on `vtfx-compose` choose their own Jetpack Compose version: som
 
 ## Impact of reversing
 
-To return to a single Compose BOM: remove `compose-bom-latest` from `gradle/libs.versions.toml`, delete `ComposeBom.kt` from `build-logic` and restore direct `compose-bom` references in `build-logic`, `vtfx-compose/build.gradle.kts`, and `vtfx-sample/build.gradle.kts`, remove the `compose-latest` job from `.github/workflows/check.yml`, regenerate `gradle/verification-metadata.xml`, and update section 7 of [architecture.md](../design/architecture.md) and section 9 of [testing.md](../design/testing.md).
+To return to a single Compose BOM: remove `compose-bom-latest` from `gradle/libs.versions.toml`, delete `ComposeBom.kt` from `build-logic` and restore direct `compose-bom` references in `build-logic` and `vtfx-sample/build.gradle.kts`, remove the `compose-latest` job from `.github/workflows/check.yml`, regenerate `gradle/verification-metadata.xml`, and update section 7 of [architecture.md](../design/architecture.md) and section 9 of [testing.md](../design/testing.md).
 
 To raise `compose-bom-latest` when a newer BOM is adopted (or when `compileSdk` is raised to 37.1 for Compose 1.13+): update `compose-bom-latest` in `gradle/libs.versions.toml` and update `gradle/verification-metadata.xml` for both the default and `-Pvtfx.composeBom=latest` builds.

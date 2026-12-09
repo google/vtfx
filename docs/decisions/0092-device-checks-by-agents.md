@@ -26,11 +26,11 @@ The results are reports, not gates: they depend on real IMEs, devices, and timin
 
 ## 2. IMEs other than Gboard and voice input are left for later
 
-Rows 2.1 to 2.6 of [device-checks.md](../device-checks.md) (Samsung Keyboard, SwiftKey, Simeji, and Gboard's voice input) are not run now. They are left for some later time, with no date set. Gboard's handwriting input (rows 2.7 and 2.8) is run with the rest.
+Rows 2.1 to 2.6 and 2.9 of [device-checks.md](../device-checks.md) (Samsung Keyboard, SwiftKey, Simeji, and Gboard's voice input) are not run now. They are left for some later time, with no date set. Gboard's handwriting input (rows 2.7 and 2.8) is run with the rest.
 
 **Why.** Gboard is the required IME ([0082](0082-ime-editing-model.md)); the other IMEs are a goal without a guarantee (section 13 of [ime-contract.md](../design/ime-contract.md)). They need the IMEs installed from a store with an account, or devices of their makers, and voice input needs speech, none of which an agent has by itself.
 
-**Impact of reversing.** Mark rows 2.1 to 2.6 as run by agents, or by humans, in section 16 of device-checks.md.
+**Impact of reversing.** Mark rows 2.1 to 2.6 and 2.9 as run by agents, or by humans, in section 16 of device-checks.md.
 
 ## 3. Tools that drive devices do not connect from the device to the development machine
 

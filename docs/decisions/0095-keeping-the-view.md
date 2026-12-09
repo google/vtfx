@@ -2,7 +2,7 @@
 
 - Status: Approved
 - Date: 2026-10-27
-- Related: Requirement 5.5, section 5 of [compose-input.md](../design/compose-input.md), section 4 of [session-and-threads.md](../design/session-and-threads.md), [usage.md](../usage.md), [0084](0084-session-and-threads.md), [0085](0085-compose-interaction.md)
+- Related: Requirement 5.5, section 5 of [compose-input.md](../design/compose-input.md), section 4 of [session-and-threads.md](../design/session-and-threads.md), [usage.md](../usage.md), [0084](0084-session-and-threads.md), [0085](0085-compose-interaction.md), [0100](0100-zoom-fling-loupe-and-scrolling.md)
 
 ## Background
 
@@ -10,7 +10,7 @@ The display state of a `Terminal` (the scrollback position, the selection, and t
 
 ## Decision
 
-1. When the `Terminal` that a `TerminalState` acts on leaves the composition, the state keeps the line at the top of the display, the query, and the current match, by their line numbers and generation and the key of the session, and gives them to the next display it is attached to, which shows the same lines and match if the session and the generation are the same, and the bottom otherwise, and searches for the same query (section 5 of [compose-input.md](../design/compose-input.md)).
+1. When the `Terminal` that a `TerminalState` acts on leaves the composition, the state keeps the line at the top of the display, the query, the current match, and the zoom and pan ([0100](0100-zoom-fling-loupe-and-scrolling.md)), by their line numbers and generation and the key of the session, and gives them to the next display it is attached to, which shows the same lines and match if the session and the generation are the same, and the bottom otherwise, searches for the same query, and keeps the zoom and pan for any session (sections 5 and 16 of [compose-input.md](../design/compose-input.md)).
 2. `rememberTerminalState()` remembers the state with `rememberSaveable`, and saves the same values.
 3. The selection is not kept.
 4. A session is named in a saved view by a random key, held weakly by `vtfx-compose`.
