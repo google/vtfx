@@ -304,6 +304,9 @@ public class TerminalSession(
      * Alt keys. Cleared once applied. [TerminalSessionListener.onStickyModifiersChanged] reports
      * the changes. Setting modifiers first sends the composing text, which was typed before them,
      * without them: they apply only to what is typed after.
+     *
+     * @throws IllegalStateException on set, if called from [HostConnection.write] or from
+     *   [ClipboardAccess] during an OSC 52 request.
      */
     public var stickyModifiers: KeyModifiers
         get() = lock.withLock { stickyModifiersState }
@@ -328,6 +331,9 @@ public class TerminalSession(
      * until then; direct input avoids that, but most IMEs then offer no Japanese or Korean input.
      * Off by default. Changing it commits the composing text and restarts the input, for example
      * from a toggle on an auxiliary key bar.
+     *
+     * @throws IllegalStateException on set, if called from [HostConnection.write] or from
+     *   [ClipboardAccess] during an OSC 52 request.
      */
     public var directInput: Boolean
         get() = lock.withLock { directInputState }
@@ -611,8 +617,8 @@ public class TerminalSession(
 
     /**
      * Returns a copy of the screen, scrolled back by [scrollOffset] lines into the scrollback, as a
-     * display shows it. The offset is clamped to [scrollbackSize]; with the default of 0, the
-     * snapshot is the screen.
+     * display shows it. [scrollOffset] is clamped to 0 through [scrollbackSize] (negative values
+     * are clamped to 0); with the default of 0, the snapshot is the screen.
      */
     public fun snapshot(scrollOffset: Int = 0): TerminalSnapshot = lock.withLock {
         terminal.snapshot(scrollOffset)
@@ -743,7 +749,12 @@ public class TerminalSession(
      */
     public fun canOpenUrl(url: String): Boolean = gate.canOpenUrl(url)
 
-    /** Sends a key, for example from an auxiliary key bar. Composing text is committed first. */
+    /**
+     * Sends a key, for example from an auxiliary key bar. Composing text is committed first.
+     *
+     * @throws IllegalStateException if called from [HostConnection.write] or from [ClipboardAccess]
+     *   during an OSC 52 request.
+     */
     public fun sendKey(stroke: KeyStroke) {
         input(userAction = true) { it.onKeyDown(stroke) }
     }
@@ -775,6 +786,9 @@ public class TerminalSession(
      * with [paste]. HT is sent as is, and other control characters, such as ESC, are removed: send
      * Esc and keys with Ctrl with [sendKey]. The IME does not see the text afterwards, so it may be
      * a secret, such as a saved password.
+     *
+     * @throws IllegalStateException if called from [HostConnection.write] or from [ClipboardAccess]
+     *   during an OSC 52 request.
      */
     public fun sendText(text: String) {
         input(userAction = true) { it.typeText(text) }
@@ -782,13 +796,22 @@ public class TerminalSession(
 
     /**
      * Pastes [text], bracketed if the host enabled bracketed paste. Composing text is committed and
-     * sent first.
+     * sent first. Line breaks become CR, HT is kept, and other control characters (such as ESC) are
+     * removed, so pasted text cannot end a bracketed paste early.
+     *
+     * @throws IllegalStateException if called from [HostConnection.write] or from [ClipboardAccess]
+     *   during an OSC 52 request.
      */
     public fun paste(text: String) {
         input(userAction = true) { it.paste(text) }
     }
 
-    /** Pastes the text on the clipboard, if there is a clipboard and it has text. */
+    /**
+     * Pastes the text on the clipboard as [paste] does, if there is a clipboard and it has text.
+     *
+     * @throws IllegalStateException if the clipboard has text and this is called from
+     *   [HostConnection.write] or from [ClipboardAccess] during an OSC 52 request.
+     */
     public fun pasteFromClipboard() {
         // The session never sees the text: it goes from the gate to HostWriter as one paste
         // (docs/decisions/0091).
