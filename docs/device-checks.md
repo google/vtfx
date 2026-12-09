@@ -280,7 +280,7 @@ If the new IME suggests words that continue the text typed before switching, it 
 
 ## 10. Links taken by a protected activity
 
-Sections 5.3 and 6 of [gate-policy.md](design/gate-policy.md). `AndroidUrlOpener.open` converts `SecurityException` from `startActivity` into `OpenUrlResult.Refused` and lets other exceptions propagate. The unit test only makes a context throw `SecurityException`; what is not known is whether the system throws that exception, or another one, when the activity that takes the link requires a permission. Robolectric does not model it.
+Sections 5.3 and 6 of [gate-policy.md](design/gate-policy.md). `AndroidUrlOpener.open` converts `ActivityNotFoundException` from `startActivity` into `OpenUrlResult.NoApp` and `SecurityException` into `OpenUrlResult.Refused`, and lets any other exception propagate. The unit test only makes a context throw `SecurityException`; what is not known is whether the system throws that exception, or another one, when the activity that takes the link requires a permission. Robolectric does not model it.
 
 This needs a second app with an activity that takes the link's URL (an app that verified the link's domain, so that no chooser appears) and declares `android:permission`, which the sample app does not hold.
 
@@ -461,7 +461,7 @@ Checked on a Pixel 9 (Android 16) on 2026-10-27 with `scripts/benchmark.py`: aft
 
 ## 18. Colors set by the host
 
-Section 12 of [emulation.md](design/emulation.md), [decisions/0096](decisions/0096-host-colors.md). The display keeps the drawing of lines by content (section 5), which colors that the host sets do not change, so lines drawn before must be drawn again in the new colors. The JVM checks the cache (`LineCacheTest`) and the screenshots (`TerminalScreenshotTest.hostColors`), and the rendering e2e checks the drawing with hardware acceleration (`RenderConsistencyTest.linesDrawnBeforeTheHostSetsColors`, section 8 of [testing.md](design/testing.md)).
+Section 12 of [emulation.md](design/emulation.md), [decisions/0096](decisions/0096-host-colors.md). The display keeps the drawing of lines by content (section 3.1 of [architecture.md](design/architecture.md)), which colors that the host sets do not change, so lines drawn before must be drawn again in the new colors. The JVM checks the cache (`LineCacheTest`) and the screenshots (`TerminalScreenshotTest.hostColors`), and the rendering e2e checks the drawing with hardware acceleration (`RenderConsistencyTest.linesDrawnBeforeTheHostSetsColors`, section 8 of [testing.md](design/testing.md)).
 
 | # | Action | Expected |
 |---|---|---|
@@ -499,7 +499,7 @@ Sections 2, 15, and 16 of [compose-input.md](design/compose-input.md), [decision
 | # | Action | Expected |
 |---|---|---|
 | 20.1 | In the sample app, run `colors` a few times, and flick down and up with a finger | The scrollback goes on scrolling after the finger is lifted, slowing down as other lists do, and stops at its top; a touch during the fling stops it without showing the keyboard |
-| 20.2 | `replay less`, then flick up and down | Arrow keys go on after the flick, and the pager follows |
+| 20.2 | With `--ez logHostInput true`, run `replay less`, then flick up and down | Arrow keys (`1b4f41` / `1b4f42`, more than a slow swipe of the same distance) keep arriving in logcat after the flick (`replay less` is a static recording; checking a live pager needs SSH) |
 | 20.3 | Long-press a word and move the finger along the row, then drag a selection handle | The platform's loupe shows the row under the finger, magnified, above it, and goes when the finger is lifted |
 | 20.4 | Pinch out over text, then move one finger in every direction | The text grows about the fingers, up to 4 times, without the host being resized (`size` prints the same); one finger moves the zoomed part, and at its top or bottom edge goes on to scroll |
 | 20.5 | While zoomed, type with the software keyboard at the bottom right of the screen | The zoomed part moves to the cursor, and the IME's candidates appear at the composing text |
