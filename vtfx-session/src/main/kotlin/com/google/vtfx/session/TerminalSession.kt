@@ -242,8 +242,8 @@ public class TerminalSession(
     private var resized = false
 
     /** The size of a cell in pixels that a display gave, or 0. Guarded by [lock]. */
-    private var cellWidth = 0
-    private var cellHeight = 0
+    private var cellWidthPixels = 0
+    private var cellHeightPixels = 0
 
     /**
      * The requests to the gate (replies and OSC 52) during the current [feed], in order. Guarded by
@@ -663,24 +663,29 @@ public class TerminalSession(
      * session to fit itself as soon as it is laid out; call it only for a session without a
      * display.
      *
-     * [cellWidth] and [cellHeight] are the size of a cell in pixels, which a display gives, or 0 to
-     * keep the size given before. The host can ask for it, and images that the host sends without a
-     * size in cells take cells of that size; until it is given, the host's queries for pixel sizes
-     * are not answered, and images take cells of 10 by 20 pixels.
+     * [cellWidthPixels] and [cellHeightPixels] are the size of a cell in pixels, which a display
+     * gives, or 0 to keep the size given before. The host can ask for it, and images that the host
+     * sends without a size in cells take cells of that size; until it is given, the host's queries
+     * for pixel sizes are not answered, and images take cells of 10 by 20 pixels.
      *
      * @throws IllegalArgumentException if [columns] or [rows] is not from 1 to
-     *   [TerminalLimits.MAX_DIMENSION], or if [cellWidth] or [cellHeight] is not from 0 to 1000, or
-     *   only one of them is 0.
+     *   [TerminalLimits.MAX_DIMENSION], or if [cellWidthPixels] or [cellHeightPixels] is not from 0
+     *   to 1000, or only one of them is 0.
      */
-    public fun resize(columns: Int, rows: Int, cellWidth: Int = 0, cellHeight: Int = 0) {
+    public fun resize(
+        columns: Int,
+        rows: Int,
+        cellWidthPixels: Int = 0,
+        cellHeightPixels: Int = 0,
+    ) {
         require(
-            cellWidth in 0..ProtocolLimits.MAX_CELL_SIZE &&
-                cellHeight in 0..ProtocolLimits.MAX_CELL_SIZE
+            cellWidthPixels in 0..ProtocolLimits.MAX_CELL_SIZE &&
+                cellHeightPixels in 0..ProtocolLimits.MAX_CELL_SIZE
         ) {
-            "cell size out of range: ${cellWidth}x$cellHeight"
+            "cell size out of range: ${cellWidthPixels}x$cellHeightPixels"
         }
-        require((cellWidth == 0) == (cellHeight == 0)) {
-            "cell size must have both sides or neither: ${cellWidth}x$cellHeight"
+        require((cellWidthPixels == 0) == (cellHeightPixels == 0)) {
+            "cell size must have both sides or neither: ${cellWidthPixels}x$cellHeightPixels"
         }
         val report: Boolean
         val changed: Boolean
@@ -688,11 +693,13 @@ public class TerminalSession(
             changed = terminal.columns != columns || terminal.rows != rows
             if (changed) terminal.resize(columns, rows)
             val cellChanged =
-                cellWidth != 0 && (cellWidth != this.cellWidth || cellHeight != this.cellHeight)
+                cellWidthPixels != 0 &&
+                    (cellWidthPixels != this.cellWidthPixels ||
+                        cellHeightPixels != this.cellHeightPixels)
             if (cellChanged) {
-                terminal.setCellSize(cellWidth, cellHeight)
-                this.cellWidth = cellWidth
-                this.cellHeight = cellHeight
+                terminal.setCellSize(cellWidthPixels, cellHeightPixels)
+                this.cellWidthPixels = cellWidthPixels
+                this.cellHeightPixels = cellHeightPixels
             }
             report = changed || cellChanged || !resized
             resized = true
@@ -701,8 +708,8 @@ public class TerminalSession(
                     ReportedSize(
                         columns,
                         rows,
-                        columns * this.cellWidth,
-                        rows * this.cellHeight,
+                        columns * this.cellWidthPixels,
+                        rows * this.cellHeightPixels,
                     )
                 )
             }

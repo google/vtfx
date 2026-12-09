@@ -206,8 +206,8 @@ class TerminalSessionTest {
         // Without a display, pixel sizes are unknown: the queries are not answered.
         session.feed("\u001b[14t\u001b[16t".toByteArray())
         session.resize(20, 5)
-        session.resize(20, 5, 10, 21)
-        session.resize(20, 5, 10, 21)
+        session.resize(20, 5, cellWidthPixels = 10, cellHeightPixels = 21)
+        session.resize(20, 5, cellWidthPixels = 10, cellHeightPixels = 21)
         session.resize(30, 6)
         session.feed("\u001b[14t\u001b[16t".toByteArray())
         assertEquals(

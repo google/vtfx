@@ -722,22 +722,27 @@ internal class TerminalDisplay(val session: TerminalSession) : SessionObserver {
     private val applyPendingSize = Runnable {
         val size = pendingSize ?: return@Runnable
         pendingSize = null
-        session.resize(size.columns, size.rows, size.cellWidth, size.cellHeight)
+        session.resize(size.columns, size.rows, size.cellWidthPixels, size.cellHeightPixels)
     }
 
     /** A size of the grid, and of a cell in pixels. */
-    private class GridSize(val columns: Int, val rows: Int, val cellWidth: Int, val cellHeight: Int)
+    private class GridSize(
+        val columns: Int,
+        val rows: Int,
+        val cellWidthPixels: Int,
+        val cellHeightPixels: Int,
+    )
 
     /**
-     * Requests the size that fits the display, with cells of [cellWidth] by [cellHeight] pixels. A
-     * change is applied after the size stays the same for [RESIZE_DELAY_MILLIS], so that an
-     * animation (the keyboard showing, for example) resizes the terminal and notifies the host once
-     * (requirement 5.5). The first size is applied at once.
+     * Requests the size that fits the display, with cells of [cellWidthPixels] by
+     * [cellHeightPixels] pixels. A change is applied after the size stays the same for
+     * [RESIZE_DELAY_MILLIS], so that an animation (the keyboard showing, for example) resizes the
+     * terminal and notifies the host once (requirement 5.5). The first size is applied at once.
      */
-    fun resize(columns: Int, rows: Int, cellWidth: Int = 0, cellHeight: Int = 0) {
+    fun resize(columns: Int, rows: Int, cellWidthPixels: Int = 0, cellHeightPixels: Int = 0) {
         if (!sized) {
             sized = true
-            session.resize(columns, rows, cellWidth, cellHeight)
+            session.resize(columns, rows, cellWidthPixels, cellHeightPixels)
             val restored = restoredBeforeSize
             restoredBeforeSize = null
             if (
@@ -748,7 +753,7 @@ internal class TerminalDisplay(val session: TerminalSession) : SessionObserver {
             }
             return
         }
-        pendingSize = GridSize(columns, rows, cellWidth, cellHeight)
+        pendingSize = GridSize(columns, rows, cellWidthPixels, cellHeightPixels)
         mainHandler.removeCallbacks(applyPendingSize)
         mainHandler.postDelayed(applyPendingSize, RESIZE_DELAY_MILLIS)
     }
