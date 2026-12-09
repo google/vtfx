@@ -123,6 +123,11 @@ class TerminalStyleTest {
             TerminalStyle().copy(padding = PaddingValues(start = 4.dp, top = 2.dp)),
         )
         assertNotEquals(TerminalStyle(), TerminalStyle(padding = PaddingValues(1.dp)))
+        assertEquals(
+            TerminalStyle(localeList = LocaleList("ja")),
+            TerminalStyle().copy(localeList = LocaleList("ja")),
+        )
+        assertNotEquals(TerminalStyle(), TerminalStyle(localeList = LocaleList("ja")))
     }
 
     @Test
@@ -369,7 +374,7 @@ class TerminalStyleTest {
         assertEquals(1, font.families.size)
     }
 
-    private fun textLocales(locale: LocaleList?): android.os.LocaleList {
+    private fun textLocales(localeList: LocaleList?): android.os.LocaleList {
         val typefaces =
             TextTypefaces(
                 Typeface.MONOSPACE,
@@ -377,13 +382,13 @@ class TerminalStyleTest {
                 Typeface.MONOSPACE,
                 Typeface.MONOSPACE,
             )
-        return TextPaints(TerminalStyle(locale = locale), Density(1f), typefaces)
+        return TextPaints(TerminalStyle(localeList = localeList), Density(1f), typefaces)
             .regular
             .textLocales
     }
 
     @Test
-    fun localeSetsTheTextLocalesOfThePaints() {
+    fun localeListSetsTheTextLocalesOfThePaints() {
         assertEquals(
             android.os.LocaleList.forLanguageTags("ja,zh-TW"),
             textLocales(LocaleList("ja,zh-TW")),
@@ -391,7 +396,7 @@ class TerminalStyleTest {
     }
 
     @Test
-    fun emptyLocaleLeavesTheSystemsLocaleLikeNull() {
+    fun emptyLocaleListLeavesTheSystemsLocaleLikeNull() {
         val system = textLocales(null)
 
         assertEquals(system, textLocales(LocaleList.Empty))
@@ -399,12 +404,12 @@ class TerminalStyleTest {
     }
 
     @Test
-    fun terminalWithAnEmptyLocaleDraws() {
+    fun terminalWithAnEmptyLocaleListDraws() {
         composeRule.setContent {
             Terminal(
                 session,
                 Modifier.size(300.dp, 200.dp),
-                style = TerminalStyle(locale = LocaleList.Empty),
+                style = TerminalStyle(localeList = LocaleList.Empty),
             )
         }
         session.feed("漢字".toByteArray())

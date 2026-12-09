@@ -86,11 +86,11 @@ internal class TextPaints(
         paint.typeface = typeface
         paint.textSize = with(density) { terminalStyle.fontSize.toPx() }
         // An empty list names no locale, like null: Paint rejects an empty list of text locales.
-        terminalStyle.locale
+        terminalStyle.localeList
             ?.takeIf { it.isNotEmpty() }
-            ?.let { locale ->
+            ?.let { localeList ->
                 paint.textLocales =
-                    LocaleList.forLanguageTags(locale.joinToString(",") { it.toLanguageTag() })
+                    LocaleList.forLanguageTags(localeList.joinToString(",") { it.toLanguageTag() })
             }
         return paint
     }

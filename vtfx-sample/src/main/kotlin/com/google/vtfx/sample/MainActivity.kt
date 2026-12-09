@@ -89,7 +89,7 @@ class MainActivity : ComponentActivity() {
         }
         // The locale of Han glyphs, such as "ja", for checking them on a device in another
         // language.
-        val locale = options.locale?.let { LocaleList(it) }
+        val localeList = options.locale?.let { LocaleList(it) }
         setContent {
             val state = rememberTerminalState()
             var searching by rememberSaveable { mutableStateOf(false) }
@@ -119,7 +119,7 @@ class MainActivity : ComponentActivity() {
                             TerminalStyle(
                                 font = font,
                                 fontSize = viewModel.fontSize.sp,
-                                locale = locale,
+                                localeList = localeList,
                             ),
                         linkPatterns = LINK_PATTERNS,
                         onLinkClick = { click ->

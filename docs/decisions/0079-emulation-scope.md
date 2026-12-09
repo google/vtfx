@@ -102,7 +102,7 @@ The rules are in section 7 of [emulation.md](../design/emulation.md).
 3. **East Asian Ambiguous**: width 1 by default; `AmbiguousWidth.Wide` makes it 2, except for private use characters, which stay 1 ([0099](0099-private-use-and-built-in-glyphs.md)). Matching the host's setting is the app's responsibility, and is written in the KDoc.
 4. **Grapheme clusters**: widths are counted per code point, and zero-width characters are attached to the preceding cell, so a sequence of emoji joined with ZWJ takes cells for each emoji. As an exception, a pair of regional indicators (a flag) is combined into one 2-cell character. A mode that counts a grapheme cluster as one unit (the mode 2027 proposal) is not supported.
 5. **Box-drawing and block elements** are drawn as shapes rather than font glyphs.
-6. **CJK characters** are drawn with Android's system font fallback, and the glyphs of Han characters (which differ between Japanese, Chinese, and Korean) can be chosen with `TerminalStyle.locale`, defaulting to the system locale.
+6. **CJK characters** are drawn with Android's system font fallback, and the glyphs of Han characters (which differ between Japanese, Chinese, and Korean) can be chosen with `TerminalStyle.localeList`, defaulting to the system locale.
 
 **Why.**
 1. The widths then agree with `wcwidth()` on hosts with the same Unicode version, which most apps on the host use (or their own table with the same rules). The UCD files are not downloaded so as not to put load on unicode.org.

@@ -23,7 +23,7 @@ The extras that can be passed at startup are as follows. The activity is exporte
 | extra | Meaning |
 |---|---|
 | `--ez logHostInput true` | Writes the bytes sent to the host to logcat (tag `VtfxSampleHost`) in hex on every send |
-| `--es locale ja` | The locale for Han glyphs (`TerminalStyle.locale`) |
+| `--es locale ja` | The locale for Han glyphs (`TerminalStyle.localeList`) |
 | `--ez benchmark true` | Runs the rendering benchmark |
 | `--ez throughput true` | Runs the throughput benchmark (section 17); `--es workload NAME` measures only that workload, and `--es seconds N` measures each for N seconds instead of 3 |
 | `--ez snapshot true` | Runs the snapshot benchmark (`VtfxSnapshotBenchmark`: `unchanged`, `oneLine`, `scroll`, and `allLines` on 120 × 40 colored text); `--es seconds N` measures each for N seconds instead of 3 |

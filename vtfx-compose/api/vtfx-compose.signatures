@@ -128,14 +128,14 @@ file com.google.vtfx.compose.TerminalStateKt {
 }
 
 public final class com.google.vtfx.compose.TerminalStyle {
-    public constructor(colors: com.google.vtfx.compose.TerminalColors = ..., font: com.google.vtfx.compose.TerminalFont = ..., fontSize: androidx.compose.ui.unit.TextUnit = ..., locale: androidx.compose.ui.text.intl.LocaleList? = ..., cursorShape: com.google.vtfx.core.CursorShape = ..., cursorBlinking: kotlin.Boolean = ..., padding: androidx.compose.foundation.layout.PaddingValues = ...)
-    public final fun copy(colors: com.google.vtfx.compose.TerminalColors = ..., font: com.google.vtfx.compose.TerminalFont = ..., fontSize: androidx.compose.ui.unit.TextUnit = ..., locale: androidx.compose.ui.text.intl.LocaleList? = ..., cursorShape: com.google.vtfx.core.CursorShape = ..., cursorBlinking: kotlin.Boolean = ..., padding: androidx.compose.foundation.layout.PaddingValues = ...): com.google.vtfx.compose.TerminalStyle
+    public constructor(colors: com.google.vtfx.compose.TerminalColors = ..., font: com.google.vtfx.compose.TerminalFont = ..., fontSize: androidx.compose.ui.unit.TextUnit = ..., localeList: androidx.compose.ui.text.intl.LocaleList? = ..., cursorShape: com.google.vtfx.core.CursorShape = ..., cursorBlinking: kotlin.Boolean = ..., padding: androidx.compose.foundation.layout.PaddingValues = ...)
+    public final fun copy(colors: com.google.vtfx.compose.TerminalColors = ..., font: com.google.vtfx.compose.TerminalFont = ..., fontSize: androidx.compose.ui.unit.TextUnit = ..., localeList: androidx.compose.ui.text.intl.LocaleList? = ..., cursorShape: com.google.vtfx.core.CursorShape = ..., cursorBlinking: kotlin.Boolean = ..., padding: androidx.compose.foundation.layout.PaddingValues = ...): com.google.vtfx.compose.TerminalStyle
     public final val colors: com.google.vtfx.compose.TerminalColors
     public final val cursorBlinking: kotlin.Boolean
     public final val cursorShape: com.google.vtfx.core.CursorShape
     public final val font: com.google.vtfx.compose.TerminalFont
     public final val fontSize: androidx.compose.ui.unit.TextUnit
-    public final val locale: androidx.compose.ui.text.intl.LocaleList?
+    public final val localeList: androidx.compose.ui.text.intl.LocaleList?
     public final val padding: androidx.compose.foundation.layout.PaddingValues
     public open fun hashCode(): kotlin.Int
     public open fun toString(): kotlin.String

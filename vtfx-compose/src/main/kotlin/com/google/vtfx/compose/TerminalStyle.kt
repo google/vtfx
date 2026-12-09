@@ -236,11 +236,11 @@ public class TerminalStyle(
      */
     public val fontSize: TextUnit = 14.sp,
     /**
-     * The locale that selects the glyphs of Han characters, which differ between Japanese, Chinese,
+     * The locales that select the glyphs of Han characters, which differ between Japanese, Chinese,
      * and Korean, or null or an empty list for the system's locale. Set it to `LocaleList("ja")` to
      * show Japanese glyphs on a device in another language.
      */
-    public val locale: LocaleList? = null,
+    public val localeList: LocaleList? = null,
     /**
      * The shape of the cursor until the host sets one with DECSCUSR. The host's choice wins, and
      * DECSCUSR 0 or a reset returns to this.
@@ -268,27 +268,27 @@ public class TerminalStyle(
         colors: TerminalColors = this.colors,
         font: TerminalFont = this.font,
         fontSize: TextUnit = this.fontSize,
-        locale: LocaleList? = this.locale,
+        localeList: LocaleList? = this.localeList,
         cursorShape: CursorShape = this.cursorShape,
         cursorBlinking: Boolean = this.cursorBlinking,
         padding: PaddingValues = this.padding,
     ): TerminalStyle =
-        TerminalStyle(colors, font, fontSize, locale, cursorShape, cursorBlinking, padding)
+        TerminalStyle(colors, font, fontSize, localeList, cursorShape, cursorBlinking, padding)
 
     override fun equals(other: Any?): Boolean =
         other is TerminalStyle &&
             other.colors == colors &&
             other.font == font &&
             other.fontSize == fontSize &&
-            other.locale == locale &&
+            other.localeList == localeList &&
             other.cursorShape == cursorShape &&
             other.cursorBlinking == cursorBlinking &&
             other.padding == padding
 
     override fun hashCode(): Int =
-        listOf(colors, font, fontSize, locale, cursorShape, cursorBlinking, padding).hashCode()
+        listOf(colors, font, fontSize, localeList, cursorShape, cursorBlinking, padding).hashCode()
 
     override fun toString(): String =
-        "TerminalStyle(colors=$colors, font=$font, fontSize=$fontSize, locale=$locale, " +
+        "TerminalStyle(colors=$colors, font=$font, fontSize=$fontSize, localeList=$localeList, " +
             "cursorShape=$cursorShape, cursorBlinking=$cursorBlinking, padding=$padding)"
 }
