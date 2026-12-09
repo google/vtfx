@@ -46,9 +46,9 @@ A release needs, on the released tree, `scripts/check.sh`, long fuzzing of 30 mi
 
 ## 4. The changelog
 
-`CHANGELOG.md` at the root of the repository lists, per release with the newest first, the changes that apps or their users can notice: under `Changed`, `Fixed`, and `Security`, one line per change prefixed with the module. The commit that prepares a release writes its section from the history since the previous release; commits between releases do not touch it. The body of the GitHub release is the same section.
+`CHANGELOG.md` at the root of the repository lists, per release with the newest first, the changes that apps or their users can notice: under `Changed`, `Fixed`, and `Security`, one line per change prefixed with the module. The commit that prepares a release writes its section from the history since the previous release; commits between releases do not touch it.
 
-**Why.** Commit subjects are written for the history: most commits since 0.1.0 change only documents, scripts, or tests, and a bug fix says what the code does, not what an app sees. A file in the repository is reviewed like other changes and stays with the code, unlike the text of a GitHub release. Writing it once per release keeps it out of every commit and out of conflicts.
+**Why.** Commit subjects are written for the history: most commits since 0.1.0 change only documents, scripts, or tests, and a bug fix says what the code does, not what an app sees. A file in the repository is reviewed like other changes and stays with the code, and a release, being a tag alone, has no other place for its notes. Writing it once per release keeps it out of every commit and out of conflicts.
 
 **Alternatives considered.**
 - **Only the text of the GitHub release**: Not in the repository, not reviewed, and lost with the hosting.
@@ -59,13 +59,13 @@ A release needs, on the released tree, `scripts/check.sh`, long fuzzing of 30 mi
 
 ## 5. The API reference of a release
 
-The HTML API reference of a release, generated from its tag with `vtfx.sourceRef` set to the tag, is attached by hand to the GitHub release as a zip file. GitHub Pages keeps the reference of the default branch alone (topic 5 of [0090](0090-distribution.md)), and pushing a tag still publishes nothing by itself.
+A release is a tag alone: no GitHub release is made, and no API reference is attached to it. GitHub Pages keeps the reference of the default branch alone (topic 5 of [0090](0090-distribution.md)), and pushing a tag publishes nothing by itself. Whoever needs the reference of a tag generates it from the tag's tree with `./gradlew -Pvtfx.sourceRef=vX.Y.Z :dokkaGenerate`, whose source links then point at the tag ([releasing.md](../releasing.md)).
 
-**Why.** Before vtfx is on Maven Central, apps build mostly from the default branch, whose reference Pages already serves; an app that builds a tag can still read the reference of that tag without a site per version. A site per version needs, on every deployment, the references of all releases (each deployment replaces the whole site), which suits the time when apps take released artifacts from Maven Central. Attaching by hand needs no workflow with permission to write to the repository.
+**Why.** Before vtfx is on Maven Central, apps build mostly from the default branch, whose reference Pages already serves, and an app that builds a tag has the tree to generate the reference of that tag. A tag needs nothing beyond `git push`, while a GitHub release and its attachments are a second place to keep in step with the repository, made by hand or by a workflow with permission to write to the repository.
 
 **Alternatives considered.**
+- **A GitHub release per tag, with the reference attached as a zip**: Another manual step per release, outside the repository, for references that apps can generate from the tag.
 - **A site per version on Pages (the last release at the root, the default branch and each release under their own paths), with Dokka's versioning plugin**: The time for it is when vtfx is on Maven Central; until then it is machinery for references that few read.
-- **A workflow on tags that builds the reference and attaches it**: The job that attaches would need `contents: write`; once releases are frequent, it can follow the split of the Pages workflow (a build job that can only read, and a job that runs no code from the repository).
-- **No reference of a release**: Apps that build a tag could only generate it themselves.
+- **A workflow on tags that builds the reference and attaches it**: The job that attaches would need `contents: write`.
 
-**Impact of reversing.** Drop the step of [releasing.md](../releasing.md) that attaches the zip. When vtfx goes to Maven Central, decide again: the publishing configuration also needs a `-javadoc.jar` of each artifact, which Dokka can generate.
+**Impact of reversing.** Add a step to [releasing.md](../releasing.md) that generates the reference of the tag and publishes it (as an attachment of a GitHub release, or on Pages). When vtfx goes to Maven Central, decide again: the publishing configuration also needs a `-javadoc.jar` of each artifact, which Dokka can generate.

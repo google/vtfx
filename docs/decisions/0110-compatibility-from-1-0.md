@@ -66,13 +66,12 @@ Security fixes are released only for the latest `1.x` minor version, as patch re
 
 ## 5. Release candidates before major versions
 
-Before `1.0.0`, and before any later major version `X.0.0`, release candidates are tagged as `vX.0.0-rc.N` (`version=X.0.0-rc.N` in `gradle.properties`, starting with `N = 1`). Release candidates follow [releasing.md](../releasing.md) and [0093](0093-releases.md), with three specifics:
+Before `1.0.0`, and before any later major version `X.0.0`, release candidates are tagged as `vX.0.0-rc.N` (`version=X.0.0-rc.N` in `gradle.properties`, starting with `N = 1`). Release candidates follow [releasing.md](../releasing.md) and [0093](0093-releases.md), with two specifics:
 
 1. Breaking changes to the public API are still allowed between `X.0.0-rc.N` and `X.0.0-rc.(N+1)` (or `X.0.0`) if trial use reveals an API defect, because `X.0.0` is not final yet.
 2. After tagging `vX.0.0-rc.N`, `version` in `gradle.properties` moves to `X.0.0-SNAPSHOT` (rather than `X.1.0-SNAPSHOT`) until `X.0.0` is released.
-3. The GitHub release for `vX.0.0-rc.N` is marked as a pre-release.
 
-**Why.** Once `1.0.0` (or a later `X.0.0`) is tagged, its public API signatures and KDoc contracts are committed for the rest of that major version (topic 2 of [0087](0087-public-api.md)). Release candidates give apps a tagged, release-checked tree with a changelog and API reference to validate before the compatibility promise begins, while still allowing fixes to last-minute API problems without an immediate major bump. The `X.0.0-rc.N` format follows Semantic Versioning pre-release ordering (`1.0.0-rc.1 < 1.0.0-rc.2 < 1.0.0`) and works directly with `vtfx.dokka`, whose source links point at `v<version>` for any non-`-SNAPSHOT` version.
+**Why.** Once `1.0.0` (or a later `X.0.0`) is tagged, its public API signatures and KDoc contracts are committed for the rest of that major version (topic 2 of [0087](0087-public-api.md)). Release candidates give apps a tagged, release-checked tree with a changelog to validate before the compatibility promise begins, while still allowing fixes to last-minute API problems without an immediate major bump. The `X.0.0-rc.N` format follows Semantic Versioning pre-release ordering (`1.0.0-rc.1 < 1.0.0-rc.2 < 1.0.0`) and works directly with `vtfx.dokka`, whose source links point at `v<version>` for any non-`-SNAPSHOT` version.
 
 **Alternatives considered.**
 - **Release `1.0.0` directly from `0.x` without release candidates**: Leaves no tagged candidate representing the final 1.0 API; an API mistake found right after tagging would either stay until 2.0 or force an immediate 2.0.
