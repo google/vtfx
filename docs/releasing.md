@@ -6,7 +6,8 @@ The steps of a release, for version `X.Y.Z` (or a release candidate `X.0.0-rc.N`
 
 1. No report is open in section 4 of [reviews/README.md](reviews/README.md), or a human has decided that the release does not wait for the open ones.
 2. The changes to the protected paths since the last security review have been reviewed: `scripts/report_protected_changes.py <BASE>`, with the base of "Changes to protected paths" in [review-queue.md](review-queue.md), shows nothing that a human has not reviewed. The release commit and the commit after it (sections 3 and 5) change `version` in `gradle.properties`, a protected path, and nothing else there; the human reviews that line when tagging.
-3. The version follows topic 1 of [decisions/0093](decisions/0093-releases.md) before 1.0 (the minor version when the public API or behavior that apps can notice changed, otherwise the patch version), Semantic Versioning from 1.0 on ([decisions/0087](decisions/0087-public-api.md), [decisions/0110](decisions/0110-compatibility-from-1-0.md)), and `X.0.0-rc.N` for release candidates before a major version.
+3. No item is open in section 1 (Decisions) of [review-queue.md](review-queue.md) (section 7.1 of [REQUIREMENTS.md](REQUIREMENTS.md)).
+4. The version follows topic 1 of [decisions/0093](decisions/0093-releases.md) before 1.0 (the minor version when the public API or behavior that apps can notice changed, otherwise the patch version), Semantic Versioning from 1.0 on ([decisions/0087](decisions/0087-public-api.md), [decisions/0110](decisions/0110-compatibility-from-1-0.md)), and `X.0.0-rc.N` for release candidates before a major version.
 
 ## 2. Checks
 
