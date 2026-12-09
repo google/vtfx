@@ -28,8 +28,11 @@ import com.google.vtfx.gate.UrlOpenerResult
  * Opens URLs in a browser. vtfx-gate checks the URL before calling this; this class only performs
  * it. Thread-safe.
  *
- * @param context The context to start the browser from. Without an activity, the browser starts in
- *   a new task.
+ * Keeps `context` for its lifetime. For a `TerminalSession` that outlives an activity (for example
+ * in a `ViewModel`), pass the application context so the activity is not leaked; without an
+ * activity, the browser starts in a new task.
+ *
+ * @param context The context to start the browser from.
  */
 public class AndroidUrlOpener(private val context: Context) : UrlOpener {
     /**
