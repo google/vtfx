@@ -20,6 +20,10 @@ package com.google.vtfx.font.gate
 /**
  * Bounds on the resources that reading a font may use. A font beyond a limit is rejected with
  * [InvalidFontException.Kind.TooLarge] or [InvalidFontException.Kind.TooComplex]. Immutable.
+ *
+ * @throws IllegalArgumentException if [maxInputBytes][FontLimits.maxInputBytes] or
+ *   [maxOutputBytes][FontLimits.maxOutputBytes] is not in 0..[MAX_BYTES], or if
+ *   [maxGlyphPoints][FontLimits.maxGlyphPoints] is not in 0..[MAX_GLYPH_POINTS].
  */
 public class FontLimits(
     // Integer literals here have no digit separators: Dokka 2.2 leaves a value with them out of

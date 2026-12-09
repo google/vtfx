@@ -54,7 +54,11 @@ private constructor(
         return bytes
     }
 
-    /** The bytes of the font, read-only and direct, as the platform's font code takes them. */
+    /**
+     * Returns the bytes of the font as a read-only direct [ByteBuffer], as the platform's font code
+     * takes them. Each call returns an independent duplicate over the same bytes, with its own
+     * position (starting at 0) and limit ([size]).
+     */
     public fun toByteBuffer(): ByteBuffer = buffer.duplicate()
 
     override fun equals(other: Any?): Boolean =
