@@ -143,21 +143,36 @@ public value class KeyModifiers private constructor(private val bits: Int) {
     }
 }
 
-/** A key pressed by the user, independent of the platform's key events. */
+/**
+ * A key pressed by the user, independent of the platform's key events. Immutable; subtypes compare
+ * by value, and new properties or subtypes may be added in minor versions.
+ */
 public sealed interface KeyStroke {
     /** The modifier keys held with the key. */
     public val modifiers: KeyModifiers
 
+    // Not a data class, so that properties can be added without changing what apps compiled earlier
+    // call (docs/decisions/0087).
     /**
-     * A key that does not produce a character, such as an arrow key.
+     * A key that does not produce a character, such as an arrow key. Immutable, and equal to a
+     * stroke with the same values; new properties may be added in minor versions.
      *
      * @property key The key.
      */
-    public data class Special(
-        val key: TerminalKey,
+    public class Special(
+        public val key: TerminalKey,
         override val modifiers: KeyModifiers = KeyModifiers.None,
-    ) : KeyStroke
+    ) : KeyStroke {
+        override fun equals(other: Any?): Boolean =
+            other is Special && other.key == key && other.modifiers == modifiers
 
+        override fun hashCode(): Int = 31 * key.hashCode() + modifiers.hashCode()
+
+        override fun toString(): String = "Special(key=$key, modifiers=$modifiers)"
+    }
+
+    // Not a data class, so that properties can be added without changing what apps compiled earlier
+    // call (docs/decisions/0087).
     /**
      * A key that produces a character. Shift and Caps Lock are already applied to
      * [codePoint][KeyStroke.Character.codePoint]. [modifiers][KeyStroke.Character.modifiers]
@@ -171,17 +186,20 @@ public sealed interface KeyStroke {
      * that sends a character, has its character in lower case as the unshifted key and no key of
      * the base layout.
      *
+     * Immutable, and equal to a stroke with the same values; new properties may be added in minor
+     * versions.
+     *
      * @property codePoint The Unicode code point of the character.
      * @property unshiftedCodePoint The code point of the character that the key produces without
      *   modifiers, in the current layout: `1` for `!` from Shift+1, and `a` for `A` from Caps Lock.
      * @property baseLayoutCodePoint The code point of the key at the same place on a US PC-101
      *   keyboard without modifiers, or null if the key has no such place or it is unknown.
      */
-    public data class Character(
-        val codePoint: Int,
+    public class Character(
+        public val codePoint: Int,
         override val modifiers: KeyModifiers,
-        val unshiftedCodePoint: Int,
-        val baseLayoutCodePoint: Int?,
+        public val unshiftedCodePoint: Int,
+        public val baseLayoutCodePoint: Int?,
     ) : KeyStroke {
         init {
             require(java.lang.Character.isValidCodePoint(codePoint)) {
@@ -196,6 +214,21 @@ public sealed interface KeyStroke {
             ) {
                 "invalid code point of the base layout: $baseLayoutCodePoint"
             }
+        }
+
+        override fun equals(other: Any?): Boolean =
+            other is Character &&
+                other.codePoint == codePoint &&
+                other.modifiers == modifiers &&
+                other.unshiftedCodePoint == unshiftedCodePoint &&
+                other.baseLayoutCodePoint == baseLayoutCodePoint
+
+        override fun hashCode(): Int {
+            var hash = codePoint
+            hash = 31 * hash + modifiers.hashCode()
+            hash = 31 * hash + unshiftedCodePoint
+            hash = 31 * hash + baseLayoutCodePoint.hashCode()
+            return hash
         }
 
         override fun toString(): String =

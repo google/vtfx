@@ -428,8 +428,14 @@ public class TerminalSession(
         if (modifiers.isEmpty) return stroke
         stickyModifiersState = KeyModifiers.None
         return when (stroke) {
-            is KeyStroke.Special -> stroke.copy(modifiers = stroke.modifiers.union(modifiers))
-            is KeyStroke.Character -> stroke.copy(modifiers = stroke.modifiers.union(modifiers))
+            is KeyStroke.Special -> KeyStroke.Special(stroke.key, stroke.modifiers.union(modifiers))
+            is KeyStroke.Character ->
+                KeyStroke.Character(
+                    stroke.codePoint,
+                    stroke.modifiers.union(modifiers),
+                    stroke.unshiftedCodePoint,
+                    stroke.baseLayoutCodePoint,
+                )
         }
     }
 
