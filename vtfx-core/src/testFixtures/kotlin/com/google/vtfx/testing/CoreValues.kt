@@ -42,6 +42,7 @@ public fun terminalModes(
     synchronizedOutput: Boolean = false,
     mouseTracking: MouseTracking = MouseTracking.None,
     mouseEncoding: MouseEncoding = MouseEncoding.Default,
+    alternateScroll: Boolean = true,
     disambiguateEscapeCodes: Boolean = false,
     reportAlternateKeys: Boolean = false,
 ): TerminalModes =
@@ -58,6 +59,7 @@ public fun terminalModes(
         synchronizedOutput,
         mouseTracking,
         mouseEncoding,
+        alternateScroll,
         disambiguateEscapeCodes,
         reportAlternateKeys,
     )

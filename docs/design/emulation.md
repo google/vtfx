@@ -47,7 +47,7 @@ The lower bound of the supported scope is the features of the terminfo entry `xt
 | Scrolling | DECSTBM, SU, SD, the scrollback (main screen only, saved on scrolling from the top edge; ED 3 and `TerminalSession.clearScrollback` clear it) | `spec/core`, `TerminalTest` |
 | SGR | 0–9, 21–25, 27–29, 30–49, 53, 55, 58, 59, 90–97, 100–107. 256 colors and truecolor (both the `;` and `:` forms). Underline styles (4:0–4:5) and the underline color (58, 59; section 8) | `TerminalTest` |
 | ANSI modes | IRM (4), LNM (20) | `spec/core`, `TerminalTest` |
-| DEC modes | 1, 5, 6, 7, 9, 12, 25, 47, 66, 1000, 1002, 1003, 1004, 1005, 1006, 1015, 1047, 1048, 1049, 2004, 2026 | `TerminalTest`, `EmulationCoverageTest` |
+| DEC modes | 1, 5, 6, 7, 9, 12, 25, 47, 66, 1000, 1002, 1003, 1004, 1005, 1006, 1007, 1015, 1047, 1048, 1049, 2004, 2026 | `TerminalTest`, `EmulationCoverageTest`, `spec-proposals/core` |
 | Resets | DECSTR, RIS. RIS keeps the scrollback, the title, and the saved titles, as xterm does | `TerminalTest`, `EmulationCoverageTest` |
 | Cursor shape | DECSCUSR (0–6) | `EmulationCoverageTest`, screenshots |
 | Queries | DA1, DECID, DA2, DSR 5, DSR 6, DECXCPR, DECRQM (ANSI and DEC modes), DECRQSS (`m`, `r`, ` q`), XTVERSION, the flags of the kitty keyboard protocol (`CSI ? u`), XTWINOPS 14 (with 0 or 2) and 16 (sizes in pixels, section 9), XTWINOPS 18, `?` of OSC 4, 10, 11, and 12 | `EmulationCoverageTest`, `GraphicsTest`, the gate's `RepliesAndMouseTest`, `AttackTest` |
@@ -96,6 +96,7 @@ The reasons for each are in [decisions/0079](../decisions/0079-emulation-scope.m
 | OSC 4 pairs with an index out of range or a color that does not parse | xterm stops at the pair | The pair is skipped and the rest apply | [decisions/0096](../decisions/0096-host-colors.md) |
 | Window title (OSC 0, 2) | Passed as sent | Cut to 1024 UTF-16 units, without C0 and C1 controls, DEL, U+2028, U+2029, and the bidirectional formatting characters, so that an app can show it outside the terminal | [decisions/0081](../decisions/0081-resource-limits.md) |
 | CBT at a pending wrap | xterm keeps the pending wrap | Cancels it and moves to the previous tab stop, as tmux does and as the other cursor movements do | [decisions/0094](../decisions/0094-differential-testing.md) |
+| Alternate scroll (mode 1007) | Off by default (`alternateScroll` resource defaults to false), and unchanged by RIS in xterm | Set by default and restored to set by RIS, as in alacritty_terminal; DECSTR leaves it unchanged, as in xterm | [decisions/0108](../decisions/0108-alternate-scroll.md) |
 
 The deviations of the syntax are in section 2.
 

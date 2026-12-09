@@ -171,6 +171,25 @@ class EmulationCoverageTest {
         }
 
         @Test
+        fun decrqmReportsAlternateScrollMode1007() {
+            val t = terminal()
+            t.write(
+                "\u001b[?1007\$p\u001b[?1007l\u001b[?1007\$p\u001b[!p\u001b[?1007\$p" +
+                    "\u001b[?1007h\u001b[?1007\$p\u001b[?1007l\u001bc\u001b[?1007\$p"
+            )
+            assertEquals(
+                listOf(
+                    TerminalQuery.ModeStatus(1007, true, ModeState.Set),
+                    TerminalQuery.ModeStatus(1007, true, ModeState.Reset),
+                    TerminalQuery.ModeStatus(1007, true, ModeState.Reset),
+                    TerminalQuery.ModeStatus(1007, true, ModeState.Set),
+                    TerminalQuery.ModeStatus(1007, true, ModeState.Set),
+                ),
+                replies(),
+            )
+        }
+
+        @Test
         fun decidIsPrimaryDeviceAttributes() {
             terminal().write("\u001bZ")
             assertEquals(listOf<TerminalQuery>(TerminalQuery.PrimaryDeviceAttributes), replies())

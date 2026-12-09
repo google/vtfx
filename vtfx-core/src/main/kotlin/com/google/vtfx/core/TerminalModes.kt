@@ -103,6 +103,13 @@ internal constructor(
      */
     @InternalVtfxApi public val mouseEncoding: MouseEncoding = MouseEncoding.Default,
     /**
+     * Mode 1007: scroll gestures and the wheel on the alternate screen send Up and Down arrow keys
+     * when the host does not ask for mouse reports (docs/decisions/0108).
+     *
+     * @suppress
+     */
+    @InternalVtfxApi public val alternateScroll: Boolean = true,
+    /**
      * Flag 1 of the kitty keyboard protocol (`CSI > 1 u` and the like): keys are sent in its
      * unambiguous forms, such as `CSI 27 u` for Esc (docs/decisions/0083).
      *
@@ -131,6 +138,7 @@ internal constructor(
         synchronizedOutput: Boolean = this.synchronizedOutput,
         mouseTracking: MouseTracking = this.mouseTracking,
         mouseEncoding: MouseEncoding = this.mouseEncoding,
+        alternateScroll: Boolean = this.alternateScroll,
         disambiguateEscapeCodes: Boolean = this.disambiguateEscapeCodes,
         reportAlternateKeys: Boolean = this.reportAlternateKeys,
     ): TerminalModes =
@@ -147,6 +155,7 @@ internal constructor(
             synchronizedOutput,
             mouseTracking,
             mouseEncoding,
+            alternateScroll,
             disambiguateEscapeCodes,
             reportAlternateKeys,
         )
@@ -165,6 +174,7 @@ internal constructor(
             other.synchronizedOutput == synchronizedOutput &&
             other.mouseTracking == mouseTracking &&
             other.mouseEncoding == mouseEncoding &&
+            other.alternateScroll == alternateScroll &&
             other.disambiguateEscapeCodes == disambiguateEscapeCodes &&
             other.reportAlternateKeys == reportAlternateKeys
 
@@ -182,6 +192,7 @@ internal constructor(
         hash = 31 * hash + synchronizedOutput.hashCode()
         hash = 31 * hash + mouseTracking.hashCode()
         hash = 31 * hash + mouseEncoding.hashCode()
+        hash = 31 * hash + alternateScroll.hashCode()
         hash = 31 * hash + disambiguateEscapeCodes.hashCode()
         hash = 31 * hash + reportAlternateKeys.hashCode()
         return hash
@@ -201,6 +212,7 @@ internal constructor(
             "synchronizedOutput=$synchronizedOutput, " +
             "mouseTracking=$mouseTracking, " +
             "mouseEncoding=$mouseEncoding, " +
+            "alternateScroll=$alternateScroll, " +
             "disambiguateEscapeCodes=$disambiguateEscapeCodes, " +
             "reportAlternateKeys=$reportAlternateKeys" +
             ")"

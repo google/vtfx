@@ -840,7 +840,7 @@ class TerminalTest {
     @Test
     fun modesAreTracked() {
         val t = terminal(10, 1)
-        t.write("\u001b[?1h\u001b[?2004h\u001b[?1002h\u001b[?1006h\u001b[?25l\u001b=")
+        t.write("\u001b[?1h\u001b[?2004h\u001b[?1002h\u001b[?1006h\u001b[?1007l\u001b[?25l\u001b=")
         assertEquals(
             TerminalModes(
                 applicationCursorKeys = true,
@@ -849,11 +849,35 @@ class TerminalTest {
                 bracketedPaste = true,
                 mouseTracking = MouseTracking.ButtonEvent,
                 mouseEncoding = MouseEncoding.Sgr,
+                alternateScroll = false,
             ),
             t.modes,
         )
         t.write("\u001bc")
         assertEquals(TerminalModes(), t.modes)
+    }
+
+    @Test
+    fun alternateScrollMode1007DefaultsToSetAndSurvivesDecstr() {
+        val t = terminal(10, 1)
+        assertTrue(t.modes.alternateScroll)
+
+        t.write("\u001b[?1007l")
+        assertFalse(t.modes.alternateScroll)
+        assertFalse(t.snapshot().modes.alternateScroll)
+
+        // DECSTR leaves mode 1007 unchanged, as in xterm.
+        t.write("\u001b[!p")
+        assertFalse(t.modes.alternateScroll)
+
+        t.write("\u001b[?1007h")
+        assertTrue(t.modes.alternateScroll)
+        t.write("\u001b[!p")
+        assertTrue(t.modes.alternateScroll)
+
+        // RIS restores mode 1007 to its default (set).
+        t.write("\u001b[?1007l\u001bc")
+        assertTrue(t.modes.alternateScroll)
     }
 
     @Test

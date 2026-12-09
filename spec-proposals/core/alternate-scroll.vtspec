@@ -1,0 +1,31 @@
+# Alternate scroll mode (DEC private mode 1007).
+
+=== Mode 1007 is set by default
+size 10x2
+input "\e[?1007$p"
+reply "\e[?1007;1$y"
+ref ctlseqs: CSI ? 1007 h/l, DECRQM
+
+=== DECRST 1007 resets alternate scroll mode
+size 10x2
+input "\e[?1007l\e[?1007$p"
+reply "\e[?1007;2$y"
+ref ctlseqs: CSI ? 1007 l, DECRQM
+
+=== DECSET 1007 sets alternate scroll mode again
+size 10x2
+input "\e[?1007l\e[?1007h\e[?1007$p"
+reply "\e[?1007;1$y"
+ref ctlseqs: CSI ? 1007 h, DECRQM
+
+=== DECSTR leaves mode 1007 unchanged
+size 10x2
+input "\e[?1007l\e[!p\e[?1007$p"
+reply "\e[?1007;2$y"
+ref ctlseqs: CSI ! p (DECSTR), CSI ? 1007 l
+
+=== RIS restores mode 1007 to its default
+size 10x2
+input "\e[?1007l\ec\e[?1007$p"
+reply "\e[?1007;1$y"
+ref ctlseqs: ESC c (RIS), CSI ? 1007 l

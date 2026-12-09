@@ -2,7 +2,7 @@
 
 - Status: Approved
 - Date: 2026-10-25
-- Related: Requirements 4.2, 5.1, 5.2, 5.4, 6.1, 6.2, 6.5, and section 8 of [REQUIREMENTS.md](../REQUIREMENTS.md), sections 1 to 8 and 9.7 of [emulation.md](../design/emulation.md), sections 2 to 4 of [compose-input.md](../design/compose-input.md), section 3 of [gate-policy.md](../design/gate-policy.md), [fonts.md](../design/fonts.md), [conformance-references.md](../research/conformance-references.md), [terminal-comparison-2026-10.md](../research/terminal-comparison-2026-10.md), [0081](0081-resource-limits.md), [0083](0083-gate.md), [0089](0089-performance.md), [0088](0088-build-boundaries-and-tests.md), [0085](0085-compose-interaction.md), [0080](0080-kitty-graphics.md), [0096](0096-host-colors.md)
+- Related: Requirements 4.2, 5.1, 5.2, 5.4, 6.1, 6.2, 6.5, and section 8 of [REQUIREMENTS.md](../REQUIREMENTS.md), sections 1 to 8 and 9.7 of [emulation.md](../design/emulation.md), sections 2 to 4 of [compose-input.md](../design/compose-input.md), section 3 of [gate-policy.md](../design/gate-policy.md), [fonts.md](../design/fonts.md), [conformance-references.md](../research/conformance-references.md), [terminal-comparison-2026-10.md](../research/terminal-comparison-2026-10.md), [0081](0081-resource-limits.md), [0083](0083-gate.md), [0089](0089-performance.md), [0088](0088-build-boundaries-and-tests.md), [0085](0085-compose-interaction.md), [0080](0080-kitty-graphics.md), [0096](0096-host-colors.md), [0108](0108-alternate-scroll.md)
 
 ## Background
 
@@ -147,7 +147,7 @@ The resulting behavior is in section 8 of [emulation.md](../design/emulation.md)
 1. **A vi-like keyboard mode** for moving through the scrollback and selecting is not offered.
 2. **Block selection** is not offered for now.
 3. **Words bounded by punctuation are supported.** Words end at blanks and at a fixed set of delimiters, decided in [0107](0107-word-delimiters.md) (section 4 of [compose-input.md](../design/compose-input.md)).
-4. **Alternate scroll (mode 1007) is to be supported.** vtfx always turns swipes and the wheel on the alternate screen into arrow keys (sections 2 and 3 of [compose-input.md](../design/compose-input.md)). The mode will be set by default, keeping this behavior; while the host resets it, swipes and the wheel on the alternate screen send nothing, and DECRQM reports it. It costs a flag in `TerminalModes`.
+4. **Alternate scroll (mode 1007) is supported ([0108](0108-alternate-scroll.md)).** The mode is set by default, keeping the arrow-key conversion on the alternate screen (sections 2 and 3 of [compose-input.md](../design/compose-input.md)); while the host resets it, swipes and the wheel on the alternate screen send nothing, and DECRQM reports it. It costs a flag in `TerminalModes`.
 
 **Why.**
 1. The library is used mostly by touch, where such a mode is of little use, and its keys would compete with the app's shortcuts ([0085](0085-compose-interaction.md)). Revisit if desktop use with a keyboard ([0085](0085-compose-interaction.md)) asks for it.

@@ -23,6 +23,8 @@ import com.google.testing.junit.testparameterinjector.TestParameterInjector
 import com.google.testing.junit.testparameterinjector.TestParameterValuesProvider
 import com.google.vtfx.core.InternalVtfxApi
 import com.google.vtfx.core.Terminal
+import com.google.vtfx.core.TerminalEvent
+import com.google.vtfx.core.TerminalQuery
 import com.google.vtfx.testing.ExpectedFailures
 import java.io.File
 import org.junit.ComparisonFailure
@@ -48,7 +50,15 @@ class CoreSpecTest {
 
     private fun run(case: VtSpecCase) {
         case.error?.let { throw AssertionError("${case.id}: $it") }
-        val terminal = Terminal(case.columns, case.rows)
+        val queries = mutableListOf<TerminalQuery>()
+        val terminal =
+            Terminal(
+                case.columns,
+                case.rows,
+                listener = { event ->
+                    if (event is TerminalEvent.ReplyRequested) queries += event.query
+                },
+            )
         for (input in case.inputs) terminal.write(input)
         val snapshot = terminal.snapshot()
 
@@ -69,6 +79,19 @@ class CoreSpecTest {
                     "${case.id}: cursor differs",
                     "${expected.first},${expected.second}",
                     "${actual.first},${actual.second}",
+                )
+            }
+        }
+        case.replies?.let { expected ->
+            val actual = queries.map(VtSpecParser::encodeReply)
+            if (
+                actual.size != expected.size ||
+                    actual.zip(expected).any { (a, e) -> !a.contentEquals(e) }
+            ) {
+                throw ComparisonFailure(
+                    "${case.id}: replies differ",
+                    expected.joinToString("\n", transform = VtSpecParser::formatBytes),
+                    actual.joinToString("\n", transform = VtSpecParser::formatBytes),
                 )
             }
         }

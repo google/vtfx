@@ -49,9 +49,10 @@ cursor 4,2
 | `input "<string>"` | Host output. If there are multiple lines, each is given in order as a separate write (used to verify UTF-8 and sequences that span writes). Escapes are `\e`, `\xNN` (one byte), `\uNNNN` (a character encoded in UTF-8), `\b`, `\r`, `\n`, `\t`, `\\`, `\"`. |
 | `screen` | The following lines are the expected screen. Each line is enclosed in `|`. A fullwidth character is written as one character occupying 2 cells, and the continuation cell after it is not written. |
 | `cursor <column>,<row>` | The expected cursor position (1-based). |
+| `reply "<string>"` | Optional. An expected wire reply from a `ReplyRequested` event (using the same escapes as `input`). Multiple `reply` lines expect those replies in order. |
 | `ref <source>` | Optional. The place in the reference that is the basis (e.g. `ctlseqs CUP`, `DEC STD 070 5.3`). |
 
-How to write expected values for character attributes and replies (`ReplyRequested` and so on) is added to this document when needed.
+How to write expected values for character attributes and other replies is added to this document when needed.
 
 ## 4. Expected IME sent content (`spec/ime/*.toml`)
 

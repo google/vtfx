@@ -14,8 +14,12 @@
  * limitations under the License.
  */
 
+@file:OptIn(InternalVtfxApi::class)
+
 package com.google.vtfx.core.spec
 
+import com.google.vtfx.core.InternalVtfxApi
+import com.google.vtfx.core.TerminalQuery
 import java.io.ByteArrayOutputStream
 import java.io.File
 
@@ -29,6 +33,8 @@ data class VtSpecCase(
     val screen: List<String>?,
     /** 1-based column and row. */
     val cursor: Pair<Int, Int>?,
+    /** Expected wire replies from ReplyRequested events, in order, or null if unchecked. */
+    val replies: List<ByteArray>?,
     /** A problem in the case itself, which makes it fail. */
     val error: String?,
 )
@@ -84,6 +90,12 @@ object VtSpecParser {
                                 ?: throw IllegalArgumentException("bad cursor: $argument")
                         current.cursor =
                             Pair(match.groupValues[1].toInt(), match.groupValues[2].toInt())
+                    }
+                    "reply" -> {
+                        val list =
+                            current.replies
+                                ?: mutableListOf<ByteArray>().also { current.replies = it }
+                        list += decodeString(argument)
                     }
                     "ref" -> {}
                     else -> throw IllegalArgumentException("unknown directive: $keyword")
@@ -145,11 +157,42 @@ object VtSpecParser {
         val inputs = mutableListOf<ByteArray>()
         var screen: List<String>? = null
         var cursor: Pair<Int, Int>? = null
+        var replies: MutableList<ByteArray>? = null
         var error: String? = null
 
         fun build(): VtSpecCase {
             val missingSize = if (columns == 0 || rows == 0) "missing size" else null
-            return VtSpecCase(id, columns, rows, inputs, screen, cursor, error ?: missingSize)
+            return VtSpecCase(
+                id,
+                columns,
+                rows,
+                inputs,
+                screen,
+                cursor,
+                replies,
+                error ?: missingSize,
+            )
+        }
+    }
+
+    /** Formats a [TerminalQuery] as its standard wire reply for `.vtspec` `reply` checks. */
+    fun encodeReply(query: TerminalQuery): ByteArray =
+        when (query) {
+            is TerminalQuery.ModeStatus ->
+                "\u001b[${if (query.isDecPrivate) "?" else ""}${query.mode};${query.state.code}\$y"
+                    .toByteArray(Charsets.US_ASCII)
+            else -> throw AssertionError("unsupported reply query in vtspec: $query")
+        }
+
+    /** Formats [bytes] with `\e` and `\xNN` escapes for comparison failure messages. */
+    fun formatBytes(bytes: ByteArray): String = buildString {
+        for (b in bytes) {
+            val v = b.toInt() and 0xFF
+            when {
+                v == 0x1B -> append("\\e")
+                v in 0x20..0x7E -> append(v.toChar())
+                else -> append("\\x%02x".format(v))
+            }
         }
     }
 }

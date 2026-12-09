@@ -690,6 +690,7 @@ internal class Emulator(
                     1004 -> modeState(modes.focusEvents)
                     1005 -> modeState(modes.mouseEncoding == MouseEncoding.Utf8)
                     1006 -> modeState(modes.mouseEncoding == MouseEncoding.Sgr)
+                    1007 -> modeState(modes.alternateScroll)
                     1015 -> modeState(modes.mouseEncoding == MouseEncoding.Urxvt)
                     2004 -> modeState(modes.bracketedPaste)
                     2026 -> modeState(modes.synchronizedOutput)
@@ -912,6 +913,7 @@ internal class Emulator(
             1004 -> modes = modes.copy(focusEvents = enabled)
             1005 -> setMouseEncoding(MouseEncoding.Utf8, enabled)
             1006 -> setMouseEncoding(MouseEncoding.Sgr, enabled)
+            1007 -> modes = modes.copy(alternateScroll = enabled)
             1015 -> setMouseEncoding(MouseEncoding.Urxvt, enabled)
             1047 -> {
                 if (!enabled && isAlternateScreen) alternateScreen.eraseAll(style)
