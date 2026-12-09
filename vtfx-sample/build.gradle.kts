@@ -53,7 +53,7 @@ android {
 dependencies {
     implementation(project(":vtfx-compose"))
 
-    implementation(platform(libs.compose.bom))
+    implementation(platform(libs.compose.bom.latest))
     implementation(libs.compose.foundation)
     implementation(libs.compose.ui)
     implementation(libs.activity.compose)

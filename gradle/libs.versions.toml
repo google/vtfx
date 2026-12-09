@@ -15,7 +15,10 @@
 [versions]
 agp = "9.4.1"
 kotlin = "2.4.21"
-compose-bom = "2026.09.00"
+# Minimum Compose BOM that vtfx-compose compiles and tests against, and the newest stable BOM
+# compatible with compileSdk for vtfx-sample and the latest-BOM CI job (docs/decisions/0109).
+compose-bom = "2026.08.00"
+compose-bom-latest = "2026.09.00"
 dokka = "2.2.0"
 activity-compose = "1.13.0"
 junit = "6.1.3"
@@ -48,6 +51,7 @@ asm = { module = "org.ow2.asm:asm", version.ref = "asm" }
 jackson-dataformat-toml = { module = "com.fasterxml.jackson.dataformat:jackson-dataformat-toml", version.ref = "jackson" }
 
 compose-bom = { module = "androidx.compose:compose-bom", version.ref = "compose-bom" }
+compose-bom-latest = { module = "androidx.compose:compose-bom", version.ref = "compose-bom-latest" }
 activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activity-compose" }
 compose-foundation = { module = "androidx.compose.foundation:foundation" }
 compose-ui = { module = "androidx.compose.ui:ui" }
