@@ -38,6 +38,6 @@ Topic 8 item 4 of [0079](0079-emulation-scope.md) decided to support alternate s
 
 ## Impact of reversing
 
-- To change `RIS` or `DECSTR` handling: update `Emulator.reset` or `Emulator.softReset`, the core tests, `spec-proposals/core/alternate-scroll.vtspec`, and section 5 of [emulation.md](../design/emulation.md).
+- To change `RIS` or `DECSTR` handling: update `Emulator.reset` or `Emulator.softReset`, the core tests, `spec/core/alternate-scroll.vtspec`, and section 5 of [emulation.md](../design/emulation.md).
 - To make `TerminalModes.alternateScroll` public: remove `@InternalVtfxApi` and `@suppress` in `TerminalModes.kt` and run `./gradlew updateKotlinAbi`.
 - To drop mode 1007 support: see topic 8 of [0079](0079-emulation-scope.md).
