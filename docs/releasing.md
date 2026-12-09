@@ -1,12 +1,12 @@
 # Making a release
 
-The steps of a release, for version `X.Y.Z`. Why each step is there is in [decisions/0093](decisions/0093-releases.md). Agents prepare the commits (sections 1 to 3 and 5); only a human tags, pushes, and publishes (section 4, AGENTS.md).
+The steps of a release, for version `X.Y.Z` (or a release candidate `X.0.0-rc.N` before a major version; topic 5 of [decisions/0110](decisions/0110-compatibility-from-1-0.md)). Why each step is there is in [decisions/0093](decisions/0093-releases.md). Agents prepare the commits (sections 1 to 3 and 5); only a human tags, pushes, and publishes (section 4, AGENTS.md).
 
 ## 1. Before a release
 
 1. No report is open in section 4 of [reviews/README.md](reviews/README.md), or a human has decided that the release does not wait for the open ones.
 2. The changes to the protected paths since the last security review have been reviewed: `scripts/report_protected_changes.py <BASE>`, with the base of "Changes to protected paths" in [review-queue.md](review-queue.md), shows nothing that a human has not reviewed. The release commit and the commit after it (sections 3 and 5) change `version` in `gradle.properties`, a protected path, and nothing else there; the human reviews that line when tagging.
-3. The version follows topic 1 of [decisions/0093](decisions/0093-releases.md): the minor version when the public API (the differences in `api/` since the previous tag) or behavior that apps can notice changed, otherwise the patch version.
+3. The version follows topic 1 of [decisions/0093](decisions/0093-releases.md) before 1.0 (the minor version when the public API or behavior that apps can notice changed, otherwise the patch version), Semantic Versioning from 1.0 on ([decisions/0087](decisions/0087-public-api.md), [decisions/0110](decisions/0110-compatibility-from-1-0.md)), and `X.0.0-rc.N` for release candidates before a major version.
 
 ## 2. Checks
 
@@ -69,10 +69,10 @@ A failure is fixed in its own commits, following the usual rules, and the checks
    (cd build && zip -qr vtfx-X.Y.Z-api-reference.zip vtfx-X.Y.Z-api-reference)
    ```
 
-3. Create a GitHub release from the tag `vX.Y.Z`, titled `vtfx X.Y.Z`, with the section of `X.Y.Z` in `CHANGELOG.md` as its text, and attach `build/vtfx-X.Y.Z-api-reference.zip`.
+3. Create a GitHub release from the tag `vX.Y.Z`, titled `vtfx X.Y.Z`, with the section of `X.Y.Z` in `CHANGELOG.md` as its text, and attach `build/vtfx-X.Y.Z-api-reference.zip`. For a release candidate (`X.0.0-rc.N`), mark the GitHub release as a pre-release.
 
 GitHub Pages keeps serving the reference of the default branch; the push of the default branch updates it (topic 5 of [decisions/0090](decisions/0090-distribution.md)).
 
 ## 5. After the release
 
-In a commit with the subject `build: Develop X.(Y+1).0`, set `version` in `gradle.properties` to the next minor version with `-SNAPSHOT` (topic 2 of [decisions/0093](decisions/0093-releases.md)). It can be made before the tag is pushed, since the tag names the release commit.
+In a commit with the subject `build: Develop X.(Y+1).0` (or `build: Develop X.0.0` after `X.0.0-rc.N`), set `version` in `gradle.properties` to the next minor version with `-SNAPSHOT` (or `X.0.0-SNAPSHOT` after a release candidate; topic 2 of [decisions/0093](decisions/0093-releases.md), topic 5 of [decisions/0110](decisions/0110-compatibility-from-1-0.md)). It can be made before the tag is pushed, since the tag names the release commit.

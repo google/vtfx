@@ -1,8 +1,8 @@
 # Releases: version numbers, checks, changelog, and the API reference
 
 - Status: Provisional
-- Date: 2026-10-26
-- Related: Requirement 6.5 and section 8 of [REQUIREMENTS.md](../REQUIREMENTS.md), [releasing.md](../releasing.md), sections 1, 7, 8, and 14 of [testing.md](../design/testing.md), [device-checks.md](../device-checks.md), "Publishing" in [review-queue.md](../review-queue.md), [0087](0087-public-api.md), [0090](0090-distribution.md), [0091](0091-security-review-and-process.md), [0092](0092-device-checks-by-agents.md)
+- Date: 2026-12-09
+- Related: Requirement 6.5 and section 8 of [REQUIREMENTS.md](../REQUIREMENTS.md), [releasing.md](../releasing.md), sections 1, 7, 8, and 14 of [testing.md](../design/testing.md), [device-checks.md](../device-checks.md), "Publishing" in [review-queue.md](../review-queue.md), [0087](0087-public-api.md), [0090](0090-distribution.md), [0091](0091-security-review-and-process.md), [0092](0092-device-checks-by-agents.md), [0110](0110-compatibility-from-1-0.md)
 
 ## Background
 
@@ -10,7 +10,7 @@
 
 ## 1. Version numbers before 1.0
 
-Before 1.0, a release raises the minor version when the public API changed or when apps or their users can notice changes in behavior beyond bug fixes, and the patch version when it holds only bug fixes. When to go to 1.0 stays with humans ([0087](0087-public-api.md)).
+Before 1.0, a release raises the minor version when the public API changed or when apps or their users can notice changes in behavior beyond bug fixes, and the patch version when it holds only bug fixes. When to go to 1.0 stays with humans ([0087](0087-public-api.md)). Before 1.0.0 and before any later major version `X.0.0`, release candidates are tagged as `vX.0.0-rc.N` (topic 5 of [0110](0110-compatibility-from-1-0.md)).
 
 **Why.** Semantic Versioning gives 0.x no meaning ([0087](0087-public-api.md) guarantees no compatibility before 1.0), so the rule says what a reader of the version may expect: a patch release can be taken without reading the changelog.
 
@@ -20,7 +20,7 @@ Before 1.0, a release raises the minor version when the public API changed or wh
 
 ## 2. Versions between releases
 
-1. Right after a release, a commit sets `version` in `gradle.properties` to the next minor version with `-SNAPSHOT` (after 0.2.0, `0.3.0-SNAPSHOT`). The release commit sets it to the version being released, which may be a patch version instead.
+1. Right after a release, a commit sets `version` in `gradle.properties` to the next minor version with `-SNAPSHOT` (after 0.2.0, `0.3.0-SNAPSHOT`), or to `X.0.0-SNAPSHOT` after a release candidate `X.0.0-rc.N` (topic 5 of [0110](0110-compatibility-from-1-0.md)). The release commit sets it to the version being released, which may be a patch version or a release candidate instead.
 2. The source links of the API reference of a snapshot point at `main` unless `vtfx.sourceRef` names a commit (`vtfx.dokka`, topic 5 of [0090](0090-distribution.md)), since no tag of a snapshot exists.
 
 **Why.** The reference on GitHub Pages shows the version of the commit it was built from; without a snapshot version, the default branch would call itself the last release while its API had moved past it. `-SNAPSHOT` is what Gradle and Maven call such versions, so the publishing configuration can take it as it is.

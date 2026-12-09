@@ -270,3 +270,18 @@ assertEquals("ls\r", sent.toString())
 - Threads, the session, resize, and lifecycle: [design/session-and-threads.md](design/session-and-threads.md)
 - The policy of the gate: [design/gate-policy.md](design/gate-policy.md)
 - Fonts: [design/fonts.md](design/fonts.md)
+
+## 10. Compatibility
+
+This section describes the compatibility guarantees that apply from `1.0.0` on. Before `1.0.0` (`0.x`), the public API may change without preserving compatibility.
+
+- **Public API and versioning**: Versions follow Semantic Versioning. The public API consists of all `public` declarations in the library modules that are not marked `@InternalVtfxApi`. From `1.0.0`, breaking changes to the public API are made only in major versions (`X.0.0`). An API scheduled for removal is first marked `@Deprecated` at warning level with its replacement, raised to error level after at least one minor version, and removed in the next major version. Declarations marked `@InternalVtfxApi` are not part of the public API and may change without notice in any version.
+- **Supported minimum versions**:
+  - **Android**: `minSdk` 29 (Android 10).
+  - **Jetpack Compose**: 1.12.0 (Compose BOM `2026.08.00`).
+  - **Kotlin**: Sources target Kotlin language and API version 2.0. Only the Kotlin compiler configured in this repository's build is tested; compatibility with any specific older Kotlin compiler is not guaranteed.
+  - **JVM target**: Java 17 bytecode.
+- **Raising minimum versions**: Any of the minimum versions above may be raised in a minor version (`1.Y.0`). Each raise is stated in [CHANGELOG.md](../CHANGELOG.md); no advance notice in an earlier release is required.
+- **Behavior changes**: Observable behavior changes are allowed in minor versions as long as they do not contradict the contract documented in the KDoc of the public API, and are listed under `Changed` in [CHANGELOG.md](../CHANGELOG.md). Behavior changes that contradict the documented KDoc contract are made only in major versions.
+- **Security fixes**: Security fixes are released only for the latest `1.x` minor version, as patch releases (`1.Y.Z`). Earlier `1.x` minor versions do not receive backports.
+- **Release candidates**: Before `1.0.0` and before any later major version (`X.0.0`), release candidates are tagged as `vX.0.0-rc.N`. Breaking API changes may still be made between release candidates before the final `X.0.0` release.
