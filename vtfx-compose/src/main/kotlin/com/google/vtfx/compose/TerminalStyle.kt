@@ -34,6 +34,8 @@ import com.google.vtfx.gate.ReportedColors
 /**
  * The colors of a terminal. [palette][TerminalColors.palette] has the 16 ANSI colors; colors 16 to
  * 255 are the xterm color cube and gray ramp. Immutable, and equal to colors with the same values.
+ *
+ * @throws IllegalArgumentException if [palette][TerminalColors.palette] does not have 16 colors.
  */
 @Immutable
 public class TerminalColors(
@@ -86,7 +88,11 @@ public class TerminalColors(
         color.toArgb() and 0xFFFFFF
     }
 
-    /** Returns these colors with the given ones replaced. */
+    /**
+     * Returns these colors with the given ones replaced.
+     *
+     * @throws IllegalArgumentException if [palette] does not have 16 colors.
+     */
     public fun copy(
         foreground: Color = this.foreground,
         background: Color = this.background,
