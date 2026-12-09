@@ -24,15 +24,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -52,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.google.vtfx.compose.TerminalSearchResult
 import com.google.vtfx.compose.TerminalState
+import kotlinx.coroutines.flow.drop
 
 /**
  * A search field for the terminal of [state], built on the public API (docs/usage.md): each change
@@ -61,9 +60,14 @@ import com.google.vtfx.compose.TerminalState
 @Composable
 fun SearchBar(state: TerminalState, onClose: () -> Unit, modifier: Modifier = Modifier) {
     // Saved as the state saves its search, so that the field shows the text after recreation.
-    var text by rememberSaveable { mutableStateOf("") }
+    val textState = rememberTextFieldState()
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
+    LaunchedEffect(textState, state) {
+        snapshotFlow { textState.text.toString() }
+            .drop(1)
+            .collect { state.search(it, ignoreCase = true) }
+    }
     val close = {
         state.clearSearch()
         onClose()
@@ -73,11 +77,7 @@ fun SearchBar(state: TerminalState, onClose: () -> Unit, modifier: Modifier = Mo
         verticalAlignment = Alignment.CenterVertically,
     ) {
         BasicTextField(
-            value = text,
-            onValueChange = {
-                text = it
-                state.search(it, ignoreCase = true)
-            },
+            state = textState,
             modifier =
                 Modifier.weight(1f)
                     .padding(horizontal = 12.dp, vertical = 10.dp)
@@ -97,9 +97,9 @@ fun SearchBar(state: TerminalState, onClose: () -> Unit, modifier: Modifier = Mo
                     },
             textStyle = TextStyle(color = Color.White, fontSize = 16.sp),
             cursorBrush = SolidColor(Color.White),
-            singleLine = true,
+            lineLimits = TextFieldLineLimits.SingleLine,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(onSearch = { state.findNext() }),
+            onKeyboardAction = { state.findNext() },
         )
         val result = state.searchResult
         if (result != null) Label(position(result))
