@@ -1,6 +1,6 @@
 # Alternate scroll mode (DEC private mode 1007)
 
-- Status: Provisional
+- Status: Approved
 - Date: 2026-12-09
 - Related: Requirement 5.1, sections 3 and 5 of [emulation.md](../design/emulation.md), sections 2 and 3 of [compose-input.md](../design/compose-input.md), topic 8 of [0079](0079-emulation-scope.md), topic 3 of [0087](0087-public-api.md), [0100](0100-zoom-fling-loupe-and-scrolling.md)
 

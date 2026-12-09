@@ -1,6 +1,6 @@
 # Compose versions
 
-- Status: Provisional
+- Status: Approved
 - Date: 2026-12-09
 - Related: Section 7 of [architecture.md](../design/architecture.md), section 9 of [testing.md](../design/testing.md), [0088](0088-build-boundaries-and-tests.md), [0090](0090-distribution.md), [0098](0098-kotlin-2-0.md), [0100](0100-zoom-fling-loupe-and-scrolling.md), `gradle/libs.versions.toml`, `build-logic`, `vtfx-compose/build.gradle.kts`, `vtfx-sample/build.gradle.kts`, `.github/workflows/check.yml`
 

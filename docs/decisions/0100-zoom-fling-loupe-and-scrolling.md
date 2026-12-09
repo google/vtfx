@@ -1,6 +1,6 @@
 # Zooming, flinging, the loupe, and scrolling from the app
 
-- Status: Provisional
+- Status: Approved
 - Date: 2026-11-03
 - Related: Requirements 4.1 and 5.4, sections 2, 4, 5, 15, and 16 of [compose-input.md](../design/compose-input.md), section 7 of [ime-contract.md](../design/ime-contract.md), [usage.md](../usage.md), [0084](0084-session-and-threads.md), [0085](0085-compose-interaction.md), [0095](0095-keeping-the-view.md), [0097](0097-selection-handles.md)
 

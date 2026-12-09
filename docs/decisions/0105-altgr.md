@@ -1,6 +1,6 @@
 # AltGr on hardware keyboards
 
-- Status: Provisional
+- Status: Approved
 - Date: 2026-12-01
 - Related: Requirement 5.3, section 7.1 of [compose-input.md](../design/compose-input.md), section 2.2 of [gate-policy.md](../design/gate-policy.md), section 6.3 of [ime-contract.md](../design/ime-contract.md), section 3.2 of [device-checks.md](../device-checks.md), [0083](0083-gate.md), [0104](0104-dead-keys.md)
 

@@ -1,6 +1,6 @@
 # Dead keys on hardware keyboards
 
-- Status: Provisional
+- Status: Approved
 - Date: 2026-12-01
 - Related: Requirement 5.3, section 7.1 of [compose-input.md](../design/compose-input.md), section 2.2 of [gate-policy.md](../design/gate-policy.md), section 6.3 of [ime-contract.md](../design/ime-contract.md), [0083](0083-gate.md), [research/ime-languages.md](../research/ime-languages.md)
 

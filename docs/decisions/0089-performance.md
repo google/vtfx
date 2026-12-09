@@ -1,6 +1,6 @@
 # Performance targets and benchmarks
 
-- Status: Provisional
+- Status: Approved
 - Date: 2026-10-27
 - Related: Requirements 6.1 and 6.2, section 1 of [testing.md](../design/testing.md), section 10.2 of [emulation.md](../design/emulation.md), sections 1, 5, and 17 of [device-checks.md](../device-checks.md), [research/performance-2026-10.md](../research/performance-2026-10.md), [research/performance-art-2026-10.md](../research/performance-art-2026-10.md), [0081](0081-resource-limits.md), [0084](0084-session-and-threads.md), `scripts/benchmark.py`
 

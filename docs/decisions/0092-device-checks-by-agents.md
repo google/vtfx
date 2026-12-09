@@ -1,6 +1,6 @@
 # Checks on real devices are run by agents
 
-- Status: Provisional
+- Status: Approved
 - Date: 2026-10-26
 - Related: Requirements 5.3 and 7.2, [device-checks.md](../device-checks.md), [review-queue.md](../review-queue.md), sections 1 and 8 of [testing.md](../design/testing.md), section 13 of [ime-contract.md](../design/ime-contract.md), [AGENTS.md](../../AGENTS.md) ("Things only humans can do"), [0082](0082-ime-editing-model.md)
 

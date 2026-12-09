@@ -1,6 +1,6 @@
 # Alt chords before the IME
 
-- Status: Provisional
+- Status: Approved
 - Date: 2026-12-03
 - Related: Requirement 5.3, sections 7.1 and 7.2 of [compose-input.md](../design/compose-input.md), section 3.4 of [device-checks.md](../device-checks.md), [0085](0085-compose-interaction.md), [0105](0105-altgr.md)
 

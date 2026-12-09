@@ -1,6 +1,6 @@
 # Word delimiters in selection
 
-- Status: Provisional
+- Status: Approved
 - Date: 2026-12-09
 - Related: section 4 of [compose-input.md](../design/compose-input.md), topic 8 of [0079](0079-emulation-scope.md), [0085](0085-compose-interaction.md), [terminal-comparison-2026-10.md](../research/terminal-comparison-2026-10.md)
 

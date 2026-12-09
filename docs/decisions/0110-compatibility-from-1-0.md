@@ -1,6 +1,6 @@
 # Compatibility from 1.0
 
-- Status: Provisional
+- Status: Approved
 - Date: 2026-12-09
 - Related: Requirements 6.4, 6.5, and 7.1 of [REQUIREMENTS.md](../REQUIREMENTS.md); section 7 of [architecture.md](../design/architecture.md); section 10 of [usage.md](../usage.md); [releasing.md](../releasing.md); [0087](0087-public-api.md), [0088](0088-build-boundaries-and-tests.md), [0090](0090-distribution.md), [0093](0093-releases.md), [0098](0098-kotlin-2-0.md)
 

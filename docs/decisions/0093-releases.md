@@ -1,6 +1,6 @@
 # Releases: version numbers, checks, changelog, and the API reference
 
-- Status: Provisional
+- Status: Approved
 - Date: 2026-12-09
 - Related: Requirement 6.5 and section 8 of [REQUIREMENTS.md](../REQUIREMENTS.md), [releasing.md](../releasing.md), sections 1, 7, 8, and 14 of [testing.md](../design/testing.md), [device-checks.md](../device-checks.md), "Publishing" in [review-queue.md](../review-queue.md), [0087](0087-public-api.md), [0090](0090-distribution.md), [0091](0091-security-review-and-process.md), [0092](0092-device-checks-by-agents.md), [0110](0110-compatibility-from-1-0.md)
 

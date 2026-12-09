@@ -1,6 +1,6 @@
 # The public API: scope, compatibility, and extensibility
 
-- Status: Provisional
+- Status: Approved
 - Date: 2026-12-09
 - Related: Requirements 4.1, 4.2, 6.1, 6.5, and 7.1, and section 8 of [REQUIREMENTS.md](../REQUIREMENTS.md); sections 2 and 7 of [architecture.md](../design/architecture.md); [usage.md](../usage.md); section 8.1 of [emulation.md](../design/emulation.md); sections 5, 6, 7.2, and 13 of [compose-input.md](../design/compose-input.md); section 9 of [testing.md](../design/testing.md); section 11 of [fonts.md](../design/fonts.md); [0090](0090-distribution.md), [0088](0088-build-boundaries-and-tests.md), [0083](0083-gate.md)
 
