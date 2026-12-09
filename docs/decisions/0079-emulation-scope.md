@@ -146,7 +146,7 @@ The resulting behavior is in section 8 of [emulation.md](../design/emulation.md)
 
 1. **A vi-like keyboard mode** for moving through the scrollback and selecting is not offered.
 2. **Block selection** is not offered for now.
-3. **Words bounded by punctuation are to be supported.** A word is now the run of non-blank characters around a cell (section 4 of [compose-input.md](../design/compose-input.md)); words will also end at a set of delimiters. The set, and whether the app can change it, are decided with the implementation, in a decision of their own.
+3. **Words bounded by punctuation are supported.** Words end at blanks and at a fixed set of delimiters, decided in [0107](0107-word-delimiters.md) (section 4 of [compose-input.md](../design/compose-input.md)).
 4. **Alternate scroll (mode 1007) is to be supported.** vtfx always turns swipes and the wheel on the alternate screen into arrow keys (sections 2 and 3 of [compose-input.md](../design/compose-input.md)). The mode will be set by default, keeping this behavior; while the host resets it, swipes and the wheel on the alternate screen send nothing, and DECRQM reports it. It costs a flag in `TerminalModes`.
 
 **Why.**

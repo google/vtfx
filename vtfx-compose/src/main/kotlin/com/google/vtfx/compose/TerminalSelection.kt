@@ -198,14 +198,15 @@ internal data class TerminalSelection(
             }
 
         /**
-         * The word at [cell], by words: the run of non-blank characters around it, or the cell
-         * alone, both halves of it if it is wide.
+         * The word at [cell], by words: the run of characters around it that are neither blank,
+         * concealed, nor word delimiters, or the cell alone, both halves of it if it is wide
+         * (docs/decisions/0107).
          */
         fun word(snapshot: TerminalSnapshot, cell: Cell): TerminalSelection {
             val line = snapshot.line(cell.row)
             var column = cell.column
             if (column > 0 && line.widthAt(column) == 0) column--
-            if (isBlank(line, column)) {
+            if (isWordBoundary(line, column)) {
                 val last = if (line.widthAt(column) == 2) column + 1 else column
                 return onDisplay(
                     snapshot,
@@ -215,9 +216,9 @@ internal data class TerminalSelection(
                 )
             }
             var from = column
-            while (from > 0 && !isBlank(line, from - 1)) from--
+            while (from > 0 && !isWordBoundary(line, from - 1)) from--
             var to = column
-            while (to < line.columns - 1 && !isBlank(line, to + 1)) to++
+            while (to < line.columns - 1 && !isWordBoundary(line, to + 1)) to++
             return onDisplay(snapshot, Cell(from, cell.row), Cell(to, cell.row), SelectionUnit.Word)
         }
 
@@ -267,14 +268,47 @@ internal data class TerminalSelection(
         }
 
         /**
-         * Whether the character at [column] is blank or concealed. The right half of a wide
-         * character is blank if its left half is, so that a blank or concealed wide character ends
-         * a word on both of its sides.
+         * Whether the character at [column] ends a word: blank, concealed, or a word delimiter
+         * (docs/decisions/0107). The right half of a wide character has the same answer as its left
+         * half, so that a wide boundary character ends a word on both of its sides.
          */
-        private fun isBlank(line: LineSnapshot, column: Int): Boolean {
+        private fun isWordBoundary(line: LineSnapshot, column: Int): Boolean {
             val lead = if (column > 0 && line.widthAt(column) == 0) column - 1 else column
             val text = line.visibleTextAt(lead)
-            return text == null || text.isBlank()
+            return text == null || text.isBlank() || (text.length == 1 && isWordDelimiter(text[0]))
         }
+
+        /** Fixed built-in word delimiters (section 4 of docs/design/compose-input.md). */
+        private fun isWordDelimiter(char: Char): Boolean =
+            when (char) {
+                '"',
+                '\'',
+                '`',
+                '(',
+                ')',
+                '[',
+                ']',
+                '{',
+                '}',
+                '<',
+                '>',
+                '|',
+                ',',
+                ';',
+                // Vertical box-drawing dividers (tmux pane borders and TUI frames).
+                '\u2502',
+                '\u2503',
+                '\u2551',
+                // Common CJK punctuation and paired brackets.
+                '\u3001',
+                '\u3002',
+                in '\u3008'..'\u3011',
+                '\uFF08',
+                '\uFF09',
+                '\uFF0C',
+                '\uFF1A',
+                '\uFF1B' -> true
+                else -> false
+            }
     }
 }

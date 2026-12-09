@@ -160,6 +160,167 @@ class TerminalSelectionTest {
     }
 
     @Test
+    fun wordStopsAtQuotesAndParentheses() {
+        val s = snapshot(40, 1, "\"foo/bar.txt\" (https://example.com)")
+        assertEquals(
+            TerminalSelection.onDisplay(s, Cell(1, 0), Cell(11, 0), SelectionUnit.Word),
+            TerminalSelection.word(s, Cell(5, 0)),
+        )
+        assertEquals("foo/bar.txt", TerminalSelection.word(s, Cell(5, 0)).text(s))
+        assertEquals(
+            TerminalSelection.onDisplay(s, Cell(15, 0), Cell(33, 0), SelectionUnit.Word),
+            TerminalSelection.word(s, Cell(20, 0)),
+        )
+        assertEquals("https://example.com", TerminalSelection.word(s, Cell(20, 0)).text(s))
+    }
+
+    @Test
+    fun wordKeepsUrlAndPathCharactersWhole() {
+        val url = "https://user@example.com:8080/a/b-c_d.txt?k=1&m=2%20+3#frag!~\\x"
+        val s = snapshot(80, 1, "($url)")
+        assertEquals(url, TerminalSelection.word(s, Cell(10, 0)).text(s))
+    }
+
+    @Test
+    fun wordStopsAtAsciiDelimiters() {
+        val delimiters =
+            listOf('"', '\'', '`', '(', ')', '[', ']', '{', '}', '<', '>', '|', ',', ';')
+        for (d in delimiters) {
+            val s = snapshot(10, 1, "foo${d}bar")
+            assertEquals("before '$d'", "foo", TerminalSelection.word(s, Cell(1, 0)).text(s))
+            assertEquals("after '$d'", "bar", TerminalSelection.word(s, Cell(5, 0)).text(s))
+        }
+    }
+
+    @Test
+    fun wordStopsAtBoxDrawingVerticalDividers() {
+        val s = snapshot(30, 1, "left\u2502mid\u2503right\u2551end")
+        assertEquals("left", TerminalSelection.word(s, Cell(0, 0)).text(s))
+        assertEquals("mid", TerminalSelection.word(s, Cell(5, 0)).text(s))
+        assertEquals("right", TerminalSelection.word(s, Cell(10, 0)).text(s))
+        assertEquals("end", TerminalSelection.word(s, Cell(16, 0)).text(s))
+    }
+
+    @Test
+    fun wordStopsAtCjkPunctuationAndBrackets() {
+        // 「(0-1) 日(2-3) 本(4-5) 語(6-7) 」(8-9) 、(10-11) foo(12-14) 。(15-16)
+        val sentence = snapshot(30, 1, "「日本語」、foo。")
+        assertEquals(
+            TerminalSelection.onDisplay(sentence, Cell(2, 0), Cell(7, 0), SelectionUnit.Word),
+            TerminalSelection.word(sentence, Cell(5, 0)),
+        )
+        assertEquals("日本語", TerminalSelection.word(sentence, Cell(5, 0)).text(sentence))
+        assertEquals(
+            TerminalSelection.onDisplay(sentence, Cell(12, 0), Cell(14, 0), SelectionUnit.Word),
+            TerminalSelection.word(sentence, Cell(13, 0)),
+        )
+
+        // Fullwidth colon separates a label from a URL while ASCII colon stays inside the URL.
+        val labeledUrl = snapshot(40, 1, "URL：https://example.com；次")
+        assertEquals("URL", TerminalSelection.word(labeledUrl, Cell(1, 0)).text(labeledUrl))
+        assertEquals(
+            "https://example.com",
+            TerminalSelection.word(labeledUrl, Cell(10, 0)).text(labeledUrl),
+        )
+        assertEquals("次", TerminalSelection.word(labeledUrl, Cell(26, 0)).text(labeledUrl))
+
+        val cjkDelimiters =
+            listOf(
+                '\u3001',
+                '\u3002',
+                '\u3008',
+                '\u3009',
+                '\u300A',
+                '\u300B',
+                '\u300C',
+                '\u300D',
+                '\u300E',
+                '\u300F',
+                '\u3010',
+                '\u3011',
+                '\uFF08',
+                '\uFF09',
+                '\uFF0C',
+                '\uFF1A',
+                '\uFF1B',
+            )
+        for (d in cjkDelimiters) {
+            val s = snapshot(20, 1, "ab${d}cd")
+            assertEquals("before '$d'", "ab", TerminalSelection.word(s, Cell(0, 0)).text(s))
+            assertEquals("after '$d'", "cd", TerminalSelection.word(s, Cell(4, 0)).text(s))
+        }
+    }
+
+    @Test
+    fun pressingOnADelimiterSelectsThatSingleCharacter() {
+        val narrow = snapshot(20, 1, "((foo))\u2502bar")
+        assertEquals(
+            TerminalSelection.onDisplay(narrow, Cell(0, 0), Cell(0, 0), SelectionUnit.Word),
+            TerminalSelection.word(narrow, Cell(0, 0)),
+        )
+        assertEquals("(", TerminalSelection.word(narrow, Cell(0, 0)).text(narrow))
+        assertEquals(
+            TerminalSelection.onDisplay(narrow, Cell(1, 0), Cell(1, 0), SelectionUnit.Word),
+            TerminalSelection.word(narrow, Cell(1, 0)),
+        )
+        assertEquals(
+            TerminalSelection.onDisplay(narrow, Cell(7, 0), Cell(7, 0), SelectionUnit.Word),
+            TerminalSelection.word(narrow, Cell(7, 0)),
+        )
+        assertEquals("\u2502", TerminalSelection.word(narrow, Cell(7, 0)).text(narrow))
+
+        // Either half of a wide delimiter selects both of its halves alone, not adjacent ones.
+        // 「(0-1) 『(2-3) あ(4-5) 』(6-7) 」(8-9)
+        val wide = snapshot(20, 1, "「『あ』」")
+        for (column in 0..1) {
+            assertEquals(
+                TerminalSelection.onDisplay(wide, Cell(0, 0), Cell(1, 0), SelectionUnit.Word),
+                TerminalSelection.word(wide, Cell(column, 0)),
+            )
+            assertEquals("「", TerminalSelection.word(wide, Cell(column, 0)).text(wide))
+        }
+        for (column in 8..9) {
+            assertEquals(
+                TerminalSelection.onDisplay(wide, Cell(8, 0), Cell(9, 0), SelectionUnit.Word),
+                TerminalSelection.word(wide, Cell(column, 0)),
+            )
+            assertEquals("」", TerminalSelection.word(wide, Cell(column, 0)).text(wide))
+        }
+    }
+
+    @Test
+    fun extendedToByWordUsesDelimiters() {
+        // "(0) foo/bar.txt(1-11) "(12) ,(13) ((14) baz(15-17) )(18)
+        val s = snapshot(30, 1, "\"foo/bar.txt\",(baz)")
+        val origin = TerminalSelection.word(s, Cell(4, 0))
+        assertEquals(
+            TerminalSelection.onDisplay(s, Cell(1, 0), Cell(12, 0), SelectionUnit.Word),
+            origin.extendedTo(s, Cell(12, 0)),
+        )
+        assertEquals(
+            TerminalSelection.onDisplay(s, Cell(1, 0), Cell(17, 0), SelectionUnit.Word),
+            origin.extendedTo(s, Cell(16, 0)),
+        )
+        assertEquals(
+            TerminalSelection.onDisplay(s, Cell(11, 0), Cell(0, 0), SelectionUnit.Word),
+            origin.extendedTo(s, Cell(0, 0)),
+        )
+
+        // Wide delimiter takes both of its halves when extending backward onto its right half.
+        // 「(0-1) 日(2-3) 本(4-5) 語(6-7) 」(8-9) 、(10-11) foo(12-14)
+        val cjk = snapshot(30, 1, "「日本語」、foo")
+        val cjkOrigin = TerminalSelection.word(cjk, Cell(4, 0))
+        assertEquals(
+            TerminalSelection.onDisplay(cjk, Cell(7, 0), Cell(0, 0), SelectionUnit.Word),
+            cjkOrigin.extendedTo(cjk, Cell(1, 0)),
+        )
+        assertEquals(
+            TerminalSelection.onDisplay(cjk, Cell(2, 0), Cell(14, 0), SelectionUnit.Word),
+            cjkOrigin.extendedTo(cjk, Cell(12, 0)),
+        )
+    }
+
+    @Test
     fun withEndAt_start_movesTheStartAndKeepsTheEnd() {
         val s = snapshot(10, 2, "abc def\r\nghi")
         val selection = TerminalSelection.word(s, Cell(5, 0))
