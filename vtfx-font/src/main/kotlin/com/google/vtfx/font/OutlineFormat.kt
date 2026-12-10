@@ -40,7 +40,10 @@ public value class OutlineFormat private constructor(private val value: Int) {
         /** PostScript outlines of variable fonts, in the `CFF2` table. */
         public val Cff2: OutlineFormat = OutlineFormat(2)
 
-        /** No outlines, such as a face of bitmap glyphs only, or more than one kind of them. */
+        /**
+         * None of the formats above (for example, only bitmap glyphs, or more than one kind of
+         * outlines). A later version may return a more specific value for such faces.
+         */
         public val None: OutlineFormat = OutlineFormat(3)
     }
 }

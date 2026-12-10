@@ -25,6 +25,8 @@ import com.google.vtfx.font.gate.SanitizedFont
  *
  * vtfx takes the bytes of a file, never the file: the app reads it, and should stop once it holds
  * more than [FontLimits.maxInputBytes] rather than read a huge file whole before this rejects it.
+ *
+ * Stateless, so it may be used from any thread.
  */
 public object FontFile {
     /**
@@ -52,12 +54,15 @@ public object FontFile {
      *
      * This takes time, up to seconds for a CJK font on a phone: call it on a background thread,
      * once when the user imports a font, and save the result with [SanitizedFont.toByteArray]. It
-     * stops with [InterruptedException] if the thread is interrupted.
+     * stops with [InterruptedException] if the thread is interrupted, clearing the thread's
+     * interrupt status.
      *
      * @param faceIndex The index of the face, from [inspect]; 0 for a single font.
-     * @throws InvalidFontException if the font is larger than [limits] allow, is malformed, or uses
-     *   formats that vtfx does not read.
+     * @throws InvalidFontException if the font is larger than [limits] allow, is too complex, is
+     *   malformed, or uses formats that vtfx does not read.
      * @throws IllegalArgumentException if the file has no face [faceIndex].
+     * @throws InterruptedException if the thread is interrupted; clears the thread's interrupt
+     *   status.
      */
     @Throws(InvalidFontException::class, InterruptedException::class)
     public fun sanitize(input: ByteArray, faceIndex: Int, limits: FontLimits): SanitizedFont {
