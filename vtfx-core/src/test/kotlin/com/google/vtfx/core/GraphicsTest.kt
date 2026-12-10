@@ -1022,6 +1022,23 @@ class GraphicsTest {
         }
 
         @Test
+        fun placeholderUnderlineColorIsDefaultInLineSnapshot() {
+            val terminal = terminal()
+            terminal.write(apc("a=t,i=42,f=24,s=2,v=2,q=2", ByteArray(12)))
+            terminal.write(apc("a=p,i=42,U=1,p=2,c=2,r=2,q=2"))
+            terminal.write("\u001b[38;5;42;58;5;2m" + cell(0, 0) + "\u001b[4m" + cell(0, 1) + "x")
+            // Internal placeholder resolution still reads the placement id from the underline
+            // color.
+            assertEquals(listOf("0,0: 0,0 of 2x2", "0,1: 0,1 of 2x2"), terminal.tiles())
+            val line = terminal.snapshot().line(0)
+            // LineSnapshot hides the internal placement-id encoding on placeholder cells, whether
+            // or not the cell is underlined, while ordinary underlined cells keep their color.
+            assertEquals(TerminalColor.Default, line.underlineColorAt(0))
+            assertEquals(TerminalColor.Default, line.underlineColorAt(1))
+            assertEquals(TerminalColor.indexed(2), line.underlineColorAt(2))
+        }
+
+        @Test
         fun resolvingPlaceholdersDoesNotScanThePlacementsForEachCell() {
             val size = 512
             val terminal = terminal(size, size)

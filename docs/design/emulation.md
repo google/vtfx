@@ -173,7 +173,7 @@ The underline color, the drawing of underlines and overlines, and the cursor's t
 - SGR 58 takes the same forms as 38 and 48 (`58;5;N`, `58;2;R;G;B`, `58:5:N`, `58:2::R:G:B`, `58:2:R:G:B`). SGR 59 and SGR 0 reset it, and so do DECSTR and RIS. DECSC and DECRC save and restore it with the rest of the rendition.
 - A line keeps the underline colors of its cells in a side array (`IntArray` of `TerminalColor` bits, 0 for none), allocated when the first color is written. A line without underline colors has no array, and a scrollback line keeps one only if a cell has a color. The array follows the cells through every edit, reflow, and the scrollback. The scrollback's memory budget counts it (section 10).
 - A cell gets the underline color only while the rendition underlines, so a color left set after the underline ends takes no memory. Erased cells have no underline color. The exception is the placeholder of an image, which keeps the underline color without an underline, since it gives the placement id (section 9.7).
-- `LineSnapshot.underlineColorAt(column)` exposes it; `TerminalColor.Default` means the color of the text. `contentEquals` (`@InternalVtfxApi`) compares it.
+- `LineSnapshot.underlineColorAt(column)` exposes it; `TerminalColor.Default` means the color of the text, and placeholder cells return `TerminalColor.Default` so their internal placement-id encoding is not exposed. `contentEquals` (`@InternalVtfxApi`) compares the underlying underline color.
 - DECRQSS for SGR reports it as `58;5;N` or `58;2;R;G;B`, and reports the rendition's color even if the rendition does not underline.
 
 ### 8.2 Drawing
@@ -249,7 +249,7 @@ vtfx implements the kitty graphics protocol (kitty 0.48) with direct transmissio
 - The table of diacritics (`PlaceholderDiacritics.kt`) is generated from `third_party/unicode` by `scripts/generate_unicode_tables.py`, by kitty's rule (general category Mn, combining class 230, without decomposition, without 19 characters that normalization can join), limited to characters of Unicode 6.0 or earlier with `DerivedAge.txt`. This gives the same 297 characters in the same order as kitty's `rowcolumn-diacritics.txt`.
 - The foreground color gives the image id (8 bits for an indexed color, 24 for a direct color, and the high byte from the third diacritic); the underline color gives the placement id. Missing diacritics are inferred from the cell to the left, by the rules of the protocol.
 - The display draws a placeholder cell as the part of the image that its row and column select, with the image fitted into the virtual placement's columns and rows keeping its aspect ratio, and centered in them.
-- Placeholder cells are not text: `LineSnapshot.textAt` and `text()` report them as blank, so that copying, accessibility, and searching do not see private use characters.
+- Placeholder cells are not text: `LineSnapshot.textAt` and `text()` report them as blank, so that copying, accessibility, and searching do not see private use characters, and `LineSnapshot.underlineColorAt` returns `TerminalColor.Default` rather than exposing the placement id.
 
 ### 9.8 API
 

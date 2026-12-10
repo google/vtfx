@@ -83,13 +83,15 @@ internal constructor(
 
     /**
      * Returns the color of the underline of the cell at [column] (SGR 58), or
-     * [TerminalColor.Default] if the underline has the color of the text. It is the default for a
-     * cell that is not underlined, except for the placeholder of an image (U+10EEEE), which keeps
-     * the underline color without an underline, since the color gives the placement id.
+     * [TerminalColor.Default] if the underline has the color of the text. It is
+     * [TerminalColor.Default] for a cell that is not underlined.
      */
     public fun underlineColorAt(column: Int): TerminalColor {
         // Checked here, since a line without underline colors has no array to check it.
         java.util.Objects.checkIndex(column, line.columns)
+        // Image placeholders keep their placement id in the underline color; hide it here just as
+        // textAt hides the placeholder character.
+        if (line.codes[column] == Placeholders.CODE_POINT) return TerminalColor.Default
         return TerminalColor(line.underlineColorAt(column))
     }
 
