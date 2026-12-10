@@ -3,6 +3,27 @@
 This file lists the notable changes of each release of vtfx, newest first.
 Versions follow Semantic Versioning; before 1.0, any release may break compatibility ([topic 2 of docs/decisions/0087](docs/decisions/0087-public-api.md)).
 
+## 1.0.0-rc.1 - Unreleased
+
+This is the release candidate of 1.0.0, with the public API meant to be final. As a release candidate, it may still break compatibility before 1.0.0 if trial use finds a defect ([topic 5 of docs/decisions/0110](docs/decisions/0110-compatibility-from-1-0.md)).
+
+### Changed
+
+- `vtfx-core`: `TerminalKey` is now a value class with companion constants instead of an enum, so that new keys can be added in minor versions without breaking apps: the constant names (`TerminalKey.Up` and so on) and `toString()` stay the same, but `Enum` members (`entries`, `values()`, `valueOf`, `name`, `ordinal`) are gone and `when` expressions over `TerminalKey` without an `else` branch no longer compile; add an `else` branch and recompile callers.
+- `vtfx-compose`: `TerminalFont` is now an abstract class (with an internal constructor) instead of a sealed interface, so that new kinds of fonts can be added in minor versions without breaking apps: `System`, `Resources`, and `Sanitized` keep their constructors, properties, and value equality, but `when` expressions over `TerminalFont` without an `else` branch no longer compile; add an `else` branch and recompile callers.
+- `vtfx-session`: `TerminalSessionListener` no longer has the two-argument `onResize(columns, rows)` overload; only `onResize(columns, rows, widthPixels, heightPixels)` remains, with an empty default body, called whenever the size in cells or the size of a cell in pixels changes. Listeners that override the two-argument `onResize` no longer compile; override the four-argument `onResize` instead.
+- `vtfx-font-gate`: `SanitizedFont.size` is renamed `sizeBytes`, matching `FontLimits.maxInputBytes` and `maxOutputBytes`; code that reads `size` no longer compiles.
+- `vtfx-core`, `vtfx-gate`: `AmbiguousWidth`, `KeyStroke`, `CursorShape`, `UnderlineStyle`, and `OpenUrlResult` (with `UrlOpenerResult`) are closed: from 1.0.0, a new entry or subtype comes only in a major version, so a `when` over them without an `else` branch keeps compiling and working in minor versions. Before, `AmbiguousWidth` and `KeyStroke` were documented to take new entries and subtypes in minor versions.
+- `vtfx-core`: `LineSnapshot.underlineColorAt` now returns `TerminalColor.Default` for kitty graphics Unicode placeholder cells (U+10EEEE), hiding the internal placement-id encoding as `textAt` hides the placeholder character. Before, it returned the raw SGR 58 color carrying the placement id.
+- `vtfx-compose`: `TerminalFont.System` now throws `IllegalArgumentException` when `family` is empty. Before, an empty name succeeded in the constructor and crashed later during composition.
+- `vtfx-compose`: `TerminalFont.System`, `TerminalFont.Resources`, `TerminalFont.Sanitized`, `TerminalLink`, `TerminalLink.Explicit`, `TerminalLink.Matched`, `TerminalLinkClick`, and `TerminalContextClick` are now annotated with `@Immutable`, so the Compose compiler treats them as stable instead of inferring types holding lists or cross-module values as unstable.
+
+### Fixed
+
+- `vtfx-font-gate`: `SanitizedFont.fromCanonical` now throws `InvalidFontException` with `InvalidFontException.Kind.TooComplex` when a glyph exceeds `FontLimits.maxGlyphPoints` or a face exceeds the total point limit, as documented. Before, it threw `InvalidFontException.Kind.Malformed`, so an app loading a saved font under stricter limits could not tell a too-complex font from damaged bytes.
+- `vtfx-session`: `TerminalSession.pasteFromClipboard` now checks for re-entrant calls (from `HostConnection.write` or from `ClipboardAccess` during an OSC 52 request) before reading the clipboard, so it always throws `IllegalStateException` without calling `ClipboardAccess.read()`. Before, it read the clipboard first and returned without throwing when the clipboard was empty or absent.
+- `vtfx-compose`: The `regular`, `bold`, `italic`, and `boldItalic` property getters of `TerminalFont.Resources` now carry `@FontRes` alongside the constructor parameters, so passing their values to Android APIs that expect `@FontRes` no longer triggers Android Lint's `ResourceType` warning.
+
 ## 0.11.0 - 2026-12-09
 
 ### Changed
