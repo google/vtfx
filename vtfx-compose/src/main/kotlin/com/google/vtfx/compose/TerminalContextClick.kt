@@ -16,6 +16,7 @@
 
 package com.google.vtfx.compose
 
+import androidx.compose.runtime.Immutable
 import androidx.compose.ui.geometry.Offset
 
 // Not a data class, so that properties can be added without changing what apps compiled earlier
@@ -25,6 +26,7 @@ import androidx.compose.ui.geometry.Offset
  * the click: [position][TerminalContextClick.position]. Immutable, and equal to a click with the
  * same values.
  */
+@Immutable
 public class TerminalContextClick
 internal constructor(
     /**

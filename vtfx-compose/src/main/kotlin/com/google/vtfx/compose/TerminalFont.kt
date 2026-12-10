@@ -58,6 +58,7 @@ public sealed interface TerminalFont {
      *   "serif-monospace".
      * @throws IllegalArgumentException if [family][TerminalFont.System.family] is empty.
      */
+    @Immutable
     public class System(public val family: String = "monospace") : TerminalFont {
         init {
             // Compose's DeviceFontFamilyName rejects an empty name when the font is resolved.
@@ -77,6 +78,7 @@ public sealed interface TerminalFont {
      * the system synthesizes them from [regular][TerminalFont.Resources.regular]. Immutable, and
      * equal to a font with the same resources.
      */
+    @Immutable
     public class Resources(
         /** The regular font. */
         @FontRes public val regular: Int,
@@ -112,6 +114,7 @@ public sealed interface TerminalFont {
      * @throws IllegalArgumentException if [families][TerminalFont.Sanitized.families] is empty or
      *   has more than [MAX_FAMILIES] families.
      */
+    @Immutable
     public class Sanitized(families: List<SanitizedFamily>) : TerminalFont {
         /** The families, at least one and at most [MAX_FAMILIES]. A copy of the list given. */
         public val families: List<SanitizedFamily> = families.toList()

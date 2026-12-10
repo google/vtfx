@@ -16,6 +16,7 @@
 
 package com.google.vtfx.compose
 
+import androidx.compose.runtime.Immutable
 import com.google.vtfx.core.Hyperlink
 import com.google.vtfx.core.LinkPattern
 
@@ -34,6 +35,7 @@ import com.google.vtfx.core.LinkPattern
  * Immutable. New kinds of links may be added in a minor version, so a `when` over the kinds needs
  * an `else` branch.
  */
+@Immutable
 public abstract class TerminalLink internal constructor() {
     /**
      * The text of the link on the display, which may go on beyond the display. Untrusted: it comes
@@ -49,6 +51,7 @@ public abstract class TerminalLink internal constructor() {
      * which may name another site: show [url] to the user, apart from the text, and open it only
      * when they confirm. Immutable, and equal to a link with the same values.
      */
+    @Immutable
     public class Explicit
     internal constructor(
         /**
@@ -79,6 +82,7 @@ public abstract class TerminalLink internal constructor() {
      * color: show [url][TerminalLink.Matched.url] as for any link. Immutable, and equal to a link
      * with the same values.
      */
+    @Immutable
     public class Matched
     internal constructor(
         /** The matched text, which may go on beyond the display. */
@@ -102,6 +106,7 @@ public abstract class TerminalLink internal constructor() {
  * terminal decides which clicks open links, the same in every app: a tap, and a click of a mouse's
  * primary button with Ctrl held. Immutable, and equal to a click with the same values.
  */
+@Immutable
 public class TerminalLinkClick
 internal constructor(
     /** The link that the user clicked. */
