@@ -25,6 +25,10 @@ import com.google.vtfx.gate.ClipboardAccess
  * The system clipboard. vtfx-gate decides whether a request is allowed before calling this; this
  * class only performs it. Thread-safe.
  *
+ * The `ClipboardManager` obtained from `context` may retain `context` for the lifetime of this
+ * object. For a `TerminalSession` that outlives an activity (for example in a `ViewModel`), pass
+ * the application context so the activity is not leaked.
+ *
  * On a device or in a context without the clipboard service, where `Context.getSystemService`
  * returns null, writes do nothing and reads return null, since [ClipboardAccess] must not throw.
  *
