@@ -76,8 +76,10 @@ private constructor(
          * bytes are checked every time, so they may come from storage that the app does not fully
          * trust. This takes one pass over the bytes, much less time than sanitizing a font file.
          *
-         * @throws InvalidFontException if the bytes are not a sanitized font, or are larger than
-         *   [FontLimits.maxOutputBytes].
+         * @throws InvalidFontException if the bytes are not a sanitized font
+         *   ([InvalidFontException.Kind.Malformed]), are larger than [FontLimits.maxOutputBytes]
+         *   ([InvalidFontException.Kind.TooLarge]), or exceed [FontLimits.maxGlyphPoints] or the
+         *   total point limit ([InvalidFontException.Kind.TooComplex]).
          */
         @Throws(InvalidFontException::class)
         public fun fromCanonical(canonical: ByteArray, limits: FontLimits): SanitizedFont {

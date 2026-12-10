@@ -113,7 +113,7 @@ The writer in `vtfx-font` produces, and the verifier in `vtfx-font-gate` accepts
 
 ## 6. The verifier
 
-`CanonicalVerifier` reads the written bytes again and checks every rule of section 5, in one linear pass. Every read is checked against the bounds of the file first, so no input ends in an exception of the JVM. Everything that it rejects is `Malformed`, except bytes larger than `FontLimits.maxOutputBytes`, which are `TooLarge`.
+`CanonicalVerifier` reads the written bytes again and checks every rule of section 5, in one linear pass. Every read is checked against the bounds of the file first, so no input ends in an exception of the JVM. Everything that it rejects is `Malformed`, except bytes larger than `FontLimits.maxOutputBytes`, which are `TooLarge`, and a glyph with more points than `FontLimits.maxGlyphPoints` or a face with more than 2^25 points, which are `TooComplex`.
 
 It runs for each of the millions of points of a CJK font, every time an app loads a saved font, so it allocates nothing for each point or glyph: the arrays of the points of a glyph are reused for every glyph, growing to the largest; the message of a check is built only when the check fails; and its reads of one and two bytes are kept small enough for Android's runtime to inline them (32 code units of dex by default), with the exception of a read outside the font built in another function. Android's runtime, unlike HotSpot, does not remove short-lived objects.
 

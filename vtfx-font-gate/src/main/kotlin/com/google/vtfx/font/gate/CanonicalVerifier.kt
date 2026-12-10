@@ -27,8 +27,10 @@ internal class Verified(val widthClass: WidthClass)
  * vtfx-font, which this shares no code with, are not.
  *
  * Everything that it rejects is [InvalidFontException.Kind.Malformed], except a file larger than
- * [FontLimits.maxOutputBytes], which is [InvalidFontException.Kind.TooLarge]. Every read is checked
- * against the bounds of the file first, so no input ends in an exception of the JVM.
+ * [FontLimits.maxOutputBytes], which is [InvalidFontException.Kind.TooLarge], and a glyph with more
+ * points than [FontLimits.maxGlyphPoints] or a face with more than [MAX_FACE_POINTS] points, which
+ * are [InvalidFontException.Kind.TooComplex]. Every read is checked against the bounds of the file
+ * first, so no input ends in an exception of the JVM.
  */
 internal object CanonicalVerifier {
     fun verify(font: ByteArray, limits: FontLimits): Verified {
@@ -87,6 +89,9 @@ private fun malformed(message: String): Nothing =
 
 private fun tooLarge(message: String): Nothing =
     throw InvalidFontException(InvalidFontException.Kind.TooLarge, message)
+
+private fun tooComplex(message: String): Nothing =
+    throw InvalidFontException(InvalidFontException.Kind.TooComplex, message)
 
 private class FontCheck(private val font: ByteArray, private val limits: FontLimits) {
     private val offsets = IntArray(TAGS.size)
@@ -315,10 +320,10 @@ private class FontCheck(private val font: ByteArray, private val limits: FontLim
             lastEnd = endPoint
         }
         val points = lastEnd + 1
-        expect(points <= limits.maxGlyphPoints) { "glyph $glyph points" }
+        if (points > limits.maxGlyphPoints) tooComplex("glyph $glyph has $points points")
         // Before the points are read, so that their work is bounded.
         facePoints += points
-        expect(facePoints <= MAX_FACE_POINTS) { "more than $MAX_FACE_POINTS points" }
+        if (facePoints > MAX_FACE_POINTS) tooComplex("more than $MAX_FACE_POINTS points")
         var at = start + 10 + contours * 2
         expect(u16(at) == 0) { "glyph $glyph instructions" }
         at += 2

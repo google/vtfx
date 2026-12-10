@@ -22,8 +22,8 @@ package com.google.vtfx.font.gate
  * of a checksum, so the input is a list of changes to one of the [CanonicalFonts], after which the
  * checksums of the tables and `head.checksumAdjustment` are computed again: the changed fonts reach
  * the checks of every table. Checks that the only exception is [InvalidFontException] of kind
- * Malformed, and that an accepted font keeps its bytes. vtfx-font's FontFuzzer checks, besides,
- * that the verifier accepts only what sanitizing leaves as it is.
+ * Malformed or TooComplex, and that an accepted font keeps its bytes. vtfx-font's FontFuzzer
+ * checks, besides, that the verifier accepts only what sanitizing leaves as it is.
  *
  * A libFuzzer entry point. The tests replay its corpus in src/fuzz/corpus/VerifierFuzzer
  * ([VerifierFuzzerCorpusTest]), and the `fuzz` Gradle task fuzzes it; see scripts/fuzz.sh.
@@ -67,7 +67,12 @@ object VerifierFuzzer {
             try {
                 SanitizedFont.fromCanonical(changed, LIMITS)
             } catch (e: InvalidFontException) {
-                check(e.kind == InvalidFontException.Kind.Malformed) { "rejected as ${e.kind}" }
+                check(
+                    e.kind == InvalidFontException.Kind.Malformed ||
+                        e.kind == InvalidFontException.Kind.TooComplex
+                ) {
+                    "rejected as ${e.kind}"
+                }
                 return
             }
         check(loaded.toByteArray().contentEquals(changed)) { "loading changed the bytes" }

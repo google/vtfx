@@ -143,10 +143,11 @@ class CanonicalVerifierTest {
     }
 
     @Test
-    fun glyphWithMorePointsThanTheLimitIsMalformed() {
-        val limits = FontLimits(maxGlyphPoints = 10)
+    fun glyphWithMorePointsThanTheLimitIsTooComplex() {
+        val loaded = SanitizedFont.fromCanonical(variations, limits)
+        val stricter = FontLimits(maxGlyphPoints = 10)
 
-        assertEquals(Kind.Malformed, verifyFailure(variations, limits))
+        assertEquals(Kind.TooComplex, verifyFailure(loaded.toByteArray(), stricter))
     }
 
     @Test
@@ -258,11 +259,11 @@ class CanonicalVerifierTest {
     }
 
     @Test
-    fun pointsOfAllGlyphsBeyondTheLimitAreMalformed() {
+    fun pointsOfAllGlyphsBeyondTheLimitAreTooComplex() {
         // Each glyph within the limit of one glyph, and the glyphs together one point beyond 2^25.
         val font = withGlyphsAtTheOrigin(List(2047) { 16384 } + (16384 - 21))
 
-        assertEquals(Kind.Malformed, verifyFailure(font))
+        assertEquals(Kind.TooComplex, verifyFailure(font))
     }
 
     /**
