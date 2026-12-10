@@ -81,13 +81,13 @@ public sealed interface TerminalFont {
     @Immutable
     public class Resources(
         /** The regular font. */
-        @FontRes public val regular: Int,
+        @param:FontRes @get:FontRes public val regular: Int,
         /** The bold font, or null to synthesize it. */
-        @FontRes public val bold: Int? = null,
+        @param:FontRes @get:FontRes public val bold: Int? = null,
         /** The italic font, or null to synthesize it. */
-        @FontRes public val italic: Int? = null,
+        @param:FontRes @get:FontRes public val italic: Int? = null,
         /** The bold italic font, or null to synthesize it. */
-        @FontRes public val boldItalic: Int? = null,
+        @param:FontRes @get:FontRes public val boldItalic: Int? = null,
     ) : TerminalFont {
         override fun equals(other: Any?): Boolean =
             other is Resources &&
