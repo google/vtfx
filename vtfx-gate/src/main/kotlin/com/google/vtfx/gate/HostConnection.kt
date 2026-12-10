@@ -27,11 +27,11 @@ public fun interface HostConnection {
      * Sends [bytes] to the host. [bytes] belongs to the connection from the call on: vtfx does not
      * read or reuse it afterwards, so the connection may queue it or overwrite it.
      *
-     * Called on the thread whose call into vtfx made the input: with `TerminalSession`, the main
-     * thread for the user's input, and the thread that feeds the host's output for replies to the
-     * host's queries. The calls are serialized in the order of the input, with locks held that only
-     * serialize them, so that sequences are not interleaved; no lock that guards the state of vtfx
-     * is held.
+     * Called on the thread whose call into vtfx made the input: with `TerminalSession`, the thread
+     * that sends the user's input (the main thread with a Compose `Terminal`), and the thread that
+     * feeds the host's output for replies to the host's queries. The calls are serialized in the
+     * order of the input, with locks held that only serialize them, so that sequences are not
+     * interleaved; no lock that guards the state of vtfx is held.
      *
      * It must not block: queue the bytes and send them on another thread if the transport may
      * block. The user's input arrives on the main thread on Android, where network I/O is not

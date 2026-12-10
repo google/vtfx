@@ -45,9 +45,10 @@ public interface ClipboardAccess {
  * Opens URLs in another app, implemented by vtfx-gate-android. vtfx calls it only after the
  * [GatePolicy] allowed the URL.
  *
- * Called on the thread that asked to open the URL, the main thread with `TerminalSession`, without
- * a lock of vtfx held. Implementations must be thread-safe. They return the failures that the
- * platform documents for opening a URL, such as no app to open it, as a result, and must not throw.
+ * Called on the thread that asked to open the URL (the main thread with a Compose `Terminal`),
+ * without a lock of vtfx held. Implementations must be thread-safe, must not call back into vtfx,
+ * and must not throw: they return the failures that the platform documents for opening a URL, such
+ * as no app to open it, as a result.
  */
 public fun interface UrlOpener {
     /**
@@ -60,12 +61,13 @@ public fun interface UrlOpener {
 // exhaustively (docs/decisions/0083).
 /**
  * What came of asking vtfx to open a URL: [NotAllowed] if vtfx did not try, or what the [UrlOpener]
- * reported ([UrlOpenerResult]).
+ * reported ([UrlOpenerResult]). Immutable. The set is closed: a result is added only in a major
+ * version.
  */
 public sealed interface OpenUrlResult {
     /**
-     * vtfx did not try to open the URL: the [GatePolicy] does not allow it, or there is no
-     * [UrlOpener].
+     * vtfx did not try to open the URL: vtfx does not allow it (see [GatePolicy.urlSchemes]), or
+     * there is no [UrlOpener].
      */
     public data object NotAllowed : OpenUrlResult
 
@@ -84,7 +86,8 @@ public sealed interface OpenUrlResult {
 
 /**
  * What a [UrlOpener] did with a URL that vtfx allowed: [OpenUrlResult.Opened],
- * [OpenUrlResult.NoApp], or [OpenUrlResult.Refused].
+ * [OpenUrlResult.NoApp], or [OpenUrlResult.Refused]. Immutable. The set is closed: a result is
+ * added only in a major version.
  */
 public sealed interface UrlOpenerResult : OpenUrlResult
 
@@ -94,6 +97,8 @@ public sealed interface UrlOpenerResult : OpenUrlResult
  * reading the clipboard, and allow opening http and https URLs. Immutable, and equal to a policy
  * with the same values.
  *
+ * @param urlSchemes The URL schemes that may be opened, in any case (stored in lower case on
+ *   [GatePolicy.urlSchemes]).
  * @throws IllegalArgumentException if [maxClipboardWriteLength][GatePolicy.maxClipboardWriteLength]
  *   or [maxClipboardReadLength][GatePolicy.maxClipboardReadLength] is negative, or if
  *   [urlSchemes][GatePolicy.urlSchemes] contains `file` (in any case) or a string that is not a URL
@@ -102,13 +107,17 @@ public sealed interface UrlOpenerResult : OpenUrlResult
 public class GatePolicy(
     /**
      * Whether the host may set the clipboard with OSC 52, within
-     * [maxClipboardWriteLength][GatePolicy.maxClipboardWriteLength]. Off by default: before Android
-     * 13 the system shows no preview when the clipboard changes, so the host could replace what the
-     * user copied without the user noticing. Apps that want remote copy, as tmux and vim do, turn
-     * it on.
+     * [maxClipboardWriteLength][GatePolicy.maxClipboardWriteLength]. Writes containing control
+     * characters other than HT, LF, and CR or bidirectional formatting controls are dropped as a
+     * whole. Off by default: before Android 13 the system shows no preview when the clipboard
+     * changes, so the host could replace what the user copied without the user noticing. Apps that
+     * want remote copy, as tmux and vim do, turn it on.
      */
     public val allowClipboardWrite: Boolean = false,
-    /** The longest text, in UTF-16 code units, that the host may put on the clipboard. */
+    /**
+     * The longest text, in UTF-16 code units, that the host may put on the clipboard. A longer
+     * write is dropped as a whole.
+     */
     public val maxClipboardWriteLength: Int = DEFAULT_MAX_CLIPBOARD_WRITE_LENGTH,
     /**
      * Whether the host may read the clipboard with OSC 52. Off by default: the clipboard may hold
@@ -126,7 +135,9 @@ public class GatePolicy(
      * The URL schemes that may be opened, in lower case; given in any case, since schemes are
      * case-insensitive. They apply to every link that the app opens through vtfx: OSC 8 hyperlinks,
      * URLs found in the text, and URLs that the app's link patterns build. Which text becomes a
-     * link is decided by the link patterns, not by this set.
+     * link is decided by the link patterns, not by this set. Even with an allowed scheme, vtfx also
+     * refuses malformed URLs and URLs that could make the URL shown to the user differ from where
+     * it goes.
      *
      * Each must be a scheme as URLs spell it, without `:`: an ASCII letter followed by ASCII
      * letters, digits, `+`, `-`, or `.`. `file` may not be given: Android throws
