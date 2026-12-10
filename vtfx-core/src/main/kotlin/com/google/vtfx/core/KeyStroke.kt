@@ -327,7 +327,8 @@ public value class KeyModifiers private constructor(private val bits: Int) {
 
 /**
  * A key pressed by the user, independent of the platform's key events. Immutable; subtypes compare
- * by value, and new properties or subtypes may be added in minor versions.
+ * by value. The set is closed: a subtype is added only in a major version, while new properties may
+ * be added to existing subtypes in minor versions.
  */
 public sealed interface KeyStroke {
     /** The modifier keys held with the key. */

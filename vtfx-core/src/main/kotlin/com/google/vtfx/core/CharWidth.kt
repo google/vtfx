@@ -117,7 +117,7 @@ public object CharWidth {
  * of symbol fonts (such as Nerd Fonts and Powerline) from them. Vim with 'ambiwidth' set to
  * "double" counts them as two cells unless `setcellwidths()` sets them to one.
  *
- * New entries may be added in minor versions.
+ * The set is closed: an entry is added only in a major version.
  */
 public enum class AmbiguousWidth {
     /** One cell, as wcwidth() in most locales and as vtfx's default. */

@@ -18,7 +18,7 @@ Private use characters (general category Co) are width 1 whether `AmbiguousWidth
 
 **Alternatives considered.**
 - **Keep private use characters ambiguous**, as Windows Terminal, VTE, and iTerm2 do: matches vim with `ambiwidth=double` and no `setcellwidths()`. It does not match the shells, which draw most of the icons.
-- **A third `AmbiguousWidth`, wide except private use** ([0087](0087-public-api.md) lets the enum take new entries): an app would have to explain a choice between two kinds of wide, while the one that matches the shells is already clear. It can still be added if users of vim's `ambiwidth=double` need it.
+- **A third `AmbiguousWidth`, wide except private use**: an app would have to explain a choice between two kinds of wide, while the one that matches the shells is already clear. `AmbiguousWidth` is closed ([0087](0087-public-api.md)), so if users of vim's `ambiwidth=double` ever need a different rule for private use characters, it would take a separate setting or a major version.
 
 **Impact of reversing.** Remove the private use exception from `classify()` in `scripts/generate_unicode_tables.py` and regenerate the tables. Restore the exception for U+10EEEE in `CharWidth.of`. Update section 7.1 of emulation.md, topic 6 of 0079, and the KDoc of `AmbiguousWidth`.
 
