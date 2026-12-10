@@ -10,7 +10,7 @@ Fonts are parsed by native code in the app's process (FreeType, HarfBuzz, miniki
 
 | Kind | Fonts | Why they are trusted |
 |---|---|---|
-| `System(family)` | A font family of the system (`monospace` by default). An unknown name becomes the system's default font. | Part of the OS, protected by OS updates. |
+| `System(family)` | A font family of the system (`monospace` by default; `family` must be non-empty). An unknown name becomes the system's default font. | Part of the OS, protected by OS updates. |
 | `Resources(regular, bold, italic, boldItalic)` | Fonts in the app's `res/font`. Styles left out are synthesized from `regular`. | Part of the app's signed package. |
 | `Sanitized(families)` | Fonts that users chose, as `SanitizedFamily`s (section 3), tried in turn for each character; characters in none of them come from the system's `monospace` and its fallbacks. 1 to `Sanitized.MAX_FAMILIES` (64) families. The cell size is measured from the first family. | vtfx wrote them itself in the canonical form (section 5), and they passed the verifier (section 6). |
 

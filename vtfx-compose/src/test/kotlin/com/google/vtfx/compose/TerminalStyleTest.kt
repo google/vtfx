@@ -275,6 +275,17 @@ class TerminalStyleTest {
         style = TerminalStyle(font = TerminalFont.System("no-such-family"))
         settle()
         assertEquals(sansSerif, columns.last())
+        // A whitespace-only name does not crash Compose and falls back to the default font.
+        style = TerminalStyle(font = TerminalFont.System(" "))
+        settle()
+        assertEquals(sansSerif, columns.last())
+    }
+
+    @Test
+    fun emptySystemFontFamilyIsRejected() {
+        assertThrows(IllegalArgumentException::class.java) {
+            val unused = TerminalFont.System("")
+        }
     }
 
     @Test

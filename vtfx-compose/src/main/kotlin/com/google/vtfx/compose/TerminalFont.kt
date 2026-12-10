@@ -52,9 +52,16 @@ public sealed interface TerminalFont {
      * A font family of the system. If the system has no family of that name, its default font is
      * used.
      *
-     * @property family The name of the font family, such as "monospace" or "serif-monospace".
+     * @property family The non-empty name of the font family, such as "monospace" or
+     *   "serif-monospace".
+     * @throws IllegalArgumentException if [family][TerminalFont.System.family] is empty.
      */
     public class System(public val family: String = "monospace") : TerminalFont {
+        init {
+            // Compose's DeviceFontFamilyName rejects an empty name when the font is resolved.
+            require(family.isNotEmpty()) { "family must not be empty" }
+        }
+
         override fun equals(other: Any?): Boolean = other is System && other.family == family
 
         override fun hashCode(): Int = family.hashCode()
