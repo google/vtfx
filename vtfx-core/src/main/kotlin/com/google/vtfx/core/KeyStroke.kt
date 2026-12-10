@@ -161,8 +161,14 @@ public sealed interface KeyStroke {
      */
     public class Special(
         public val key: TerminalKey,
-        override val modifiers: KeyModifiers = KeyModifiers.None,
+        override val modifiers: KeyModifiers,
     ) : KeyStroke {
+        // A secondary constructor rather than a default value on modifiers, so that adding a
+        // trailing Int or Int-backed value-class parameter later with a hidden overload does not
+        // clash with the synthetic default constructor (docs/decisions/0087).
+        /** Creates a key stroke for [key] with no modifiers. */
+        public constructor(key: TerminalKey) : this(key, KeyModifiers.None)
+
         override fun equals(other: Any?): Boolean =
             other is Special && other.key == key && other.modifiers == modifiers
 
