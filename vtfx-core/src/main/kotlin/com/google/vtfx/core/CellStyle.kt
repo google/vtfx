@@ -16,10 +16,13 @@
 
 package com.google.vtfx.core
 
-/** A color set by SGR: the default color, one of the 256 indexed colors, or a 24-bit RGB color. */
+/**
+ * A color set by SGR: the default color, one of the 256 indexed colors, or a 24-bit RGB color.
+ * Immutable.
+ */
 @JvmInline
 public value class TerminalColor internal constructor(internal val bits: Int) {
-    /** Whether this is the default foreground or background color. */
+    /** Whether this is the default color. */
     public val isDefault: Boolean
         get() = kind == KIND_DEFAULT
 
@@ -105,7 +108,7 @@ public enum class UnderlineStyle {
 
 // Packed into a Long so that a line stores styles without an object per cell. Bits 0-25 hold the
 // foreground, 26-51 the background, and 52-63 the flags.
-/** The rendition of a cell, set by SGR. */
+/** The rendition of a cell, set by SGR. Immutable. */
 @JvmInline
 public value class CellStyle internal constructor(internal val bits: Long) {
     /** The color of the text (SGR 30-39, 90-97). */

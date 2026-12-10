@@ -16,7 +16,16 @@
 
 package com.google.vtfx.core
 
-/** A key that does not produce a character by itself. */
+/**
+ * A key that does not produce a character by itself. New entries may be added in minor versions.
+ *
+ * [Keypad0] through [KeypadEnter] are the keys of the numeric keypad, which DECKPAM switches to
+ * application sequences. [KeypadInsert] through [KeypadDelete] are the keys of the numeric keypad
+ * with NumLock off, which the digits and the decimal point become: Insert for 0, End for 1, Down
+ * for 2, Page Down for 3, Left for 4, Begin for 5, Right for 6, Home for 7, Up for 8, Page Up for
+ * 9, and Delete for the decimal point. The kitty keyboard protocol tells them from the digits;
+ * xterm's encoding sends them as the digits at their places.
+ */
 public enum class TerminalKey {
     Escape,
     Tab,
@@ -45,7 +54,7 @@ public enum class TerminalKey {
     F11,
     F12,
 
-    /** Keys of the numeric keypad, which DECKPAM switches to application sequences. */
+    // Numeric keypad keys (switched to application sequences by DECKPAM).
     Keypad0,
     Keypad1,
     Keypad2,
@@ -64,13 +73,7 @@ public enum class TerminalKey {
     KeypadEquals,
     KeypadEnter,
 
-    /**
-     * Keys of the numeric keypad with NumLock off, which the digits and the decimal point become:
-     * Insert for 0, End for 1, Down for 2, Page Down for 3, Left for 4, Begin for 5, Right for 6,
-     * Home for 7, Up for 8, Page Up for 9, and Delete for the decimal point. The kitty keyboard
-     * protocol tells them from the digits; xterm's encoding sends them as the digits at their
-     * places.
-     */
+    // Numeric keypad keys with NumLock off.
     KeypadInsert,
     KeypadEnd,
     KeypadDown,
@@ -84,7 +87,7 @@ public enum class TerminalKey {
     KeypadDelete,
 }
 
-/** The modifier keys held with a key. */
+/** The modifier keys held with a key. Immutable. */
 @JvmInline
 public value class KeyModifiers private constructor(private val bits: Int) {
     /** Whether Shift is held. */
@@ -166,7 +169,7 @@ public sealed interface KeyStroke {
         // A secondary constructor rather than a default value on modifiers, so that adding a
         // trailing Int or Int-backed value-class parameter later with a hidden overload does not
         // clash with the synthetic default constructor (docs/decisions/0087).
-        /** Creates a key stroke for [key] with no modifiers. */
+        /** Creates a key stroke for `key` with no modifiers. */
         public constructor(key: TerminalKey) : this(key, KeyModifiers.None)
 
         override fun equals(other: Any?): Boolean =
@@ -200,6 +203,10 @@ public sealed interface KeyStroke {
      *   modifiers, in the current layout: `1` for `!` from Shift+1, and `a` for `A` from Caps Lock.
      * @property baseLayoutCodePoint The code point of the key at the same place on a US PC-101
      *   keyboard without modifiers, or null if the key has no such place or it is unknown.
+     * @throws IllegalArgumentException if [codePoint][KeyStroke.Character.codePoint],
+     *   [unshiftedCodePoint][KeyStroke.Character.unshiftedCodePoint], or a non-null
+     *   [baseLayoutCodePoint][KeyStroke.Character.baseLayoutCodePoint] is not a valid Unicode code
+     *   point (`0..0x10FFFF`).
      */
     public class Character(
         public val codePoint: Int,

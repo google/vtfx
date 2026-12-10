@@ -60,9 +60,11 @@ internal constructor(
         get() = line.isWrapped
 
     /**
-     * Returns the text displayed in the cell at [column]: a grapheme, or null if the cell is blank,
+     * Returns the text stored in the cell at [column]: a grapheme, or null if the cell is blank,
      * the right half of a wide character, or a placeholder of an image (U+10EEEE of the kitty
-     * graphics protocol), which shows a part of an image rather than text.
+     * graphics protocol), which shows a part of an image rather than text. Concealed cells (SGR 8,
+     * [CellStyle.isInvisible]) still return their characters; code that shows, copies, or searches
+     * visible text checks [styleAt].
      */
     public fun textAt(column: Int): String? =
         if (line.codes[column] == Placeholders.CODE_POINT) null else line.textAt(column)
@@ -105,7 +107,9 @@ internal constructor(
 
     /**
      * Returns the text of the line, with a space for each blank cell and placeholder of an image,
-     * and nothing for wide tails. Trailing blanks are kept.
+     * and nothing for wide tails. Trailing blanks are kept. Concealed cells (SGR 8,
+     * [CellStyle.isInvisible]) still contribute their characters; code that shows, copies, or
+     * searches visible text reads cells with [textAt] and checks [styleAt].
      */
     public fun text(): String = buildString {
         for (column in 0 until line.columns) {

@@ -116,6 +116,8 @@ public object CharWidth {
  * the wcwidth() of hosts counts them as one cell in every locale, and shell prompts draw the icons
  * of symbol fonts (such as Nerd Fonts and Powerline) from them. Vim with 'ambiwidth' set to
  * "double" counts them as two cells unless `setcellwidths()` sets them to one.
+ *
+ * New entries may be added in minor versions.
  */
 public enum class AmbiguousWidth {
     /** One cell, as wcwidth() in most locales and as vtfx's default. */

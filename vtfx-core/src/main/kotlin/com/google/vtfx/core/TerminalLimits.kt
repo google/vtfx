@@ -36,8 +36,9 @@ public class TerminalLimits(
      */
     public val scrollbackLines: Int = 10000,
     /**
-     * The longest OSC or DCS string, in UTF-16 code units, that is not discarded. A character
-     * outside the Basic Multilingual Plane, such as an emoji, counts as two.
+     * The longest OSC, DCS, or APC string (including kitty graphics commands), in UTF-16 code
+     * units, that is not discarded. A character outside the Basic Multilingual Plane, such as an
+     * emoji, counts as two.
      */
     public val maxStringLength: Int = 256 * 1024,
     /**
