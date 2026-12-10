@@ -70,7 +70,12 @@ class TerminalSessionTest {
                 clipboard = clipboard,
                 listener =
                     object : TerminalSessionListener {
-                        override fun onResize(columns: Int, rows: Int) {
+                        override fun onResize(
+                            columns: Int,
+                            rows: Int,
+                            widthPixels: Int,
+                            heightPixels: Int,
+                        ) {
                             resizes += Pair(columns, rows)
                         }
 
@@ -218,9 +223,30 @@ class TerminalSessionTest {
     }
 
     @Test
-    fun listenersOfTheSizeInCellsAreStillCalled() {
-        session.resize(20, 5, 10, 21)
-        assertEquals(listOf(Pair(20, 5)), resizes)
+    fun aChangeOfTheCellSizeAloneIsReportedWithThePixels() {
+        val sizes = mutableListOf<List<Int>>()
+        val session =
+            TerminalSession(
+                {},
+                columns = 20,
+                rows = 5,
+                listener =
+                    object : TerminalSessionListener {
+                        override fun onResize(
+                            columns: Int,
+                            rows: Int,
+                            widthPixels: Int,
+                            heightPixels: Int,
+                        ) {
+                            sizes += listOf(columns, rows, widthPixels, heightPixels)
+                        }
+                    },
+            )
+        session.resize(20, 5, cellWidthPixels = 10, cellHeightPixels = 20)
+        session.resize(20, 5, cellWidthPixels = 12, cellHeightPixels = 24)
+        session.resize(20, 5, cellWidthPixels = 12, cellHeightPixels = 24)
+        session.resize(20, 5)
+        assertEquals(listOf(listOf(20, 5, 200, 100), listOf(20, 5, 240, 120)), sizes)
     }
 
     @Test
@@ -1102,8 +1128,12 @@ class TerminalSessionTest {
                 {},
                 listener =
                     object : TerminalSessionListener {
-                        override fun onResize(columns: Int, rows: Int) =
-                            useOnAnotherThread("resize")
+                        override fun onResize(
+                            columns: Int,
+                            rows: Int,
+                            widthPixels: Int,
+                            heightPixels: Int,
+                        ) = useOnAnotherThread("resize")
 
                         override fun onBell() = useOnAnotherThread("bell")
 
@@ -1163,7 +1193,12 @@ class TerminalSessionTest {
                 {},
                 listener =
                     object : TerminalSessionListener {
-                        override fun onResize(columns: Int, rows: Int) {
+                        override fun onResize(
+                            columns: Int,
+                            rows: Int,
+                            widthPixels: Int,
+                            heightPixels: Int,
+                        ) {
                             if (columns == 100) {
                                 inListener.countDown()
                                 release.await(TIMEOUT_MILLIS, TimeUnit.MILLISECONDS)

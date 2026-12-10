@@ -44,7 +44,12 @@ class TerminalDisplayTest {
             rows = 5,
             listener =
                 object : TerminalSessionListener {
-                    override fun onResize(columns: Int, rows: Int) {
+                    override fun onResize(
+                        columns: Int,
+                        rows: Int,
+                        widthPixels: Int,
+                        heightPixels: Int,
+                    ) {
                         resizes += Pair(columns, rows)
                     }
                 },

@@ -30,7 +30,6 @@ public final class com/google/vtfx/session/TerminalSession$Companion {
 
 public abstract interface class com/google/vtfx/session/TerminalSessionListener {
 	public fun onBell ()V
-	public fun onResize (II)V
 	public fun onResize (IIII)V
 	public fun onStickyModifiersChanged-67e23dI (I)V
 	public fun onTitleChanged (Ljava/lang/String;)V
@@ -38,7 +37,6 @@ public abstract interface class com/google/vtfx/session/TerminalSessionListener 
 
 public final class com/google/vtfx/session/TerminalSessionListener$DefaultImpls {
 	public static fun onBell (Lcom/google/vtfx/session/TerminalSessionListener;)V
-	public static fun onResize (Lcom/google/vtfx/session/TerminalSessionListener;II)V
 	public static fun onResize (Lcom/google/vtfx/session/TerminalSessionListener;IIII)V
 	public static fun onStickyModifiersChanged-67e23dI (Lcom/google/vtfx/session/TerminalSessionListener;I)V
 	public static fun onTitleChanged (Lcom/google/vtfx/session/TerminalSessionListener;Ljava/lang/String;)V

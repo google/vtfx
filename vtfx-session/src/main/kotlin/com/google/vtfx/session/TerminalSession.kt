@@ -61,27 +61,19 @@ import kotlin.concurrent.withLock
  */
 public interface TerminalSessionListener {
     /**
-     * The terminal size is [columns] by [rows]. Tell the host, for example with an SSH
-     * window-change request or TIOCSWINSZ on a PTY. Called on the thread that resized the session;
-     * a Compose `Terminal` resizes it on the main thread.
+     * The terminal size is [columns] by [rows], and [widthPixels] by [heightPixels] in pixels, or 0
+     * by 0 if no display has given the size of a cell. Tell the host, for example with an SSH
+     * window-change request (including its pixel fields) or TIOCSWINSZ on a PTY (including
+     * `ws_xpixel` and `ws_ypixel`); programs that show images read the pixels from the host's
+     * window size. Called on the thread that resized the session; a Compose `Terminal` resizes it
+     * on the main thread.
      *
      * The first [TerminalSession.resize] of a session reports its size even if it is the size the
      * session was created with, so an app can wait for this first call to start the host with the
      * size that the display fits. A `Terminal` makes that call when it is first laid out. After it,
-     * only changes are reported.
+     * [onResize] is called only when the size in cells or the size of a cell in pixels changes.
      */
-    public fun onResize(columns: Int, rows: Int) {}
-
-    /**
-     * The terminal size is [columns] by [rows], and [widthPixels] by [heightPixels] in pixels, or 0
-     * by 0 if no display has given the size of a cell. Programs that show images read the pixels
-     * from the host's window size, so give them to the host too: the pixel fields of an SSH
-     * window-change request, or `ws_xpixel` and `ws_ypixel` of TIOCSWINSZ. Called as the other
-     * overload, which it calls by default, so that a listener overrides one of them.
-     */
-    public fun onResize(columns: Int, rows: Int, widthPixels: Int, heightPixels: Int) {
-        onResize(columns, rows)
-    }
+    public fun onResize(columns: Int, rows: Int, widthPixels: Int, heightPixels: Int) {}
 
     /**
      * The host rang the bell. Called on the thread that called [TerminalSession.feed], once per
@@ -668,10 +660,10 @@ public class TerminalSession(
 
     /**
      * Resizes the terminal to [columns] and [rows] at once, and calls
-     * [TerminalSessionListener.onResize] if the size changed, or if this is the first resize of the
-     * session, even when the size is the one it was created with. A Compose `Terminal` resizes the
-     * session to fit itself as soon as it is laid out; call it only for a session without a
-     * display.
+     * [TerminalSessionListener.onResize] if the size in cells or the size of a cell in pixels
+     * changed, or if this is the first resize of the session, even when the size is the one it was
+     * created with. A Compose `Terminal` resizes the session to fit itself as soon as it is laid
+     * out; call it only for a session without a display.
      *
      * [cellWidthPixels] and [cellHeightPixels] are the size of a cell in pixels, which a display
      * gives, or 0 to keep the size given before. The host can ask for it, and images that the host

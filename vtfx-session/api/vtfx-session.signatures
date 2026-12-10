@@ -23,7 +23,6 @@ public companion object com.google.vtfx.session.TerminalSession.Companion {
 
 public interface com.google.vtfx.session.TerminalSessionListener {
     public open fun onBell(): kotlin.Unit
-    public open fun onResize(columns: kotlin.Int, rows: kotlin.Int): kotlin.Unit
     public open fun onResize(columns: kotlin.Int, rows: kotlin.Int, widthPixels: kotlin.Int, heightPixels: kotlin.Int): kotlin.Unit
     public open fun onStickyModifiersChanged(modifiers: com.google.vtfx.core.KeyModifiers): kotlin.Unit
     public open fun onTitleChanged(title: kotlin.String): kotlin.Unit

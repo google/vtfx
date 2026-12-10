@@ -108,7 +108,12 @@ class SampleViewModel(application: Application) : AndroidViewModel(application) 
             urlOpener = AndroidUrlOpener(application),
             listener =
                 object : TerminalSessionListener {
-                    override fun onResize(columns: Int, rows: Int) {
+                    override fun onResize(
+                        columns: Int,
+                        rows: Int,
+                        widthPixels: Int,
+                        heightPixels: Int,
+                    ) {
                         this@SampleViewModel.columns = columns
                         this@SampleViewModel.rows = rows
                         host.onResize(columns, rows)

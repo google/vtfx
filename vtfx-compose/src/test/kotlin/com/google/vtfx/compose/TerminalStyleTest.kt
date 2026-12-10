@@ -75,7 +75,12 @@ class TerminalStyleTest {
             {},
             listener =
                 object : TerminalSessionListener {
-                    override fun onResize(columns: Int, rows: Int) {
+                    override fun onResize(
+                        columns: Int,
+                        rows: Int,
+                        widthPixels: Int,
+                        heightPixels: Int,
+                    ) {
                         this@TerminalStyleTest.columns += columns
                     }
                 },

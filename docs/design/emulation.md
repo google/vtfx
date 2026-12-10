@@ -254,7 +254,7 @@ vtfx implements the kitty graphics protocol (kitty 0.48) with direct transmissio
 ### 9.8 API
 
 - `TerminalLimits.maxImageBytes` sets the memory of the images (section 10).
-- `TerminalSession.resize` takes the size of a cell in pixels, which a Compose `Terminal` passes. `TerminalSessionListener.onResize` has an overload with the size of the text area in pixels, which calls the overload without it by default. The app passes the pixels on to the host (SSH window-change, TIOCSWINSZ).
+- `TerminalSession.resize` takes the size of a cell in pixels, which a Compose `Terminal` passes, and `TerminalSessionListener.onResize` reports both the size in cells and the size of the text area in pixels. The app passes the pixels on to the host (SSH window-change, TIOCSWINSZ).
 
 ## 10. Resource limits
 
