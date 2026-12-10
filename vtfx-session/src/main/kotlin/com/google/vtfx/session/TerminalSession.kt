@@ -52,6 +52,9 @@ import kotlin.concurrent.withLock
 /**
  * Receives notifications from a [TerminalSession]. Each is called on the thread that caused it,
  * during the call that caused it, without the session's locks held: it may call the session.
+ * Implementations must be thread-safe (different callbacks, and concurrent [onBell] calls, may run
+ * on different threads at once) and must not throw: an exception propagates to the caller that
+ * triggered the notification.
  *
  * [onResize], [onTitleChanged], and [onStickyModifiersChanged] report the latest value, so that the
  * last one reported is the current one even when several threads change it. While one thread is
@@ -104,9 +107,10 @@ public interface TerminalSessionListener {
  * outlive the composable, across configuration changes for example. A JVM program can use it
  * without a display, to emulate a terminal: [feed] it the host's output, look at the screen with
  * [snapshot], and type with [sendKey] and [sendText]. The app gives the session its connection to
- * the host; vtfx sends everything through it, built or checked by vtfx-gate. The colors belong to
- * the display, so a session that no `Terminal` has displayed does not answer the host's color
- * queries (OSC 4, 10, 11, and 12).
+ * the host; vtfx sends everything through it, built or checked by vtfx-gate. The default colors
+ * belong to the display, so a session that no `Terminal` has displayed answers the host's color
+ * queries (OSC 4, 10, 11, and 12) only for the colors that the host set. Holds no threads, timers,
+ * or system resources besides memory, and needs no `close()`.
  *
  * Thread-safe: every method may be called from any thread, and the calls are serialized. The
  * session calls the app's code on the thread of the call that caused it, during that call: the
@@ -127,8 +131,9 @@ public interface TerminalSessionListener {
  *   setting (for example, vim's 'ambiwidth'), or the cursor goes out of place.
  * @param policy Which requests from the host with external effects are allowed: setting and reading
  *   the clipboard with OSC 52, and the URL schemes that [openUrl] opens.
- * @param clipboard The clipboard, for OSC 52 (as the policy allows) and for pasting, such as an
- *   `AndroidClipboard`; or null to refuse OSC 52 and paste nothing from the clipboard.
+ * @param clipboard The clipboard, for OSC 52 (as the policy allows) and for the user's copying and
+ *   pasting, such as an `AndroidClipboard`; or null to refuse OSC 52 and disable copying to and
+ *   pasting from the clipboard.
  * @param urlOpener Opens the URLs that [openUrl] allows, such as an `AndroidUrlOpener`; or null to
  *   open none.
  * @param listener Receives notifications from the session.
@@ -729,19 +734,22 @@ public class TerminalSession(
     )
 
     /**
-     * Opens [url] if the URL schemes of the gate's policy allow it, and returns what came of it:
-     * [OpenUrlResult.NotAllowed] if the session has no `urlOpener` or the policy does not allow the
-     * URL, and otherwise what the `urlOpener` reported, such as [OpenUrlResult.NoApp]. Call it only
-     * for an explicit action of the user, after showing them the URL, for example in a confirmation
-     * dialog for a tapped link, so that a link cannot pass for another site.
+     * Opens [url] if vtfx allows it, and returns what came of it: [OpenUrlResult.NotAllowed] if the
+     * session has no `urlOpener` or vtfx does not allow the URL, and otherwise what the `urlOpener`
+     * reported, such as [OpenUrlResult.NoApp]. Besides requiring a scheme allowed by the gate's
+     * policy ([GatePolicy.urlSchemes]), vtfx refuses malformed URLs and URLs that could make the
+     * URL shown to the user differ from where it goes. Call it only for an explicit action of the
+     * user, after showing them the URL, for example in a confirmation dialog for a tapped link, so
+     * that a link cannot pass for another site.
      */
     public fun openUrl(url: String): OpenUrlResult = gate.openUrl(url)
 
     /**
      * Returns whether [openUrl] would try to open [url] rather than return
-     * [OpenUrlResult.NotAllowed]: the session has a `urlOpener`, and the URL schemes of the gate's
-     * policy allow it. Check it before asking the user to confirm a link, so as not to ask about
-     * one that vtfx does not allow.
+     * [OpenUrlResult.NotAllowed]: the session has a `urlOpener`, and vtfx allows [url] (its scheme
+     * is allowed by the gate's policy, and it is not malformed or shaped in a way that could make
+     * the URL shown differ from where it goes). Check it before asking the user to confirm a link,
+     * so as not to ask about one that vtfx does not allow.
      */
     public fun canOpenUrl(url: String): Boolean = gate.canOpenUrl(url)
 
