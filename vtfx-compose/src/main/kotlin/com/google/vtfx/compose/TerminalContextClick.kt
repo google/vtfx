@@ -22,7 +22,8 @@ import androidx.compose.ui.geometry.Offset
 // call (docs/decisions/0087). Only vtfx makes it.
 /**
  * A secondary-button click on [Terminal], passed to its `onContextClick` when the host does not get
- * the click: [position][TerminalContextClick.position]. Equal to a click with the same values.
+ * the click: [position][TerminalContextClick.position]. Immutable, and equal to a click with the
+ * same values.
  */
 public class TerminalContextClick
 internal constructor(

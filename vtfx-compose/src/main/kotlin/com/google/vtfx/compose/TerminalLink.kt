@@ -31,8 +31,8 @@ import com.google.vtfx.core.LinkPattern
  * URLs that the session's policy does not allow. This holds for every kind of link: what the user
  * sees may differ from where the link goes.
  *
- * New kinds of links may be added in a minor version, so a `when` over the kinds needs an `else`
- * branch.
+ * Immutable. New kinds of links may be added in a minor version, so a `when` over the kinds needs
+ * an `else` branch.
  */
 public abstract class TerminalLink internal constructor() {
     /**
@@ -47,7 +47,7 @@ public abstract class TerminalLink internal constructor() {
     /**
      * An OSC 8 hyperlink. The host chose its URL apart from [text][TerminalLink.Explicit.text],
      * which may name another site: show [url] to the user, apart from the text, and open it only
-     * when they confirm. Equal to a link with the same values.
+     * when they confirm. Immutable, and equal to a link with the same values.
      */
     public class Explicit
     internal constructor(
@@ -76,8 +76,8 @@ public abstract class TerminalLink internal constructor() {
      * [text][TerminalLink.Matched.text]; for the app's own patterns, it is what the template makes
      * of the matched text. Matches over concealed text are not links, but the text can still differ
      * from what the user sees, for example where the host drew part of it in the background's
-     * color: show [url][TerminalLink.Matched.url] as for any link. Equal to a link with the same
-     * values.
+     * color: show [url][TerminalLink.Matched.url] as for any link. Immutable, and equal to a link
+     * with the same values.
      */
     public class Matched
     internal constructor(
@@ -100,7 +100,7 @@ public abstract class TerminalLink internal constructor() {
 /**
  * A click on a link, passed to the `onLinkClick` of [Terminal]: [link][TerminalLinkClick.link]. The
  * terminal decides which clicks open links, the same in every app: a tap, and a click of a mouse's
- * primary button with Ctrl held. Equal to a click with the same values.
+ * primary button with Ctrl held. Immutable, and equal to a click with the same values.
  */
 public class TerminalLinkClick
 internal constructor(

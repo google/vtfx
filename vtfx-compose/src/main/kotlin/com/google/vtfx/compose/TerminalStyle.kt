@@ -269,7 +269,11 @@ public class TerminalStyle(
         }
     }
 
-    /** Returns this style with the given values replaced. */
+    /**
+     * Returns this style with the given values replaced.
+     *
+     * @throws IllegalArgumentException if [fontSize] is not a finite, positive size in sp.
+     */
     public fun copy(
         colors: TerminalColors = this.colors,
         font: TerminalFont = this.font,

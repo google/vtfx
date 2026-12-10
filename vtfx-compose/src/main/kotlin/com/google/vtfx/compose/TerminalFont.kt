@@ -45,12 +45,14 @@ import com.google.vtfx.font.gate.android.SanitizedTypefaces
  * or with the app's own signed package are accepted as they are, and a font file from anywhere else
  * only as a [SanitizedFont], which vtfx wrote itself in a simple form that it checked. Files, URIs,
  * and downloaded fonts are never read directly.
+ *
+ * Immutable; subtypes compare by value.
  */
 @Immutable
 public sealed interface TerminalFont {
     /**
      * A font family of the system. If the system has no family of that name, its default font is
-     * used.
+     * used. Immutable, and equal to a font with the same family.
      *
      * @property family The non-empty name of the font family, such as "monospace" or
      *   "serif-monospace".
@@ -72,7 +74,8 @@ public sealed interface TerminalFont {
     /**
      * Fonts in the app's `res/font`. Without [bold][TerminalFont.Resources.bold],
      * [italic][TerminalFont.Resources.italic], or [boldItalic][TerminalFont.Resources.boldItalic],
-     * the system synthesizes them from [regular][TerminalFont.Resources.regular].
+     * the system synthesizes them from [regular][TerminalFont.Resources.regular]. Immutable, and
+     * equal to a font with the same resources.
      */
     public class Resources(
         /** The regular font. */
@@ -102,12 +105,15 @@ public sealed interface TerminalFont {
      * turn for a character, such as a Latin font and then a CJK font. Characters in none of them
      * are drawn with the system's monospace font and its fallbacks.
      *
-     * The cell size is measured from the first family.
+     * The cell size is measured from the first family. Immutable, and equal to a font with the same
+     * families.
      *
      * @param families The families, at least one and at most [MAX_FAMILIES].
+     * @throws IllegalArgumentException if [families][TerminalFont.Sanitized.families] is empty or
+     *   has more than [MAX_FAMILIES] families.
      */
     public class Sanitized(families: List<SanitizedFamily>) : TerminalFont {
-        /** The families, at least one and at most [MAX_FAMILIES]. */
+        /** The families, at least one and at most [MAX_FAMILIES]. A copy of the list given. */
         public val families: List<SanitizedFamily> = families.toList()
 
         // The bounds are checked on the copy, which a caller that changes its list cannot break.
