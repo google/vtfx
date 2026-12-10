@@ -14,8 +14,11 @@
  * limitations under the License.
  */
 
+@file:OptIn(InternalVtfxApi::class)
+
 package com.google.vtfx.core
 
+import java.lang.reflect.Modifier
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNotEquals
@@ -85,6 +88,32 @@ class KeyStrokeTest {
             "Character(a, KeyModifiers(), unshifted=a, base=null)",
             KeyStroke.Character('a'.code, KeyModifiers.None, 'a'.code, null).toString(),
         )
+    }
+
+    @Test
+    fun terminalKeyAllCoversEveryConstantAndToStringReturnsName() {
+        val companion = TerminalKey.Companion
+        val constants =
+            companion.javaClass.declaredMethods
+                .filter { method ->
+                    Modifier.isPublic(method.modifiers) &&
+                        method.parameterCount == 0 &&
+                        method.returnType == Int::class.javaPrimitiveType &&
+                        method.name.startsWith("get")
+                }
+                .associate { method ->
+                    val name = method.name.removePrefix("get").substringBefore('-')
+                    val raw = method.invoke(companion) as Int
+                    name to TerminalKey(raw)
+                }
+
+        assertEquals(54, constants.size)
+        assertEquals(constants.size, TerminalKey.all.size)
+        assertEquals(constants.values.toSet(), TerminalKey.all.toSet())
+        for ((name, key) in constants) {
+            assertEquals(name, key.toString())
+        }
+        assertEquals("TerminalKey(-1)", TerminalKey(-1).toString())
     }
 
     @Test

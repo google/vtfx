@@ -16,8 +16,11 @@
 
 package com.google.vtfx.core
 
+// A value class rather than an enum, so that keys can be added in minor versions without breaking
+// exhaustive whens or entries of apps (docs/decisions/0087).
 /**
- * A key that does not produce a character by itself. New entries may be added in minor versions.
+ * A key that does not produce a character by itself. Immutable. A later version may add keys, so a
+ * `when` over keys needs an `else` branch.
  *
  * [Keypad0] through [KeypadEnter] are the keys of the numeric keypad, which DECKPAM switches to
  * application sequences. [KeypadInsert] through [KeypadDelete] are the keys of the numeric keypad
@@ -26,65 +29,241 @@ package com.google.vtfx.core
  * 9, and Delete for the decimal point. The kitty keyboard protocol tells them from the digits;
  * xterm's encoding sends them as the digits at their places.
  */
-public enum class TerminalKey {
-    Escape,
-    Tab,
-    Enter,
-    Backspace,
-    Insert,
-    Delete,
-    Home,
-    End,
-    PageUp,
-    PageDown,
-    Up,
-    Down,
-    Left,
-    Right,
-    F1,
-    F2,
-    F3,
-    F4,
-    F5,
-    F6,
-    F7,
-    F8,
-    F9,
-    F10,
-    F11,
-    F12,
+@JvmInline
+public value class TerminalKey internal constructor(private val value: Int) {
+    override fun toString(): String =
+        if (value in NAMES.indices) NAMES[value] else "TerminalKey($value)"
 
-    // Numeric keypad keys (switched to application sequences by DECKPAM).
-    Keypad0,
-    Keypad1,
-    Keypad2,
-    Keypad3,
-    Keypad4,
-    Keypad5,
-    Keypad6,
-    Keypad7,
-    Keypad8,
-    Keypad9,
-    KeypadDecimal,
-    KeypadPlus,
-    KeypadMinus,
-    KeypadMultiply,
-    KeypadDivide,
-    KeypadEquals,
-    KeypadEnter,
+    public companion object {
+        /** The Escape key. */
+        public val Escape: TerminalKey = TerminalKey(0)
 
-    // Numeric keypad keys with NumLock off.
-    KeypadInsert,
-    KeypadEnd,
-    KeypadDown,
-    KeypadPageDown,
-    KeypadLeft,
-    KeypadBegin,
-    KeypadRight,
-    KeypadHome,
-    KeypadUp,
-    KeypadPageUp,
-    KeypadDelete,
+        /** The Tab key. */
+        public val Tab: TerminalKey = TerminalKey(1)
+
+        /** The Enter (Return) key. */
+        public val Enter: TerminalKey = TerminalKey(2)
+
+        /** The Backspace key. */
+        public val Backspace: TerminalKey = TerminalKey(3)
+
+        /** The Insert key. */
+        public val Insert: TerminalKey = TerminalKey(4)
+
+        /** The Delete (Forward Delete) key. */
+        public val Delete: TerminalKey = TerminalKey(5)
+
+        /** The Home key. */
+        public val Home: TerminalKey = TerminalKey(6)
+
+        /** The End key. */
+        public val End: TerminalKey = TerminalKey(7)
+
+        /** The Page Up key. */
+        public val PageUp: TerminalKey = TerminalKey(8)
+
+        /** The Page Down key. */
+        public val PageDown: TerminalKey = TerminalKey(9)
+
+        /** The Up arrow key. */
+        public val Up: TerminalKey = TerminalKey(10)
+
+        /** The Down arrow key. */
+        public val Down: TerminalKey = TerminalKey(11)
+
+        /** The Left arrow key. */
+        public val Left: TerminalKey = TerminalKey(12)
+
+        /** The Right arrow key. */
+        public val Right: TerminalKey = TerminalKey(13)
+
+        /** Function key F1. */
+        public val F1: TerminalKey = TerminalKey(14)
+
+        /** Function key F2. */
+        public val F2: TerminalKey = TerminalKey(15)
+
+        /** Function key F3. */
+        public val F3: TerminalKey = TerminalKey(16)
+
+        /** Function key F4. */
+        public val F4: TerminalKey = TerminalKey(17)
+
+        /** Function key F5. */
+        public val F5: TerminalKey = TerminalKey(18)
+
+        /** Function key F6. */
+        public val F6: TerminalKey = TerminalKey(19)
+
+        /** Function key F7. */
+        public val F7: TerminalKey = TerminalKey(20)
+
+        /** Function key F8. */
+        public val F8: TerminalKey = TerminalKey(21)
+
+        /** Function key F9. */
+        public val F9: TerminalKey = TerminalKey(22)
+
+        /** Function key F10. */
+        public val F10: TerminalKey = TerminalKey(23)
+
+        /** Function key F11. */
+        public val F11: TerminalKey = TerminalKey(24)
+
+        /** Function key F12. */
+        public val F12: TerminalKey = TerminalKey(25)
+
+        // Numeric keypad keys (switched to application sequences by DECKPAM).
+        /** Numeric keypad `0`. */
+        public val Keypad0: TerminalKey = TerminalKey(26)
+
+        /** Numeric keypad `1`. */
+        public val Keypad1: TerminalKey = TerminalKey(27)
+
+        /** Numeric keypad `2`. */
+        public val Keypad2: TerminalKey = TerminalKey(28)
+
+        /** Numeric keypad `3`. */
+        public val Keypad3: TerminalKey = TerminalKey(29)
+
+        /** Numeric keypad `4`. */
+        public val Keypad4: TerminalKey = TerminalKey(30)
+
+        /** Numeric keypad `5`. */
+        public val Keypad5: TerminalKey = TerminalKey(31)
+
+        /** Numeric keypad `6`. */
+        public val Keypad6: TerminalKey = TerminalKey(32)
+
+        /** Numeric keypad `7`. */
+        public val Keypad7: TerminalKey = TerminalKey(33)
+
+        /** Numeric keypad `8`. */
+        public val Keypad8: TerminalKey = TerminalKey(34)
+
+        /** Numeric keypad `9`. */
+        public val Keypad9: TerminalKey = TerminalKey(35)
+
+        /** Numeric keypad decimal point (`.`). */
+        public val KeypadDecimal: TerminalKey = TerminalKey(36)
+
+        /** Numeric keypad `+`. */
+        public val KeypadPlus: TerminalKey = TerminalKey(37)
+
+        /** Numeric keypad `-`. */
+        public val KeypadMinus: TerminalKey = TerminalKey(38)
+
+        /** Numeric keypad `*`. */
+        public val KeypadMultiply: TerminalKey = TerminalKey(39)
+
+        /** Numeric keypad `/`. */
+        public val KeypadDivide: TerminalKey = TerminalKey(40)
+
+        /** Numeric keypad `=`. */
+        public val KeypadEquals: TerminalKey = TerminalKey(41)
+
+        /** Numeric keypad Enter. */
+        public val KeypadEnter: TerminalKey = TerminalKey(42)
+
+        // Numeric keypad keys with NumLock off.
+        /** Numeric keypad `0` with NumLock off (Insert). */
+        public val KeypadInsert: TerminalKey = TerminalKey(43)
+
+        /** Numeric keypad `1` with NumLock off (End). */
+        public val KeypadEnd: TerminalKey = TerminalKey(44)
+
+        /** Numeric keypad `2` with NumLock off (Down). */
+        public val KeypadDown: TerminalKey = TerminalKey(45)
+
+        /** Numeric keypad `3` with NumLock off (Page Down). */
+        public val KeypadPageDown: TerminalKey = TerminalKey(46)
+
+        /** Numeric keypad `4` with NumLock off (Left). */
+        public val KeypadLeft: TerminalKey = TerminalKey(47)
+
+        /** Numeric keypad `5` with NumLock off (Begin). */
+        public val KeypadBegin: TerminalKey = TerminalKey(48)
+
+        /** Numeric keypad `6` with NumLock off (Right). */
+        public val KeypadRight: TerminalKey = TerminalKey(49)
+
+        /** Numeric keypad `7` with NumLock off (Home). */
+        public val KeypadHome: TerminalKey = TerminalKey(50)
+
+        /** Numeric keypad `8` with NumLock off (Up). */
+        public val KeypadUp: TerminalKey = TerminalKey(51)
+
+        /** Numeric keypad `9` with NumLock off (Page Up). */
+        public val KeypadPageUp: TerminalKey = TerminalKey(52)
+
+        /** Numeric keypad decimal point with NumLock off (Delete). */
+        public val KeypadDelete: TerminalKey = TerminalKey(53)
+
+        private val NAMES: Array<String> =
+            arrayOf(
+                "Escape",
+                "Tab",
+                "Enter",
+                "Backspace",
+                "Insert",
+                "Delete",
+                "Home",
+                "End",
+                "PageUp",
+                "PageDown",
+                "Up",
+                "Down",
+                "Left",
+                "Right",
+                "F1",
+                "F2",
+                "F3",
+                "F4",
+                "F5",
+                "F6",
+                "F7",
+                "F8",
+                "F9",
+                "F10",
+                "F11",
+                "F12",
+                "Keypad0",
+                "Keypad1",
+                "Keypad2",
+                "Keypad3",
+                "Keypad4",
+                "Keypad5",
+                "Keypad6",
+                "Keypad7",
+                "Keypad8",
+                "Keypad9",
+                "KeypadDecimal",
+                "KeypadPlus",
+                "KeypadMinus",
+                "KeypadMultiply",
+                "KeypadDivide",
+                "KeypadEquals",
+                "KeypadEnter",
+                "KeypadInsert",
+                "KeypadEnd",
+                "KeypadDown",
+                "KeypadPageDown",
+                "KeypadLeft",
+                "KeypadBegin",
+                "KeypadRight",
+                "KeypadHome",
+                "KeypadUp",
+                "KeypadPageUp",
+                "KeypadDelete",
+            )
+
+        /**
+         * Every key defined by [TerminalKey], for internal exhaustive checks and tests.
+         *
+         * @suppress
+         */
+        @InternalVtfxApi public val all: List<TerminalKey> = List(NAMES.size) { TerminalKey(it) }
+    }
 }
 
 /** The modifier keys held with a key. Immutable. */

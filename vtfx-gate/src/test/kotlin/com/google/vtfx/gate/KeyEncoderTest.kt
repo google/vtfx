@@ -74,7 +74,7 @@ class KeyEncoderTest {
         // Unshifted keys and keys of the base layout that differ from the character.
         val others = listOf(0, 0x1B, 0x41, 0x61, 0x9B, 0xD800, 0xDC00, 0x1F600, 0x10FFFF)
         val strokes =
-            TerminalKey.entries.flatMap { key -> modifiers.map { KeyStroke.Special(key, it) } } +
+            TerminalKey.all.flatMap { key -> modifiers.map { KeyStroke.Special(key, it) } } +
                 codePoints.flatMap { codePoint ->
                     modifiers.map { KeyStroke.Character(codePoint, it, codePoint, null) }
                 } +
@@ -92,6 +92,42 @@ class KeyEncoderTest {
                     bytes.size <= MAX_KEY_LENGTH && KEY_SHAPE.matches(text),
                     "$stroke under $mode: ${text.replace("\u001b", "\\e")}",
                 )
+            }
+        }
+    }
+
+    /**
+     * Every key in [TerminalKey.all] has a non-empty encoding in every mode the encoder supports,
+     * so adding a key to [TerminalKey] without adding it to [KeyEncoder] fails this test instead of
+     * hitting a fallback.
+     */
+    @Test
+    fun everyTerminalKeyEncodesInEveryMode() {
+        val modifiers =
+            (0 until 16).map {
+                KeyModifiers.of(
+                    shift = it and 1 != 0,
+                    alt = it and 2 != 0,
+                    ctrl = it and 4 != 0,
+                    meta = it and 8 != 0,
+                )
+            }
+        val modes =
+            (0 until 32).map {
+                terminalModes(
+                    applicationCursorKeys = it and 1 != 0,
+                    applicationKeypad = it and 2 != 0,
+                    newLine = it and 4 != 0,
+                    disambiguateEscapeCodes = it and 8 != 0,
+                    reportAlternateKeys = it and 16 != 0,
+                )
+            }
+        for (key in TerminalKey.all) {
+            for (modifier in modifiers) {
+                for (mode in modes) {
+                    val bytes = KeyEncoder.encode(KeyStroke.Special(key, modifier), mode)
+                    assertTrue(bytes.isNotEmpty(), "$key with $modifier under $mode encoded empty")
+                }
             }
         }
     }

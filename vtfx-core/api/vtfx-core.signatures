@@ -137,61 +137,67 @@ public companion object com.google.vtfx.core.TerminalColor.Companion {
     public final val Default: com.google.vtfx.core.TerminalColor
 }
 
-public enum class com.google.vtfx.core.TerminalKey : kotlin.Enum<com.google.vtfx.core.TerminalKey> {
-    entry Escape
-    entry Tab
-    entry Enter
-    entry Backspace
-    entry Insert
-    entry Delete
-    entry Home
-    entry End
-    entry PageUp
-    entry PageDown
-    entry Up
-    entry Down
-    entry Left
-    entry Right
-    entry F1
-    entry F2
-    entry F3
-    entry F4
-    entry F5
-    entry F6
-    entry F7
-    entry F8
-    entry F9
-    entry F10
-    entry F11
-    entry F12
-    entry Keypad0
-    entry Keypad1
-    entry Keypad2
-    entry Keypad3
-    entry Keypad4
-    entry Keypad5
-    entry Keypad6
-    entry Keypad7
-    entry Keypad8
-    entry Keypad9
-    entry KeypadDecimal
-    entry KeypadPlus
-    entry KeypadMinus
-    entry KeypadMultiply
-    entry KeypadDivide
-    entry KeypadEquals
-    entry KeypadEnter
-    entry KeypadInsert
-    entry KeypadEnd
-    entry KeypadDown
-    entry KeypadPageDown
-    entry KeypadLeft
-    entry KeypadBegin
-    entry KeypadRight
-    entry KeypadHome
-    entry KeypadUp
-    entry KeypadPageUp
-    entry KeypadDelete
+public final value class com.google.vtfx.core.TerminalKey {
+    public open fun hashCode(): kotlin.Int
+    public open fun toString(): kotlin.String
+    public open operator fun equals(other: kotlin.Any?): kotlin.Boolean
+}
+
+public companion object com.google.vtfx.core.TerminalKey.Companion {
+    public final val Backspace: com.google.vtfx.core.TerminalKey
+    public final val Delete: com.google.vtfx.core.TerminalKey
+    public final val Down: com.google.vtfx.core.TerminalKey
+    public final val End: com.google.vtfx.core.TerminalKey
+    public final val Enter: com.google.vtfx.core.TerminalKey
+    public final val Escape: com.google.vtfx.core.TerminalKey
+    public final val F10: com.google.vtfx.core.TerminalKey
+    public final val F11: com.google.vtfx.core.TerminalKey
+    public final val F12: com.google.vtfx.core.TerminalKey
+    public final val F1: com.google.vtfx.core.TerminalKey
+    public final val F2: com.google.vtfx.core.TerminalKey
+    public final val F3: com.google.vtfx.core.TerminalKey
+    public final val F4: com.google.vtfx.core.TerminalKey
+    public final val F5: com.google.vtfx.core.TerminalKey
+    public final val F6: com.google.vtfx.core.TerminalKey
+    public final val F7: com.google.vtfx.core.TerminalKey
+    public final val F8: com.google.vtfx.core.TerminalKey
+    public final val F9: com.google.vtfx.core.TerminalKey
+    public final val Home: com.google.vtfx.core.TerminalKey
+    public final val Insert: com.google.vtfx.core.TerminalKey
+    public final val Keypad0: com.google.vtfx.core.TerminalKey
+    public final val Keypad1: com.google.vtfx.core.TerminalKey
+    public final val Keypad2: com.google.vtfx.core.TerminalKey
+    public final val Keypad3: com.google.vtfx.core.TerminalKey
+    public final val Keypad4: com.google.vtfx.core.TerminalKey
+    public final val Keypad5: com.google.vtfx.core.TerminalKey
+    public final val Keypad6: com.google.vtfx.core.TerminalKey
+    public final val Keypad7: com.google.vtfx.core.TerminalKey
+    public final val Keypad8: com.google.vtfx.core.TerminalKey
+    public final val Keypad9: com.google.vtfx.core.TerminalKey
+    public final val KeypadBegin: com.google.vtfx.core.TerminalKey
+    public final val KeypadDecimal: com.google.vtfx.core.TerminalKey
+    public final val KeypadDelete: com.google.vtfx.core.TerminalKey
+    public final val KeypadDivide: com.google.vtfx.core.TerminalKey
+    public final val KeypadDown: com.google.vtfx.core.TerminalKey
+    public final val KeypadEnd: com.google.vtfx.core.TerminalKey
+    public final val KeypadEnter: com.google.vtfx.core.TerminalKey
+    public final val KeypadEquals: com.google.vtfx.core.TerminalKey
+    public final val KeypadHome: com.google.vtfx.core.TerminalKey
+    public final val KeypadInsert: com.google.vtfx.core.TerminalKey
+    public final val KeypadLeft: com.google.vtfx.core.TerminalKey
+    public final val KeypadMinus: com.google.vtfx.core.TerminalKey
+    public final val KeypadMultiply: com.google.vtfx.core.TerminalKey
+    public final val KeypadPageDown: com.google.vtfx.core.TerminalKey
+    public final val KeypadPageUp: com.google.vtfx.core.TerminalKey
+    public final val KeypadPlus: com.google.vtfx.core.TerminalKey
+    public final val KeypadRight: com.google.vtfx.core.TerminalKey
+    public final val KeypadUp: com.google.vtfx.core.TerminalKey
+    public final val Left: com.google.vtfx.core.TerminalKey
+    public final val PageDown: com.google.vtfx.core.TerminalKey
+    public final val PageUp: com.google.vtfx.core.TerminalKey
+    public final val Right: com.google.vtfx.core.TerminalKey
+    public final val Tab: com.google.vtfx.core.TerminalKey
+    public final val Up: com.google.vtfx.core.TerminalKey
 }
 
 public final class com.google.vtfx.core.TerminalLimits {

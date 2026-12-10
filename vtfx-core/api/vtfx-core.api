@@ -110,10 +110,10 @@ public final class com/google/vtfx/core/KeyStroke$Character : com/google/vtfx/co
 }
 
 public final class com/google/vtfx/core/KeyStroke$Special : com/google/vtfx/core/KeyStroke {
-	public fun <init> (Lcom/google/vtfx/core/TerminalKey;)V
-	public synthetic fun <init> (Lcom/google/vtfx/core/TerminalKey;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (IILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun equals (Ljava/lang/Object;)Z
-	public final fun getKey ()Lcom/google/vtfx/core/TerminalKey;
+	public final fun getKey-4jN3Hd4 ()I
 	public fun getModifiers-wcG754k ()I
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
@@ -167,64 +167,74 @@ public final class com/google/vtfx/core/TerminalColor$Companion {
 	public final fun rgb-2CLD7sQ (III)I
 }
 
-public final class com/google/vtfx/core/TerminalKey : java/lang/Enum {
-	public static final field Backspace Lcom/google/vtfx/core/TerminalKey;
-	public static final field Delete Lcom/google/vtfx/core/TerminalKey;
-	public static final field Down Lcom/google/vtfx/core/TerminalKey;
-	public static final field End Lcom/google/vtfx/core/TerminalKey;
-	public static final field Enter Lcom/google/vtfx/core/TerminalKey;
-	public static final field Escape Lcom/google/vtfx/core/TerminalKey;
-	public static final field F1 Lcom/google/vtfx/core/TerminalKey;
-	public static final field F10 Lcom/google/vtfx/core/TerminalKey;
-	public static final field F11 Lcom/google/vtfx/core/TerminalKey;
-	public static final field F12 Lcom/google/vtfx/core/TerminalKey;
-	public static final field F2 Lcom/google/vtfx/core/TerminalKey;
-	public static final field F3 Lcom/google/vtfx/core/TerminalKey;
-	public static final field F4 Lcom/google/vtfx/core/TerminalKey;
-	public static final field F5 Lcom/google/vtfx/core/TerminalKey;
-	public static final field F6 Lcom/google/vtfx/core/TerminalKey;
-	public static final field F7 Lcom/google/vtfx/core/TerminalKey;
-	public static final field F8 Lcom/google/vtfx/core/TerminalKey;
-	public static final field F9 Lcom/google/vtfx/core/TerminalKey;
-	public static final field Home Lcom/google/vtfx/core/TerminalKey;
-	public static final field Insert Lcom/google/vtfx/core/TerminalKey;
-	public static final field Keypad0 Lcom/google/vtfx/core/TerminalKey;
-	public static final field Keypad1 Lcom/google/vtfx/core/TerminalKey;
-	public static final field Keypad2 Lcom/google/vtfx/core/TerminalKey;
-	public static final field Keypad3 Lcom/google/vtfx/core/TerminalKey;
-	public static final field Keypad4 Lcom/google/vtfx/core/TerminalKey;
-	public static final field Keypad5 Lcom/google/vtfx/core/TerminalKey;
-	public static final field Keypad6 Lcom/google/vtfx/core/TerminalKey;
-	public static final field Keypad7 Lcom/google/vtfx/core/TerminalKey;
-	public static final field Keypad8 Lcom/google/vtfx/core/TerminalKey;
-	public static final field Keypad9 Lcom/google/vtfx/core/TerminalKey;
-	public static final field KeypadBegin Lcom/google/vtfx/core/TerminalKey;
-	public static final field KeypadDecimal Lcom/google/vtfx/core/TerminalKey;
-	public static final field KeypadDelete Lcom/google/vtfx/core/TerminalKey;
-	public static final field KeypadDivide Lcom/google/vtfx/core/TerminalKey;
-	public static final field KeypadDown Lcom/google/vtfx/core/TerminalKey;
-	public static final field KeypadEnd Lcom/google/vtfx/core/TerminalKey;
-	public static final field KeypadEnter Lcom/google/vtfx/core/TerminalKey;
-	public static final field KeypadEquals Lcom/google/vtfx/core/TerminalKey;
-	public static final field KeypadHome Lcom/google/vtfx/core/TerminalKey;
-	public static final field KeypadInsert Lcom/google/vtfx/core/TerminalKey;
-	public static final field KeypadLeft Lcom/google/vtfx/core/TerminalKey;
-	public static final field KeypadMinus Lcom/google/vtfx/core/TerminalKey;
-	public static final field KeypadMultiply Lcom/google/vtfx/core/TerminalKey;
-	public static final field KeypadPageDown Lcom/google/vtfx/core/TerminalKey;
-	public static final field KeypadPageUp Lcom/google/vtfx/core/TerminalKey;
-	public static final field KeypadPlus Lcom/google/vtfx/core/TerminalKey;
-	public static final field KeypadRight Lcom/google/vtfx/core/TerminalKey;
-	public static final field KeypadUp Lcom/google/vtfx/core/TerminalKey;
-	public static final field Left Lcom/google/vtfx/core/TerminalKey;
-	public static final field PageDown Lcom/google/vtfx/core/TerminalKey;
-	public static final field PageUp Lcom/google/vtfx/core/TerminalKey;
-	public static final field Right Lcom/google/vtfx/core/TerminalKey;
-	public static final field Tab Lcom/google/vtfx/core/TerminalKey;
-	public static final field Up Lcom/google/vtfx/core/TerminalKey;
-	public static fun getEntries ()Lkotlin/enums/EnumEntries;
-	public static fun valueOf (Ljava/lang/String;)Lcom/google/vtfx/core/TerminalKey;
-	public static fun values ()[Lcom/google/vtfx/core/TerminalKey;
+public final class com/google/vtfx/core/TerminalKey {
+	public static final field Companion Lcom/google/vtfx/core/TerminalKey$Companion;
+	public static final synthetic fun box-impl (I)Lcom/google/vtfx/core/TerminalKey;
+	public fun equals (Ljava/lang/Object;)Z
+	public static fun equals-impl (ILjava/lang/Object;)Z
+	public static final fun equals-impl0 (II)Z
+	public fun hashCode ()I
+	public static fun hashCode-impl (I)I
+	public fun toString ()Ljava/lang/String;
+	public static fun toString-impl (I)Ljava/lang/String;
+	public final synthetic fun unbox-impl ()I
+}
+
+public final class com/google/vtfx/core/TerminalKey$Companion {
+	public final fun getBackspace-4jN3Hd4 ()I
+	public final fun getDelete-4jN3Hd4 ()I
+	public final fun getDown-4jN3Hd4 ()I
+	public final fun getEnd-4jN3Hd4 ()I
+	public final fun getEnter-4jN3Hd4 ()I
+	public final fun getEscape-4jN3Hd4 ()I
+	public final fun getF1-4jN3Hd4 ()I
+	public final fun getF10-4jN3Hd4 ()I
+	public final fun getF11-4jN3Hd4 ()I
+	public final fun getF12-4jN3Hd4 ()I
+	public final fun getF2-4jN3Hd4 ()I
+	public final fun getF3-4jN3Hd4 ()I
+	public final fun getF4-4jN3Hd4 ()I
+	public final fun getF5-4jN3Hd4 ()I
+	public final fun getF6-4jN3Hd4 ()I
+	public final fun getF7-4jN3Hd4 ()I
+	public final fun getF8-4jN3Hd4 ()I
+	public final fun getF9-4jN3Hd4 ()I
+	public final fun getHome-4jN3Hd4 ()I
+	public final fun getInsert-4jN3Hd4 ()I
+	public final fun getKeypad0-4jN3Hd4 ()I
+	public final fun getKeypad1-4jN3Hd4 ()I
+	public final fun getKeypad2-4jN3Hd4 ()I
+	public final fun getKeypad3-4jN3Hd4 ()I
+	public final fun getKeypad4-4jN3Hd4 ()I
+	public final fun getKeypad5-4jN3Hd4 ()I
+	public final fun getKeypad6-4jN3Hd4 ()I
+	public final fun getKeypad7-4jN3Hd4 ()I
+	public final fun getKeypad8-4jN3Hd4 ()I
+	public final fun getKeypad9-4jN3Hd4 ()I
+	public final fun getKeypadBegin-4jN3Hd4 ()I
+	public final fun getKeypadDecimal-4jN3Hd4 ()I
+	public final fun getKeypadDelete-4jN3Hd4 ()I
+	public final fun getKeypadDivide-4jN3Hd4 ()I
+	public final fun getKeypadDown-4jN3Hd4 ()I
+	public final fun getKeypadEnd-4jN3Hd4 ()I
+	public final fun getKeypadEnter-4jN3Hd4 ()I
+	public final fun getKeypadEquals-4jN3Hd4 ()I
+	public final fun getKeypadHome-4jN3Hd4 ()I
+	public final fun getKeypadInsert-4jN3Hd4 ()I
+	public final fun getKeypadLeft-4jN3Hd4 ()I
+	public final fun getKeypadMinus-4jN3Hd4 ()I
+	public final fun getKeypadMultiply-4jN3Hd4 ()I
+	public final fun getKeypadPageDown-4jN3Hd4 ()I
+	public final fun getKeypadPageUp-4jN3Hd4 ()I
+	public final fun getKeypadPlus-4jN3Hd4 ()I
+	public final fun getKeypadRight-4jN3Hd4 ()I
+	public final fun getKeypadUp-4jN3Hd4 ()I
+	public final fun getLeft-4jN3Hd4 ()I
+	public final fun getPageDown-4jN3Hd4 ()I
+	public final fun getPageUp-4jN3Hd4 ()I
+	public final fun getRight-4jN3Hd4 ()I
+	public final fun getTab-4jN3Hd4 ()I
+	public final fun getUp-4jN3Hd4 ()I
 }
 
 public final class com/google/vtfx/core/TerminalLimits {

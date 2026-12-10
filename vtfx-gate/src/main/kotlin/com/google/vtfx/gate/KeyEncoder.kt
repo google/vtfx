@@ -115,6 +115,7 @@ internal object KeyEncoder {
             TerminalKey.KeypadEnter ->
                 if (modes.applicationKeypad) ss3OrModified('M', m)
                 else encodeSpecial(TerminalKey.Enter, m, modes)
+            else -> error("Unknown TerminalKey: $key")
         }
 
     /**
@@ -146,7 +147,7 @@ internal object KeyEncoder {
     /**
      * Encodes a character key. Only Ctrl makes a control: a key whose character is itself a control
      * (C0, DEL, or C1) encodes to nothing, as sendText drops it, since the code point comes from
-     * the app or the IME, not from an enum. An unpaired surrogate becomes U+FFFD, as in text.
+     * the app or the IME, not from [TerminalKey]. An unpaired surrogate becomes U+FFFD, as in text.
      */
     private fun encodeCharacter(codePoint: Int, m: KeyModifiers): ByteArray {
         val base = if (m.ctrl) controlCharacter(codePoint) else null
@@ -254,6 +255,7 @@ internal object KeyEncoder {
             TerminalKey.KeypadInsert -> csiU(57425, m)
             TerminalKey.KeypadDelete -> csiU(57426, m)
             TerminalKey.KeypadBegin -> csiU(57427, m)
+            else -> error("Unknown TerminalKey: $key")
         }
 
     /**
