@@ -47,7 +47,13 @@ private constructor(
     public val sizeBytes: Int
         get() = buffer.capacity()
 
-    /** A copy of the bytes of the font, for an app to save and load later with [fromCanonical]. */
+    /**
+     * A copy of the bytes of the font, for an app to save and load later with [fromCanonical].
+     *
+     * A newer version of vtfx may reject bytes saved by an earlier one with [InvalidFontException]
+     * (for example after tightening the checks), so apps should keep a way to recover, such as
+     * asking the user to import the font again.
+     */
     public fun toByteArray(): ByteArray {
         val bytes = ByteArray(buffer.capacity())
         buffer.duplicate().get(bytes)
@@ -74,7 +80,13 @@ private constructor(
          * Checks bytes in the canonical form and makes a font of them: the bytes that
          * `FontFile.sanitize` of vtfx-font wrote, or those of a font saved with [toByteArray]. The
          * bytes are checked every time, so they may come from storage that the app does not fully
-         * trust. This takes one pass over the bytes, much less time than sanitizing a font file.
+         * trust. This takes one blocking pass over the bytes without checking thread interruption
+         * (call it on a background thread for large fonts), much less time than sanitizing a font
+         * file.
+         *
+         * A newer version of vtfx may reject bytes saved by an earlier one with
+         * [InvalidFontException] (for example after tightening the checks), so apps should keep a
+         * way to recover, such as asking the user to import the font again.
          *
          * @throws InvalidFontException if the bytes are not a sanitized font
          *   ([InvalidFontException.Kind.Malformed]), are larger than [FontLimits.maxOutputBytes]

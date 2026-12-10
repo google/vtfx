@@ -166,7 +166,7 @@ TerminalStyle(font = TerminalFont.Sanitized(listOf(SanitizedFamily(latin), Sanit
 - What a terminal does not need, such as hinting and OpenType layout, is dropped; the KDoc of `SanitizedFont` lists it. CFF outlines are converted to TrueType ones.
 - For CJK, choose the face of the region (for example the JP face of Noto Sans CJK), since the regional forms of the other faces come from OpenType layout, which is dropped.
 - `TerminalFont.Sanitized` takes families in order, such as a Latin font and then a CJK font; characters in none of them come from the system's monospace font. `SanitizedFont.widthClass` tells whether a font is monospaced, or monospaced with double-width CJK characters.
-- `SanitizedFont.fromCanonical` checks the bytes again, so the place where the app keeps them does not need to be trusted.
+- `SanitizedFont.fromCanonical` checks the bytes again, so the place where the app keeps them does not need to be trusted. A newer version of vtfx may reject bytes saved by an earlier one with `InvalidFontException` (for example after tightening the checks), so apps should keep a way to recover, such as asking the user to import the font again.
 
 ### Links
 
