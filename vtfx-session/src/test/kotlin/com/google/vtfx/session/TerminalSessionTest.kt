@@ -1517,6 +1517,61 @@ class TerminalSessionTest {
     }
 
     @Test
+    fun pastingFromClipboardFromTheClipboardThatTheGateCallsFailsWithoutReading() {
+        var reads = 0
+        lateinit var typing: TerminalSession
+        val clipboard =
+            object : ClipboardAccess {
+                override fun write(text: String) {
+                    typing.pasteFromClipboard()
+                }
+
+                override fun read(): String? {
+                    reads++
+                    return null
+                }
+            }
+        typing =
+            TerminalSession(
+                {},
+                policy = GatePolicy(allowClipboardWrite = true),
+                clipboard = clipboard,
+            )
+
+        assertFailsWith<IllegalStateException> {
+            typing.feed("\u001b]52;c;eA==\u0007".toByteArray())
+        }
+        assertEquals(0, reads)
+    }
+
+    @Test
+    fun pastingFromClipboardFromTheHostConnectionFailsWithoutReadingTheClipboard() {
+        var reads = 0
+        lateinit var emptyClipboardSession: TerminalSession
+        val clipboard =
+            object : ClipboardAccess {
+                override fun write(text: String) {}
+
+                override fun read(): String? {
+                    reads++
+                    return null
+                }
+            }
+        emptyClipboardSession =
+            TerminalSession(
+                { emptyClipboardSession.pasteFromClipboard() },
+                clipboard = clipboard,
+            )
+
+        assertFailsWith<IllegalStateException> { emptyClipboardSession.sendText("a") }
+        assertEquals(0, reads)
+
+        lateinit var noClipboardSession: TerminalSession
+        noClipboardSession = TerminalSession({ noClipboardSession.pasteFromClipboard() })
+        assertFailsWith<IllegalStateException> { noClipboardSession.sendText("a") }
+    }
+
+    @Test
     fun feedingFromTheHostConnectionFails() {
         // It would re-enter the session, and it fails even when the output asks for no reply, so
         // that the mistake does not depend on what the host sends (docs/decisions/0084).

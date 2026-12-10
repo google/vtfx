@@ -453,19 +453,7 @@ public class TerminalSession(
      * of the user such as a key from an auxiliary key bar.
      */
     private fun <T> input(userAction: Boolean, operation: (ImeEditor) -> T): T {
-        // Checked before the locks, which are reentrant: a nested call would change the IME
-        // editing model before HostWriter refused to send what it made, and the model would take
-        // it for received by the host (docs/decisions/0084).
-        check(!writer.isWritingOnCurrentThread()) {
-            "input must not be sent while sending to the host; post it instead"
-        }
-        check(!isEditingOnCurrentThread()) {
-            "an input operation must not call back into the session"
-        }
-        // The input would reach the host before the rest of the output's replies.
-        check(!outputLock.isHeldByCurrentThread) {
-            "input must not be sent from the app's code that handles the host's output"
-        }
+        checkCanSendInput()
         val result: T
         val restart: Boolean
         val selectionUpdate: Boolean
@@ -518,6 +506,22 @@ public class TerminalSession(
         if (stickyModifiersChanged) stickyModifiersNotifier.tell()
         if (userAction || sent) notifyUserInput()
         return result
+    }
+
+    private fun checkCanSendInput() {
+        // Checked before the locks, which are reentrant: a nested call would change the IME
+        // editing model before HostWriter refused to send what it made, and the model would take
+        // it for received by the host (docs/decisions/0084).
+        check(!writer.isWritingOnCurrentThread()) {
+            "input must not be sent while sending to the host; post it instead"
+        }
+        check(!isEditingOnCurrentThread()) {
+            "an input operation must not call back into the session"
+        }
+        // The input would reach the host before the rest of the output's replies.
+        check(!outputLock.isHeldByCurrentThread) {
+            "input must not be sent from the app's code that handles the host's output"
+        }
     }
 
     private fun isEditingOnCurrentThread(): Boolean = editingThread === Thread.currentThread()
@@ -809,10 +813,14 @@ public class TerminalSession(
     /**
      * Pastes the text on the clipboard as [paste] does, if there is a clipboard and it has text.
      *
-     * @throws IllegalStateException if the clipboard has text and this is called from
-     *   [HostConnection.write] or from [ClipboardAccess] during an OSC 52 request.
+     * @throws IllegalStateException if called from [HostConnection.write] or from [ClipboardAccess]
+     *   during an OSC 52 request.
      */
     public fun pasteFromClipboard() {
+        // Checked before reading the clipboard so a re-entrant call fails even when the clipboard
+        // is empty or absent, and never calls ClipboardAccess.read() while holding HostWriter's
+        // lock or inside an OSC 52 callback.
+        checkCanSendInput()
         // The session never sees the text: it goes from the gate to HostWriter as one paste
         // (docs/decisions/0091).
         val text = gate.readClipboardForPaste() ?: return
