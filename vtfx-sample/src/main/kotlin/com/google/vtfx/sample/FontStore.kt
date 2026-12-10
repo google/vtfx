@@ -111,7 +111,8 @@ class FontStore(private val directory: File, private val limits: FontLimits) {
                     val mark = if (info.index == chosen) "*" else " "
                     "$mark ${info.index}: ${info.familyName} ${info.styleName} " +
                         "(${info.outlineFormat})"
-                } + "Imported face $chosen in $millis ms: ${bytes.size} bytes to ${font.size}.\n"
+                } +
+                    "Imported face $chosen in $millis ms: ${bytes.size} bytes to ${font.sizeBytes}.\n"
             save(saved + font)
             ImportResult.Imported(saved, report)
         } catch (e: InvalidFontException) {

@@ -44,7 +44,7 @@ private constructor(
     public val widthClass: WidthClass,
 ) {
     /** The size of the font in bytes. */
-    public val size: Int
+    public val sizeBytes: Int
         get() = buffer.capacity()
 
     /** A copy of the bytes of the font, for an app to save and load later with [fromCanonical]. */
@@ -57,7 +57,7 @@ private constructor(
     /**
      * Returns the bytes of the font as a read-only direct [ByteBuffer], as the platform's font code
      * takes them. Each call returns an independent duplicate over the same bytes, with its own
-     * position (starting at 0) and limit ([size]).
+     * position (starting at 0) and limit ([sizeBytes]).
      */
     public fun toByteBuffer(): ByteBuffer = buffer.duplicate()
 
@@ -67,7 +67,7 @@ private constructor(
     override fun hashCode(): Int = digest.contentHashCode()
 
     override fun toString(): String =
-        "SanitizedFont(size=$size, sha256=${digest.joinToString("") { "%02x".format(it) }})"
+        "SanitizedFont(sizeBytes=$sizeBytes, sha256=${digest.joinToString("") { "%02x".format(it) }})"
 
     public companion object {
         /**

@@ -84,7 +84,7 @@ class SystemFontsTest {
                 Log.i(
                     TAG,
                     "${file.name} face $index (${faces[index].outlineFormat}): ${bytes.size} " +
-                        "bytes to ${font.size} in $millis ms, ${font.widthClass}",
+                        "bytes to ${font.sizeBytes} in $millis ms, ${font.widthClass}",
                 )
                 sanitized++
                 val typeface =

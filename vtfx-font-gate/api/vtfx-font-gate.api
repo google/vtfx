@@ -56,7 +56,7 @@ public final class com/google/vtfx/font/gate/SanitizedFamily {
 public final class com/google/vtfx/font/gate/SanitizedFont {
 	public static final field Companion Lcom/google/vtfx/font/gate/SanitizedFont$Companion;
 	public fun equals (Ljava/lang/Object;)Z
-	public final fun getSize ()I
+	public final fun getSizeBytes ()I
 	public final fun getWidthClass-poC3YvU ()I
 	public fun hashCode ()I
 	public final fun toByteArray ()[B

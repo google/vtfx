@@ -54,6 +54,7 @@ class CanonicalVerifierTest {
 
         val loaded = SanitizedFont.fromCanonical(font, limits)
 
+        assertEquals(font.size, loaded.sizeBytes)
         assertContentEquals(font, loaded.toByteArray())
     }
 

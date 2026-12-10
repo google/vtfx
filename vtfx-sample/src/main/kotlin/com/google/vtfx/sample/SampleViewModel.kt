@@ -218,7 +218,7 @@ class SampleViewModel(application: Application) : AndroidViewModel(application) 
         } else {
             "Fonts, in order:\n" +
                 fonts.withIndex().joinToString("\n") { (i, font) ->
-                    "  $i: ${font.size} bytes, ${font.widthClass}"
+                    "  $i: ${font.sizeBytes} bytes, ${font.widthClass}"
                 }
         }
 

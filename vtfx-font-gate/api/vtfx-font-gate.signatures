@@ -45,7 +45,7 @@ public final class com.google.vtfx.font.gate.SanitizedFamily {
 public final class com.google.vtfx.font.gate.SanitizedFont {
     public final fun toByteArray(): kotlin.ByteArray
     public final fun toByteBuffer(): java.nio.ByteBuffer
-    public final val size: kotlin.Int
+    public final val sizeBytes: kotlin.Int
     public final val widthClass: com.google.vtfx.font.gate.WidthClass
     public open fun hashCode(): kotlin.Int
     public open fun toString(): kotlin.String

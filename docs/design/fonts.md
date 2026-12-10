@@ -48,7 +48,7 @@ public value class OutlineFormat // TrueType, Cff, Cff2, None
 // vtfx-font-gate (com.google.vtfx.font.gate)
 public class SanitizedFont private constructor(...) {
     public val widthClass: WidthClass
-    public val size: Int
+    public val sizeBytes: Int
     public fun toByteArray(): ByteArray
     public fun toByteBuffer(): ByteBuffer // read-only, direct
     public companion object {
