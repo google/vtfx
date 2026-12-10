@@ -291,7 +291,8 @@ class TerminalStyleTest {
     @Test
     fun resourceFontsMapToTheirWeightsAndStyles() {
         val family =
-            TerminalFont.Resources(1, bold = 2, boldItalic = 4).toFontFamily() as FontListFontFamily
+            (TerminalFont.Resources(1, bold = 2, boldItalic = 4).prepare() as PreparedFont.Family)
+                .fontFamily as FontListFontFamily
         assertEquals(
             listOf(
                 Triple(1, FontWeight.Normal, FontStyle.Normal),
@@ -363,6 +364,23 @@ class TerminalStyleTest {
         settle()
 
         assertEquals(listOf(wide), columns.distinct())
+    }
+
+    @Test
+    fun switchingBetweenSystemAndSanitizedFontsUpdatesTheCellSize() {
+        var style by mutableStateOf(TerminalStyle(font = TerminalFont.System("monospace")))
+        composeRule.setContent { Terminal(session, Modifier.size(300.dp, 200.dp), style = style) }
+        settle()
+        val system = columns.last()
+
+        style = TerminalStyle(font = TerminalFont.Sanitized(listOf(sanitizedFamily("wide"))))
+        settle()
+        val wide = columns.last()
+        assertNotEquals(system, wide)
+
+        style = TerminalStyle(font = TerminalFont.System("monospace"))
+        settle()
+        assertEquals(system, columns.last())
     }
 
     @Test

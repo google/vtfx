@@ -6,7 +6,7 @@ Fonts are parsed by native code in the app's process (FreeType, HarfBuzz, miniki
 
 ## 1. Where fonts come from
 
-`TerminalStyle.font` takes a `TerminalFont`, a sealed interface of three kinds ([decisions/0086](../decisions/0086-fonts.md)):
+`TerminalStyle.font` takes a `TerminalFont`, an abstract class with an internal constructor so that only vtfx defines its kinds and a `when` over fonts needs an `else` branch ([decisions/0086](../decisions/0086-fonts.md), [decisions/0087](../decisions/0087-public-api.md)):
 
 | Kind | Fonts | Why they are trusted |
 |---|---|---|
@@ -62,7 +62,7 @@ public value class InvalidFontException.Kind // TooLarge, Unsupported, Malformed
 public value class WidthClass // Monospaced, DualWidth, Proportional
 
 // vtfx-compose (com.google.vtfx.compose)
-public sealed interface TerminalFont { ...; public class Sanitized(public val families: List<SanitizedFamily>) }
+public abstract class TerminalFont internal constructor() { ...; public class Sanitized(public val families: List<SanitizedFamily>) : TerminalFont() }
 ```
 
 - vtfx takes bytes, never paths or URIs. An app sanitizes a font file once, when the user imports it, saves `toByteArray()`, and loads it later with `fromCanonical`, which runs only the verifier; so the place where the app keeps it does not need to be trusted, and loading does not convert again. Since vtfx takes bytes, reading them is the app's: it should stop reading a file once it holds more than `FontLimits.maxInputBytes` (`maxOutputBytes` for a saved font) rather than read it whole first, as the sample's `FontStore` does, so that a huge or endless file cannot exhaust memory before vtfx sees it.

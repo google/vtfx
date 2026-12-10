@@ -35,7 +35,10 @@ import com.google.vtfx.font.gate.SanitizedFamily
 import com.google.vtfx.font.gate.SanitizedFont
 import com.google.vtfx.font.gate.android.SanitizedTypefaces
 
-// The fonts that are accepted are chosen in docs/decisions/0086.
+// The fonts that are accepted are chosen in docs/decisions/0086. TerminalFont is an abstract class
+// with an internal constructor rather than a sealed interface, so that apps can neither subclass it
+// nor match the kinds exhaustively, and a new kind can be added in a minor version without breaking
+// apps (docs/decisions/0087).
 /**
  * The font of a terminal: a font family of the system, fonts bundled in the app's resources, or
  * fonts that users chose, sanitized. It should be monospaced: the cell size is measured from it.
@@ -46,10 +49,14 @@ import com.google.vtfx.font.gate.android.SanitizedTypefaces
  * only as a [SanitizedFont], which vtfx wrote itself in a simple form that it checked. Files, URIs,
  * and downloaded fonts are never read directly.
  *
- * Immutable; subtypes compare by value.
+ * Immutable; subtypes compare by value. New kinds of fonts may be added in a minor version, so a
+ * `when` over the kinds needs an `else` branch.
  */
 @Immutable
-public sealed interface TerminalFont {
+public abstract class TerminalFont internal constructor() {
+    /** Converts this font into the internal form that [rememberTextTypefaces] resolves. */
+    internal abstract fun prepare(): PreparedFont
+
     /**
      * A font family of the system. If the system has no family of that name, its default font is
      * used. Immutable, and equal to a font with the same family.
@@ -59,11 +66,13 @@ public sealed interface TerminalFont {
      * @throws IllegalArgumentException if [family][TerminalFont.System.family] is empty.
      */
     @Immutable
-    public class System(public val family: String = "monospace") : TerminalFont {
+    public class System(public val family: String = "monospace") : TerminalFont() {
         init {
             // Compose's DeviceFontFamilyName rejects an empty name when the font is resolved.
             require(family.isNotEmpty()) { "family must not be empty" }
         }
+
+        override fun prepare(): PreparedFont = PreparedFont.Family(toFontFamily())
 
         override fun equals(other: Any?): Boolean = other is System && other.family == family
 
@@ -88,7 +97,9 @@ public sealed interface TerminalFont {
         @param:FontRes @get:FontRes public val italic: Int? = null,
         /** The bold italic font, or null to synthesize it. */
         @param:FontRes @get:FontRes public val boldItalic: Int? = null,
-    ) : TerminalFont {
+    ) : TerminalFont() {
+        override fun prepare(): PreparedFont = PreparedFont.Family(toFontFamily())
+
         override fun equals(other: Any?): Boolean =
             other is Resources &&
                 other.regular == regular &&
@@ -115,7 +126,7 @@ public sealed interface TerminalFont {
      *   has more than [MAX_FAMILIES] families.
      */
     @Immutable
-    public class Sanitized(families: List<SanitizedFamily>) : TerminalFont {
+    public class Sanitized(families: List<SanitizedFamily>) : TerminalFont() {
         /** The families, at least one and at most [MAX_FAMILIES]. A copy of the list given. */
         public val families: List<SanitizedFamily> = families.toList()
 
@@ -125,6 +136,8 @@ public sealed interface TerminalFont {
                 "${this.families.size} families out of 1..$MAX_FAMILIES"
             }
         }
+
+        override fun prepare(): PreparedFont = PreparedFont.Typefaces(sanitizedTypefaces(this))
 
         override fun equals(other: Any?): Boolean = other is Sanitized && other.families == families
 
@@ -184,6 +197,16 @@ internal data class TextTypefaces(
 }
 
 /**
+ * The internal form of a [TerminalFont]: either a Compose [FontFamily] resolved through
+ * [FontFamily.Resolver] or pre-built [TextTypefaces] for sanitized fonts.
+ */
+internal sealed interface PreparedFont {
+    class Family(val fontFamily: FontFamily) : PreparedFont
+
+    class Typefaces(val typefaces: TextTypefaces) : PreparedFont
+}
+
+/**
  * The typefaces of [font] for each combination of bold and italic, read in the composition, so that
  * the terminal follows a font that resolves asynchronously.
  */
@@ -192,12 +215,9 @@ internal fun rememberTextTypefaces(
     font: TerminalFont,
     resolver: FontFamily.Resolver,
 ): TextTypefaces =
-    when (font) {
-        is TerminalFont.System ->
-            TextTypefaces.rememberTextTypefaces(remember(font) { font.toFontFamily() }, resolver)
-        is TerminalFont.Resources ->
-            TextTypefaces.rememberTextTypefaces(remember(font) { font.toFontFamily() }, resolver)
-        is TerminalFont.Sanitized -> remember(font) { sanitizedTypefaces(font) }
+    when (val prepared = remember(font) { font.prepare() }) {
+        is PreparedFont.Family -> TextTypefaces.rememberTextTypefaces(prepared.fontFamily, resolver)
+        is PreparedFont.Typefaces -> prepared.typefaces
     }
 
 /**
@@ -208,10 +228,9 @@ internal fun resolveTextTypefaces(
     font: TerminalFont,
     resolver: FontFamily.Resolver,
 ): TextTypefaces =
-    when (font) {
-        is TerminalFont.System -> TextTypefaces.resolve(font.toFontFamily(), resolver)
-        is TerminalFont.Resources -> TextTypefaces.resolve(font.toFontFamily(), resolver)
-        is TerminalFont.Sanitized -> sanitizedTypefaces(font)
+    when (val prepared = font.prepare()) {
+        is PreparedFont.Family -> TextTypefaces.resolve(prepared.fontFamily, resolver)
+        is PreparedFont.Typefaces -> prepared.typefaces
     }
 
 /**

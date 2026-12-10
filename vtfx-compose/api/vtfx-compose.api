@@ -31,7 +31,8 @@ public final class com/google/vtfx/compose/TerminalContextClick {
 	public fun toString ()Ljava/lang/String;
 }
 
-public abstract interface class com/google/vtfx/compose/TerminalFont {
+public abstract class com/google/vtfx/compose/TerminalFont {
+	public static final field $stable I
 }
 
 public final class com/google/vtfx/compose/TerminalFont$Resources : com/google/vtfx/compose/TerminalFont {
