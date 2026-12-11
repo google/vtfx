@@ -3,6 +3,16 @@
 This file lists the notable changes of each release of vtfx, newest first.
 Versions follow Semantic Versioning; before 1.0, any release may break compatibility ([topic 2 of docs/decisions/0087](docs/decisions/0087-public-api.md)).
 
+## 1.0.0-rc.3 - Unreleased
+
+This is the third release candidate of 1.0.0. It changes what a tap on the terminal does to the software keyboard after trial use of 1.0.0-rc.2, adds a way for the app to show and hide the keyboard, and narrows what the KDoc promises, so that minor versions can still tune the behavior that apps do not build on ([topic 5 of docs/decisions/0110](docs/decisions/0110-compatibility-from-1-0.md)).
+
+### Changed
+
+- `vtfx-compose`: `TerminalState` now has `showKeyboard()`, which focuses the terminal and shows the software keyboard as a tap does, and `hideKeyboard()`, which hides it while the terminal has the focus and keeps the focus, so that a hardware keyboard still types into the terminal. Apps can now offer a button of their own for the keyboard, which neither drops the selection nor clicks in programs that ask for the mouse.
+- `vtfx-compose`: A tap or a primary click that the host gets as a click, in programs that ask for the mouse such as tmux with its mouse on, now only focuses the terminal and leaves the software keyboard as it is, instead of showing it again after the user hid it. Taps that the host does not get, taps while scrolled back, and taps in the padding still show the keyboard; apps that want the keyboard shown in the other cases call `TerminalState.showKeyboard()`.
+- `vtfx-core`, `vtfx-session`, `vtfx-compose`, `vtfx-font`, `vtfx-font-gate`: The KDoc no longer promises behavior that minor versions are meant to tune, or describes it as the current behavior that may change in a minor version ([section 10 of docs/usage.md](docs/usage.md)): among others the zoom limit, the selection gestures, which gestures open a link, the default palette, the limits of copying and searching, the encodings sent to the host, the length of window titles, the font formats that `FontFile` reads, and what sanitizing keeps of a font. Another version of vtfx may write different bytes when sanitizing the same font file, so fonts that two versions sanitized from one file need not be equal.
+
 ## 1.0.0-rc.2 - 2026-12-11
 
 This is the second release candidate of 1.0.0. It fixes a defect found in trial use of 1.0.0-rc.1 and leaves the public API as it was in 1.0.0-rc.1 ([topic 5 of docs/decisions/0110](docs/decisions/0110-compatibility-from-1-0.md)).
