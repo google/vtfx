@@ -31,11 +31,11 @@ import com.google.vtfx.font.gate.SanitizedFont
 public object FontFile {
     /**
      * Lists the faces of a font file: one for a single font, and one for each font of a collection
-     * (TTC or OTC). Only the table directories and the names are read, so a face listed here can
-     * still be rejected by [sanitize].
+     * (TTC or OTC). It reads only a little of the file, so a face listed here can still be rejected
+     * by [sanitize].
      *
      * @throws InvalidFontException if [input] is larger than [FontLimits.maxInputBytes], is not a
-     *   TrueType or OpenType font or collection (WOFF is not read), or is malformed.
+     *   font or collection in a format that vtfx reads, or is malformed.
      */
     public fun inspect(input: ByteArray, limits: FontLimits): List<FaceInfo> {
         if (input.size > limits.maxInputBytes) tooLarge("font of ${input.size} bytes")
@@ -48,9 +48,12 @@ public object FontFile {
 
     // The canonical form and why only it is drawn are in docs/decisions/0086.
     /**
-     * Reads face [faceIndex] of a font file, TrueType or OpenType with TrueType or CFF outlines
-     * (CFF2 is not read), or a collection of them, and writes it again in the canonical form that
-     * [SanitizedFont] holds.
+     * Reads face [faceIndex] of a font file, such as TrueType or OpenType with TrueType or CFF
+     * outlines, or a collection of them, and writes it again in the canonical form that
+     * [SanitizedFont] holds. Which formats it reads, and what it keeps of the font, may change in a
+     * minor version, and another version of vtfx may write different bytes for the same file, as
+     * when it stops letting through something that an earlier one let through. So fonts that two
+     * versions sanitized from one file need not be equal.
      *
      * This takes time, up to seconds for a CJK font on a phone: call it on a background thread,
      * once when the user imports a font, and save the result with [SanitizedFont.toByteArray]. It

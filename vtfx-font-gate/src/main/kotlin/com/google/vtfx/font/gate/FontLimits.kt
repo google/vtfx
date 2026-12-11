@@ -34,14 +34,11 @@ public class FontLimits(
      */
     public val maxInputBytes: Int = 64 * 1024 * 1024,
     /**
-     * The largest sanitized font, in bytes. Outlines converted from CFF take more space than the
-     * original, typically up to twice as much.
+     * The largest sanitized font, in bytes. The canonical form can take more space than the
+     * original font, typically up to twice as much.
      */
     public val maxOutputBytes: Int = 64 * 1024 * 1024,
-    /**
-     * The most points in one glyph, after composite glyphs are flattened and CFF outlines are
-     * converted.
-     */
+    /** The most points in one glyph, counted in the canonical form. */
     public val maxGlyphPoints: Int = 16384,
 ) {
     init {
@@ -69,7 +66,7 @@ public class FontLimits(
         // not those they were compiled with (docs/decisions/0087).
         /**
          * The largest [maxInputBytes][FontLimits.maxInputBytes] and
-         * [maxOutputBytes][FontLimits.maxOutputBytes]: 256 MiB.
+         * [maxOutputBytes][FontLimits.maxOutputBytes].
          */
         public val MAX_BYTES: Int = 256 * 1024 * 1024
 

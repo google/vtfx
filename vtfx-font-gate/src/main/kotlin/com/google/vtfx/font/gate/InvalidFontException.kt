@@ -49,9 +49,8 @@ public class InvalidFontException(
             public val TooLarge: Kind = Kind(0)
 
             /**
-             * The font is valid, but uses a format or a feature that vtfx does not read, such as
-             * WOFF, CFF2, or bitmap glyphs only, or has metrics out of the ranges that vtfx
-             * accepts.
+             * The font is valid, but uses a format or a feature that this version of vtfx does not
+             * read, or has metrics out of the ranges that vtfx accepts.
              */
             public val Unsupported: Kind = Kind(1)
 

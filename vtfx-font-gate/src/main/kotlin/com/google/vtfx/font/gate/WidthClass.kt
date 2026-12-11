@@ -43,7 +43,10 @@ public value class WidthClass private constructor(private val value: Int) {
          */
         public val DualWidth: WidthClass = WidthClass(1)
 
-        /** Neither of the others, or no character has a width. */
+        /**
+         * Neither of the others, or no character has a width. A later version may return a more
+         * specific class for such fonts.
+         */
         public val Proportional: WidthClass = WidthClass(2)
     }
 }

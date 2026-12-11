@@ -19,8 +19,8 @@ package com.google.vtfx.font.gate
 /**
  * A family of sanitized fonts, which the terminal draws in turn with other families. Without
  * [bold][SanitizedFamily.bold], [italic][SanitizedFamily.italic], or
- * [boldItalic][SanitizedFamily.boldItalic], the system synthesizes them from the closest font of
- * the family.
+ * [boldItalic][SanitizedFamily.boldItalic], they are synthesized from the other fonts of the
+ * family.
  *
  * Immutable and thread-safe.
  */

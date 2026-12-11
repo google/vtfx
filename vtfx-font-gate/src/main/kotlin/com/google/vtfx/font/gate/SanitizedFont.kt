@@ -29,10 +29,8 @@ import java.security.MessageDigest
  * vtfx-font, which reads a font file, ends in it too. So holding a `SanitizedFont` proves that its
  * bytes passed the check.
  *
- * What the original font had beyond outlines, metrics, and characters is gone: hinting, ligatures
- * and other OpenType layout, color and bitmap glyphs, variations (a variable font becomes its
- * default instance), and its names. Variation sequences, such as the forms of CJK ideographs that
- * names use, are kept.
+ * It holds only part of the original font, what vtfx needs to draw text. Which parts it keeps may
+ * change in a minor version.
  *
  * Immutable and thread-safe. Two are equal when their bytes are.
  */
@@ -80,18 +78,17 @@ private constructor(
          * Checks bytes in the canonical form and makes a font of them: the bytes that
          * `FontFile.sanitize` of vtfx-font wrote, or those of a font saved with [toByteArray]. The
          * bytes are checked every time, so they may come from storage that the app does not fully
-         * trust. This takes one blocking pass over the bytes without checking thread interruption
-         * (call it on a background thread for large fonts), much less time than sanitizing a font
-         * file.
+         * trust. This blocks without checking thread interruption (call it on a background thread
+         * for large fonts), and takes much less time than sanitizing a font file.
          *
          * A newer version of vtfx may reject bytes saved by an earlier one with
          * [InvalidFontException] (for example after tightening the checks), so apps should keep a
          * way to recover, such as asking the user to import the font again.
          *
-         * @throws InvalidFontException if the bytes are not a sanitized font
-         *   ([InvalidFontException.Kind.Malformed]), are larger than [FontLimits.maxOutputBytes]
-         *   ([InvalidFontException.Kind.TooLarge]), or exceed [FontLimits.maxGlyphPoints] or the
-         *   total point limit ([InvalidFontException.Kind.TooComplex]).
+         * @throws InvalidFontException if this version of vtfx does not accept the bytes, as when
+         *   they are not a sanitized font ([InvalidFontException.Kind.Malformed]), are larger than
+         *   [FontLimits.maxOutputBytes] ([InvalidFontException.Kind.TooLarge]), or are too complex
+         *   ([InvalidFontException.Kind.TooComplex]).
          */
         @Throws(InvalidFontException::class)
         public fun fromCanonical(canonical: ByteArray, limits: FontLimits): SanitizedFont {

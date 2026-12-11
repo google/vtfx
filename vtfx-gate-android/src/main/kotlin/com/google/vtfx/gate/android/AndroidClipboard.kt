@@ -41,8 +41,9 @@ public class AndroidClipboard(context: Context) : ClipboardAccess {
         context.getSystemService(ClipboardManager::class.java)
 
     /**
-     * Replaces the clipboard with [text] as plain text, which the system's clipboard preview shows.
-     * Does nothing without the clipboard service.
+     * Replaces the clipboard with [text] as plain text, not marked as sensitive, so that the
+     * system's clipboard preview, where Android has one, shows it. Does nothing without the
+     * clipboard service.
      */
     override fun write(text: String) {
         val clipboard = clipboard ?: return
