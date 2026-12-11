@@ -62,10 +62,8 @@ public class TerminalColors(
      */
     public val searchCurrentMatch: Color,
     /**
-     * The color of the text, and its underline, under a focused block cursor. [Color.Unspecified],
-     * the default, draws it in [background][TerminalColors.background], so that the cell looks
-     * inverted. In reverse video (DECSCNM), the cursor and its text take the default colors of the
-     * screen instead of [cursor][TerminalColors.cursor] and this.
+     * The color of the text under a focused block cursor. [Color.Unspecified], the default, draws
+     * it in [background][TerminalColors.background], so that the cell looks inverted.
      */
     public val cursorText: Color = Color.Unspecified,
 ) {
@@ -165,7 +163,10 @@ public class TerminalColors(
         private val SEARCH_MATCH = Color(0x66FFD600)
         private val SEARCH_CURRENT_MATCH = Color(0xAAFF8F00)
 
-        /** Light text on a dark background, with xterm's default palette. */
+        /**
+         * Light text on a dark background. The colors may change in a minor version; for colors
+         * that stay the same, give [TerminalColors] of your own.
+         */
         public val Dark: TerminalColors =
             TerminalColors(
                 foreground = Color(0xFFE5E5E5),
@@ -177,7 +178,10 @@ public class TerminalColors(
                 searchCurrentMatch = SEARCH_CURRENT_MATCH,
             )
 
-        /** Dark text on a light background, with xterm's default palette. */
+        /**
+         * Dark text on a light background. The colors may change in a minor version; for colors
+         * that stay the same, give [TerminalColors] of your own.
+         */
         public val Light: TerminalColors =
             TerminalColors(
                 foreground = Color(0xFF000000),

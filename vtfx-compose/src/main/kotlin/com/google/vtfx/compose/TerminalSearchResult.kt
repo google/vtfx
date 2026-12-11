@@ -27,7 +27,7 @@ import androidx.compose.runtime.Immutable
 @Immutable
 public class TerminalSearchResult
 internal constructor(
-    /** The number of matches kept: the newest ones, at most 1,000. */
+    /** The number of matches kept: the newest ones, up to a limit. */
     public val matchCount: Int,
     /**
      * Whether there are more matches than [matchCount][TerminalSearchResult.matchCount], which then

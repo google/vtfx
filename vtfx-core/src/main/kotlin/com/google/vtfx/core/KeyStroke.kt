@@ -18,6 +18,8 @@ package com.google.vtfx.core
 
 // A value class rather than an enum, so that keys can be added in minor versions without breaking
 // exhaustive whens or entries of apps (docs/decisions/0087).
+// The kitty keyboard protocol tells KeypadInsert..KeypadDelete from the digits; xterm's encoding
+// sends them as the digits at their places.
 /**
  * A key that does not produce a character by itself. Immutable. A later version may add keys, so a
  * `when` over keys needs an `else` branch.
@@ -26,8 +28,7 @@ package com.google.vtfx.core
  * application sequences. [KeypadInsert] through [KeypadDelete] are the keys of the numeric keypad
  * with NumLock off, which the digits and the decimal point become: Insert for 0, End for 1, Down
  * for 2, Page Down for 3, Left for 4, Begin for 5, Right for 6, Home for 7, Up for 8, Page Up for
- * 9, and Delete for the decimal point. The kitty keyboard protocol tells them from the digits;
- * xterm's encoding sends them as the digits at their places.
+ * 9, and Delete for the decimal point.
  */
 @JvmInline
 public value class TerminalKey internal constructor(private val value: Int) {
@@ -365,7 +366,7 @@ public sealed interface KeyStroke {
     /**
      * A key that produces a character. Shift and Caps Lock are already applied to
      * [codePoint][KeyStroke.Character.codePoint]. [modifiers][KeyStroke.Character.modifiers]
-     * include Shift if it was held, which xterm's encoding ignores for characters.
+     * include Shift if it was held.
      *
      * The kitty keyboard protocol identifies the key by
      * [unshiftedCodePoint][KeyStroke.Character.unshiftedCodePoint], so that Ctrl+Shift+1 is the `1`

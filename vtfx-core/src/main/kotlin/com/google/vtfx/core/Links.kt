@@ -69,7 +69,8 @@ public class LinkPattern private constructor(private val matcher: TextMatcher) {
         /**
          * The `http` and `https` URLs written in the text. The URL is the text itself, without the
          * punctuation that usually ends a sentence and closing brackets without an opening one.
-         * Only ASCII characters allowed in URLs are taken.
+         * Which characters are taken may change in a minor version; now only the ASCII characters
+         * allowed in URLs.
          */
         public val Urls: LinkPattern = LinkPattern(UrlMatcher)
     }

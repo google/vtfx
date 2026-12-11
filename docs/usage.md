@@ -282,7 +282,7 @@ This section describes the compatibility guarantees that apply from `1.0.0` on. 
   - **Kotlin**: Sources target Kotlin language and API version 2.0. Only the Kotlin compiler configured in this repository's build is tested; compatibility with any specific older Kotlin compiler is not guaranteed.
   - **JVM target**: Java 17 bytecode.
 - **Raising minimum versions**: Any of the minimum versions above may be raised in a minor version (`1.Y.0`). Each raise is stated in [CHANGELOG.md](../CHANGELOG.md); no advance notice in an earlier release is required.
-- **Behavior changes**: Observable behavior changes are allowed in minor versions as long as they do not contradict the contract documented in the KDoc of the public API, and are listed under `Changed` in [CHANGELOG.md](../CHANGELOG.md). Behavior changes that contradict the documented KDoc contract are made only in major versions.
+- **Behavior changes**: Observable behavior changes are allowed in minor versions as long as they do not contradict the contract documented in the KDoc of the public API, and are listed under `Changed` in [CHANGELOG.md](../CHANGELOG.md). Behavior changes that contradict the documented KDoc contract are made only in major versions. What the KDoc writes after "may change in a minor version" describes the current behavior and is not part of the contract.
 - **Security fixes**: Security fixes are released only for the latest `1.x` minor version, as patch releases (`1.Y.Z`). Earlier `1.x` minor versions do not receive backports.
 - **Release candidates**: Before `1.0.0` and before any later major version (`X.0.0`), release candidates are tagged as `vX.0.0-rc.N`. Breaking API changes may still be made between release candidates before the final `X.0.0` release.
 

@@ -72,7 +72,7 @@ public enum class CursorShape {
  */
 public class TerminalModes
 internal constructor(
-    /** DECCKM: cursor keys send application sequences (ESC O A instead of CSI A). */
+    /** DECCKM: cursor keys send application sequences (such as ESC O A instead of CSI A). */
     public val applicationCursorKeys: Boolean = false,
     /** DECKPAM: the keypad sends application sequences. */
     public val applicationKeypad: Boolean = false,
@@ -82,7 +82,7 @@ internal constructor(
     public val cursorVisible: Boolean = true,
     /** DECSCUSR: the shape of the cursor. */
     public val cursorShape: CursorShape = CursorShape.Block,
-    /** DECSCUSR or DECSET 12: the cursor blinks. */
+    /** Whether the cursor blinks, as set by sequences such as DECSCUSR and DECSET 12. */
     public val cursorBlinking: Boolean = false,
     /** DECSCNM: the screen is displayed in reverse video. */
     public val reverseVideo: Boolean = false,

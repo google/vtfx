@@ -58,8 +58,8 @@ public abstract class TerminalFont internal constructor() {
     internal abstract fun prepare(): PreparedFont
 
     /**
-     * A font family of the system. If the system has no family of that name, its default font is
-     * used. Immutable, and equal to a font with the same family.
+     * A font family of the system. If the system has no family of that name, a fallback font of the
+     * system is used. Immutable, and equal to a font with the same family.
      *
      * @property family The non-empty name of the font family, such as "monospace" or
      *   "serif-monospace".
@@ -84,8 +84,8 @@ public abstract class TerminalFont internal constructor() {
     /**
      * Fonts in the app's `res/font`. Without [bold][TerminalFont.Resources.bold],
      * [italic][TerminalFont.Resources.italic], or [boldItalic][TerminalFont.Resources.boldItalic],
-     * the system synthesizes them from [regular][TerminalFont.Resources.regular]. Immutable, and
-     * equal to a font with the same resources.
+     * they are synthesized from the other fonts. Immutable, and equal to a font with the same
+     * resources.
      */
     @Immutable
     public class Resources(
@@ -116,7 +116,7 @@ public abstract class TerminalFont internal constructor() {
     /**
      * Fonts that users chose, sanitized with [FontFile.sanitize]: a list of families, each tried in
      * turn for a character, such as a Latin font and then a CJK font. Characters in none of them
-     * are drawn with the system's monospace font and its fallbacks.
+     * are drawn with fallback fonts of the system.
      *
      * The cell size is measured from the first family. Immutable, and equal to a font with the same
      * families.

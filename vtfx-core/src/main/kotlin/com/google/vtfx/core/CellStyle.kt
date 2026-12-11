@@ -131,7 +131,7 @@ public value class CellStyle internal constructor(internal val bits: Long) {
     public val isItalic: Boolean
         get() = hasFlag(ITALIC)
 
-    /** SGR 5 or 6. */
+    /** Whether the text blinks, as set by sequences such as SGR 5 and 6. */
     public val isBlinking: Boolean
         get() = hasFlag(BLINK)
 
@@ -151,7 +151,10 @@ public value class CellStyle internal constructor(internal val bits: Long) {
     public val isOverlined: Boolean
         get() = hasFlag(OVERLINE)
 
-    /** SGR 4 and its sub-parameters (4:0 to 4:5), and SGR 21. */
+    /**
+     * The style of the underline, as set by sequences such as SGR 4 with its sub-parameters and
+     * SGR 21.
+     */
     public val underline: UnderlineStyle
         get() = UnderlineStyle.entries[((bits ushr UNDERLINE_SHIFT) and UNDERLINE_MASK).toInt()]
 

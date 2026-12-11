@@ -55,11 +55,11 @@ public abstract class TerminalLink internal constructor() {
     public class Explicit
     internal constructor(
         /**
-         * The text of the cells around the tapped one that have the same hyperlink, joined across
+         * The text of the cells around the clicked one that have the same hyperlink, joined across
          * rows that autowrap joins. Concealed cells (SGR 8), which are not drawn, are blanks.
          */
         override val text: String,
-        /** The hyperlink of the tapped cell. */
+        /** The hyperlink of the clicked cell. */
         public val hyperlink: Hyperlink,
     ) : TerminalLink() {
         override val url: String
@@ -74,13 +74,12 @@ public abstract class TerminalLink internal constructor() {
     }
 
     /**
-     * Text on the display that matched [pattern][TerminalLink.Matched.pattern], which made
-     * [url][TerminalLink.Matched.url] from it. For [LinkPattern.Urls], the URL is
-     * [text][TerminalLink.Matched.text]; for the app's own patterns, it is what the template makes
-     * of the matched text. Matches over concealed text are not links, but the text can still differ
-     * from what the user sees, for example where the host drew part of it in the background's
-     * color: show [url][TerminalLink.Matched.url] as for any link. Immutable, and equal to a link
-     * with the same values.
+     * Text on the display that matched [pattern][TerminalLink.Matched.pattern];
+     * [url][TerminalLink.Matched.url] is what the pattern made of the matched text. Matches over
+     * concealed text are not links, but the text can still differ from what the user sees, for
+     * example where the host drew part of it in the background's color: show
+     * [url][TerminalLink.Matched.url] as for any link. Immutable, and equal to a link with the same
+     * values.
      */
     @Immutable
     public class Matched
@@ -103,8 +102,8 @@ public abstract class TerminalLink internal constructor() {
 
 /**
  * A click on a link, passed to the `onLinkClick` of [Terminal]: [link][TerminalLinkClick.link]. The
- * terminal decides which clicks open links, the same in every app: a tap, and a click of a mouse's
- * primary button with Ctrl held. Immutable, and equal to a click with the same values.
+ * terminal decides which gestures open a link, the same in every app. Immutable, and equal to a
+ * click with the same values.
  */
 @Immutable
 public class TerminalLinkClick

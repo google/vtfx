@@ -44,9 +44,9 @@ public class TerminalLimits(
     /**
      * The most memory, in bytes, that images sent with the kitty graphics protocol may take,
      * decoded at 4 bytes per pixel, for the main and the alternate screen together. The oldest
-     * images go to make room for new ones. Whatever this is, one image takes at most 64 MiB, and
-     * larger ones are refused. 0 turns the protocol off: the terminal then ignores it, and programs
-     * see a terminal without images.
+     * images go to make room for new ones. Whatever this is, an image larger than a fixed limit is
+     * refused. 0 turns the protocol off: the terminal then ignores it, and programs see a terminal
+     * without images.
      */
     public val maxImageBytes: Int = 32 * 1024 * 1024,
 ) {
@@ -85,12 +85,10 @@ public class TerminalLimits(
         /** The largest [scrollbackLines][TerminalLimits.scrollbackLines]. */
         public val MAX_SCROLLBACK_LINES: Int = 1000000
 
-        /**
-         * The largest [maxStringLength][TerminalLimits.maxStringLength]: 16 Mi UTF-16 code units.
-         */
+        /** The largest [maxStringLength][TerminalLimits.maxStringLength]. */
         public val MAX_STRING_LENGTH: Int = 16 * 1024 * 1024
 
-        /** The largest [maxImageBytes][TerminalLimits.maxImageBytes]: 1 GiB. */
+        /** The largest [maxImageBytes][TerminalLimits.maxImageBytes]. */
         public val MAX_IMAGE_BYTES: Int = 1024 * 1024 * 1024
     }
 }

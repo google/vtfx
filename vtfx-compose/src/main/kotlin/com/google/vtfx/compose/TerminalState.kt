@@ -51,17 +51,17 @@ import java.util.WeakHashMap
  * When the terminal it acts on leaves the composition, as when the user switches to another tab or
  * screen, the state keeps the search and the lines of the scrollback the terminal showed, and gives
  * them to the next terminal it is passed to: a terminal coming back shows the same lines, and the
- * same search with the same current match, as long as its session is the same and its lines were
- * not numbered again since (by resizing, clearing the scrollback, or switching between the main and
- * the alternate screen); otherwise it shows the bottom, and searches the new lines for the same
- * text. It keeps the zoom too, and the part of the terminal shown, for any session.
- * [rememberTerminalState] also saves them with the instance state, so that they survive a
+ * same search with the same current match, as long as its session is the same and it can still find
+ * those lines, which some changes prevent, such as resizing, clearing the scrollback, or switching
+ * between the main and the alternate screen; otherwise it shows the bottom, and searches the new
+ * lines for the same text. It keeps the zoom too, and the part of the terminal shown, for any
+ * session. [rememberTerminalState] also saves them with the instance state, so that they survive a
  * configuration change and a `SaveableStateHolder`, as navigation keeps the screens in the back
- * stack. The selection is not kept.
+ * stack. The selection is not necessarily kept.
  *
  * The selection stays on the text the user selected as output and scrolling move it, and the
- * terminal drops it when that text changes, on typing, and on resizing. The search stays too, and
- * follows the output.
+ * terminal may drop it, such as when that text changes, on typing, or on resizing. The search stays
+ * too, and follows the output.
  *
  * Use it on the main thread.
  */
@@ -91,9 +91,8 @@ public class TerminalState {
      * Lines are separated by "\n", except where autowrap joined them, and the trailing blanks of
      * each line are left out. Concealed text (SGR 8), which the terminal does not draw, is copied
      * as blanks. After [selectAll], the text is that of the newest lines of the scrollback and the
-     * screen, at most 10,000 lines (fewer when there are more than 2,097,152 cells in them), and
-     * empty lines at the end are left out. The text is cut to the newest lines that fit in 262,144
-     * characters, so that the system's clipboard can take it.
+     * screen, up to a limit, and empty lines at the end are left out. The text is cut to the newest
+     * lines that the system's clipboard can take.
      */
     public fun copySelection(): Boolean = display?.copySelection(clear = false) ?: false
 
@@ -121,14 +120,14 @@ public class TerminalState {
     /**
      * Searches the scrollback and the screen for [text], or only the screen when the host uses the
      * alternate screen, and highlights the matches. Call it again as the user types: it keeps the
-     * current match if it still matches, or else moves to the nearest match above it, or above the
-     * bottom of the display at first, or else to the first match below. The terminal scrolls to
-     * show the current match. An empty [text] ends the search, as [clearSearch].
+     * current match if it still matches, or else moves to a match near it, or near the bottom of
+     * the display at first. The terminal scrolls to show the current match. An empty [text] ends
+     * the search, as [clearSearch].
      *
      * The text is matched as it is, ignoring the case of letters if [ignoreCase], within a line of
      * the terminal, through the rows that autowrap joins, but not across a line break. The blanks
      * at the end of a line are not text, as in copying, and concealed text (SGR 8), which the
-     * terminal does not draw, is not matched. Only the newest 1,000 matches are kept
+     * terminal does not draw, is not matched. Only the newest matches are kept, up to a limit
      * ([TerminalSearchResult.isMatchCountCapped]).
      *
      * The search follows the output: new lines are searched as they arrive, and matches go with the
@@ -201,9 +200,9 @@ public class TerminalState {
     }
 
     /**
-     * How much the user zoomed into the terminal with a pinch, from 1, the whole terminal, to 4. A
-     * snapshot state. Zooming magnifies a part of the terminal without changing its columns and
-     * rows, so the host is not told; the user moves the part shown with a finger.
+     * How much the user zoomed into the terminal with a pinch: 1 for the whole terminal, and more
+     * when zoomed in. A snapshot state. Zooming magnifies a part of the terminal without changing
+     * its columns and rows, so the host is not told; the user moves the part shown with a finger.
      */
     public val zoom: Float
         get() = display?.zoom ?: 1f

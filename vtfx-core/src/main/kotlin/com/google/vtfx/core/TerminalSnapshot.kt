@@ -61,10 +61,10 @@ internal constructor(
 
     /**
      * Returns the text stored in the cell at [column]: a grapheme, or null if the cell is blank,
-     * the right half of a wide character, or a placeholder of an image (U+10EEEE of the kitty
-     * graphics protocol), which shows a part of an image rather than text. Concealed cells (SGR 8,
-     * [CellStyle.isInvisible]) still return their characters; code that shows, copies, or searches
-     * visible text checks [styleAt].
+     * the right half of a wide character, or a placeholder of an image (such as U+10EEEE of the
+     * kitty graphics protocol), which shows a part of an image rather than text. Concealed cells
+     * (SGR 8, [CellStyle.isInvisible]) still return their characters; code that shows, copies, or
+     * searches visible text checks [styleAt].
      */
     public fun textAt(column: Int): String? =
         if (line.codes[column] == Placeholders.CODE_POINT) null else line.textAt(column)

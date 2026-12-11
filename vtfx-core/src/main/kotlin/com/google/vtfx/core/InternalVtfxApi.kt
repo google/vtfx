@@ -16,15 +16,16 @@
 
 package com.google.vtfx.core
 
+// The files of the vtfx modules that use them opt in with `@file:OptIn(InternalVtfxApi::class)`,
+// not with a compiler option, so that the modules compile with the compiler's default options in
+// any build system.
 /**
  * Marks declarations that are public only so that the vtfx modules can use each other's
  * implementation, such as the terminal model and the IME editing model. They are not part of the
  * public API: they may change or disappear in any version, and the public API compatibility check
  * does not cover them.
  *
- * The files of the vtfx modules that use them opt in with `@file:OptIn(InternalVtfxApi::class)`,
- * not with a compiler option, so that the modules compile with the compiler's default options in
- * any build system. Apps must not opt in.
+ * Apps must not opt in.
  */
 @RequiresOptIn(
     message = "This is an implementation detail shared between the vtfx modules, not public API.",

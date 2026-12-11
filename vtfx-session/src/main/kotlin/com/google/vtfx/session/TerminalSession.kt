@@ -79,16 +79,16 @@ public interface TerminalSessionListener {
     public fun onResize(columns: Int, rows: Int, widthPixels: Int, heightPixels: Int) {}
 
     /**
-     * The host rang the bell. Called on the thread that called [TerminalSession.feed], once per
-     * call however many bells the output has.
+     * The host rang the bell. Called on the thread that called [TerminalSession.feed], at most once
+     * per call, however many bells the output has.
      */
     public fun onBell() {}
 
     /**
      * The host set the window title to [title], which [TerminalSession.title] now returns.
-     * Untrusted text, at most 1024 UTF-16 units long, without control, line separator, and
-     * bidirectional formatting characters. Called on the thread that called [TerminalSession.feed],
-     * once per call with the last title the output set.
+     * Untrusted text, which may be cut short, without control, line separator, and bidirectional
+     * formatting characters. Called on the thread that called [TerminalSession.feed], at most once
+     * per call, with the last title the output set.
      */
     public fun onTitleChanged(title: String) {}
 
@@ -109,8 +109,8 @@ public interface TerminalSessionListener {
  * [snapshot], and type with [sendKey] and [sendText]. The app gives the session its connection to
  * the host; vtfx sends everything through it, built or checked by vtfx-gate. The default colors
  * belong to the display, so a session that no `Terminal` has displayed answers the host's color
- * queries (OSC 4, 10, 11, and 12) only for the colors that the host set. Holds no threads, timers,
- * or system resources besides memory, and needs no `close()`.
+ * queries (such as OSC 4, 10, 11, and 12) only for the colors that the host set. Holds no threads,
+ * timers, or system resources besides memory, and needs no `close()`.
  *
  * Thread-safe: every method may be called from any thread, and the calls are serialized. The
  * session calls the app's code on the thread of the call that caused it, during that call: the
@@ -650,7 +650,7 @@ public class TerminalSession(
     /**
      * Clears the scrollback, as the host clears it with `CSI 3 J`: its lines go, with their images,
      * and the screen stays, on the main and the alternate screen alike. A display that showed lines
-     * of the scrollback shows the screen, and its selection is dropped; its search searches the
+     * of the scrollback shows the screen, and its selection may be dropped; its search searches the
      * screen again. For the user's action, such as a menu item of the app; the host is not told.
      */
     public fun clearScrollback() {
@@ -673,11 +673,11 @@ public class TerminalSession(
      * [cellWidthPixels] and [cellHeightPixels] are the size of a cell in pixels, which a display
      * gives, or 0 to keep the size given before. The host can ask for it, and images that the host
      * sends without a size in cells take cells of that size; until it is given, the host's queries
-     * for pixel sizes are not answered, and images take cells of 10 by 20 pixels.
+     * for pixel sizes are not answered, and images take cells of a default size.
      *
      * @throws IllegalArgumentException if [columns] or [rows] is not from 1 to
-     *   [TerminalLimits.MAX_DIMENSION], or if [cellWidthPixels] or [cellHeightPixels] is not from 0
-     *   to 1000, or only one of them is 0.
+     *   [TerminalLimits.MAX_DIMENSION], or if [cellWidthPixels] or [cellHeightPixels] is negative
+     *   or larger than vtfx allows, or only one of them is 0.
      */
     public fun resize(
         columns: Int,

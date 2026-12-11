@@ -100,28 +100,29 @@ import kotlinx.coroutines.flow.drop
  * [style][TerminalStyle.padding]; the session reports them through
  * [com.google.vtfx.session.TerminalSessionListener.onResize] when the composable is first laid out,
  * even if they are the session's size, and then when they change. A tap focuses the terminal and
- * shows the keyboard (unless the host gets it as a click, as below), and a vertical swipe scrolls
- * through the scrollback (or, when the host asks for them, sends mouse wheel events or arrow keys),
- * going on after a flick until a touch stops it. A pinch zooms into a part of the terminal, up to 4
- * times, without changing its columns and rows; one finger then moves the zoomed part before it
- * scrolls, and typing brings the cursor into view. [TerminalState.zoom] of [state] tells the zoom.
+ * shows the keyboard (unless the host gets it as a click, as below). A pinch zooms into a part of
+ * the terminal without changing its columns and rows, so the host is not told; [TerminalState.zoom]
+ * of [state] tells the zoom. How scrolling and moving the view work may change in a minor version:
+ * a vertical swipe scrolls through the scrollback (or, when the host asks for them, sends mouse
+ * wheel events or arrow keys), going on after a flick until a touch stops it; while zoomed in, one
+ * finger moves the zoomed part before it scrolls, and typing brings the cursor into view.
  *
- * A tap on a link, and a mouse click on it with Ctrl held, call [onLinkClick], which then neither
- * focuses the terminal nor shows the keyboard; a mouse click without Ctrl acts as a click
- * elsewhere. The terminal decides this, so that links open the same way in every app. When the host
- * asks for mouse reports, it gets the taps and the clicks, on links too, except those with Ctrl on
- * links, which still call [onLinkClick]. A tap or a click that the host gets focuses the terminal
- * but leaves the software keyboard as it is, shown or hidden, so that taps on the host's panes and
- * buttons do not bring the keyboard up over the terminal; the app shows it with
- * [TerminalState.showKeyboard], as from a button of its own. Links are OSC 8 hyperlinks
- * ([TerminalLink.Explicit]) and the text that [linkPatterns] match ([TerminalLink.Matched]), both
- * underlined; where they overlap, the hyperlink wins, and so does the earlier pattern of two. A
- * match that a hyperlink removes still hides the later patterns' matches that it overlaps; so does
- * a match over concealed text (SGR 8), which is not a link. The URL of any link may differ from
- * what the user sees: an OSC 8 hyperlink's text and URL come from the host apart, and text in the
- * background's color or out of view can be part of a match. Show the URL to the user, and call
- * [TerminalSession.openUrl] only when they confirm. Without [onLinkClick], links are not clickable,
- * and [linkPatterns] are not matched.
+ * When the user opens a link, the terminal calls [onLinkClick], which then neither focuses the
+ * terminal nor shows the keyboard. The terminal decides which gestures open a link, so that links
+ * open the same way in every app, and they may change in a minor version: a tap, and a mouse click
+ * with Ctrl held, while a click without Ctrl acts as a click elsewhere. When the host asks for
+ * mouse reports, it gets the taps and the clicks, except those that still open a link then, such as
+ * a click with Ctrl. A tap or a click that the host gets focuses the terminal but leaves the
+ * software keyboard as it is, shown or hidden, so that taps on the host's panes and buttons do not
+ * bring the keyboard up over the terminal; the app shows it with [TerminalState.showKeyboard], as
+ * from a button of its own. Links include OSC 8 hyperlinks ([TerminalLink.Explicit]) and the text
+ * that [linkPatterns] match ([TerminalLink.Matched]), which the terminal marks as links; where they
+ * overlap, the hyperlink wins, and so does the earlier pattern of two. A match over concealed text
+ * (SGR 8) is not a link. The URL of any link may differ from what the user sees: an OSC 8
+ * hyperlink's text and URL come from the host apart, and text in the background's color or out of
+ * view can be part of a match. Show the URL to the user, and call [TerminalSession.openUrl] only
+ * when they confirm. Without [onLinkClick], links are not clickable, and [linkPatterns] are not
+ * matched.
  *
  * Hardware keys go to the focused terminal. An app takes keys for its own shortcuts, such as
  * Ctrl+Shift+C and Ctrl+Shift+V for copy and paste, with [onPreImeKeyEvent], which sees them before
@@ -129,39 +130,40 @@ import kotlinx.coroutines.flow.drop
  * only the keys that the IME passes on, and an IME such as Gboard takes the keys of a physical
  * keyboard and sends them itself.
  *
- * A long press selects the word under it, a drag after it going on by words, and shows a menu to
- * copy, paste, and select all, and handles that move the ends of the selection by cells; while the
- * finger selects, the platform's loupe shows the text under it. The app reads and changes the
- * selection through [state], for its own Copy command or shortcut, and searches the text through
- * it, for its own search field.
+ * The terminal lets the user select text with touch and shows a menu for it. How touch selection
+ * works may change in a minor version: a long press selects the word under it, a drag after it
+ * going on by words, and shows a menu to copy, paste, and select all, and handles that move the
+ * ends of the selection by cells; while the finger selects, the platform's loupe shows the text
+ * under it. The app reads and changes the selection through [state], for its own Copy command or
+ * shortcut, and searches the text through it, for its own search field.
  *
- * With a mouse, the primary button selects: a drag selects the text it goes over, a double click a
- * word, and a triple click a line, a drag after either going on by words or lines, and Shift+click
- * extends the selection by the unit that made it; a click without a drag is a tap. The wheel
- * scrolls as a swipe does. The secondary button calls [onContextClick], or shows the menu of the
- * long press. When the host asks for mouse reports, it gets the buttons, the wheel, and the motion
- * that it asked for, on links too, unless Shift is held, which leaves the mouse to the terminal, as
- * in xterm, or Ctrl+click is on a link. While the display shows the scrollback, the mouse and
- * touches are the terminal's too, as a report could not tell its rows from the screen's, until the
- * display is back at the bottom.
+ * With a mouse, the secondary button calls [onContextClick], or shows a menu. When the host asks
+ * for mouse reports, it gets the buttons, the wheel, and the motion that it asked for. How the
+ * other mouse gestures work, and when the terminal keeps pointer input from the host, may change in
+ * a minor version: the primary button selects (a drag selects the text it goes over, a double click
+ * a word, and a triple click a line, a drag after either going on by words or lines, and
+ * Shift+click extends the selection by the unit that made it), a click without a drag is a tap, and
+ * the wheel scrolls as a swipe does. When the host asks for mouse reports, holding Shift leaves the
+ * mouse to the terminal, as in xterm; while the display shows the scrollback, the mouse and touches
+ * are the terminal's too, as a report could not tell its rows from the screen's, until the display
+ * is back at the bottom.
  *
  * @param session The session to display, which may outlive this composable.
  * @param modifier The modifier to apply to the terminal. Its size sets the number of columns and
  *   rows. Where the constraints leave the size free, the terminal takes 80 columns and 24 rows, or
  *   as much of that as the constraints allow; give it a size, such as with `fillMaxSize` or
- *   `weight`, to fill the space instead. Laid out with no width or height, it logs a warning and
- *   leaves the session's size as it was. A `focusRequester` here lets the app focus the terminal,
- *   which then gets the hardware keys; a tap that the host does not get also shows the software
- *   keyboard, and so does [TerminalState.showKeyboard].
+ *   `weight`, to fill the space instead. Laid out with no width or height, it leaves the session's
+ *   size as it was. A `focusRequester` here lets the app focus the terminal, which then gets the
+ *   hardware keys; a tap that the host does not get also shows the software keyboard, and so does
+ *   [TerminalState.showKeyboard].
  * @param state The selection, the search, the scroll position, the zoom, and the software keyboard,
  *   which the app can read and change. By default, a state that the app cannot reach.
  * @param style The appearance of the terminal.
  * @param linkPatterns The text to show as links, besides OSC 8 hyperlinks, in order of priority. By
  *   default, the URLs in the text. The patterns run on the main thread when the display changes,
  *   without a bound on their work; see [LinkPattern] for the patterns to give.
- * @param onLinkClick Called on the main thread with the link that the user tapped, or clicked with
- *   Ctrl held. Show its URL, and open it only when the user confirms. Null to make links not
- *   clickable.
+ * @param onLinkClick Called on the main thread with the link that the user opened. Show its URL,
+ *   and open it only when the user confirms. Null to make links not clickable.
  * @param onContextClick Called on the main thread when the user clicks the secondary mouse button
  *   and the host does not get the click, with a [TerminalContextClick] holding the position of the
  *   click in pixels from the top left of this composable (within the padding that [modifier] may
