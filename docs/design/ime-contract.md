@@ -222,7 +222,7 @@ The limit of the input history is an argument of `ImeEditor` (`maxHistoryLength`
 The IME connects to `TerminalInputView` in `vtfx-compose`, a `View` that the `Terminal` composable lays out behind the grid with the same bounds ([decisions/0082](../decisions/0082-ime-editing-model.md)).
 
 - `onCreateInputConnection` fills `EditorInfo` (section 3) and returns `TerminalInputConnection` itself. No wrapper of Compose's text input sits between them, so every call of section 6, `replaceText` included, reaches the editing model as the IME made it.
-- The view draws nothing and is not exposed to accessibility services (the rows over it are). A tap on the grid moves the focus to the view and shows the software keyboard.
+- The view draws nothing and is not exposed to accessibility services (the rows over it are). A tap on the grid moves the focus to the view and shows the software keyboard; a tap that the host gets as a click only moves the focus (section 2 of [compose-input.md](compose-input.md)), and `TerminalState.showKeyboard()` and `hideKeyboard()` let the app show and hide the keyboard (section 5 of compose-input.md).
 - Its coordinates are the grid's, which is what `CursorAnchorInfo` (section 7) is computed in.
 - Physical keys reach it while it has the focus: first the app's handler before the IME (`dispatchKeyEventPreIme`), then the IME, then `onKeyDown` and `onKeyUp` for the keys the IME did not consume (6.3).
 

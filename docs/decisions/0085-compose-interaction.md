@@ -10,14 +10,17 @@ Requirement 5.4 asks for physical keyboards and modifier keys, touch scrolling a
 
 ## 1. Touch
 
-A tap shows the keyboard, and is also reported as a click when the host asks for the mouse; a vertical swipe scrolls the scrollback, sends arrow keys on the alternate screen (as xterm's alternateScroll), or reports the wheel when the host asks for the mouse; a long press selects and shows a menu to copy and paste. Drags are never reported from touch. See section 2 of [compose-input.md](../design/compose-input.md).
+A tap shows the keyboard; when the host asks for the mouse, it is reported as a click instead, and only focuses the terminal, leaving the software keyboard as it is, shown or hidden, for the app to show with `TerminalState.showKeyboard()` (topic 5). A vertical swipe scrolls the scrollback, sends arrow keys on the alternate screen (as xterm's alternateScroll), or reports the wheel when the host asks for the mouse; a long press selects and shows a menu to copy and paste. Drags are never reported from touch. See section 2 of [compose-input.md](../design/compose-input.md).
 
-**Why.** Swipes are kept for scrolling, so that there is a means of scrolling also when the host asks for the mouse.
+**Why.** Swipes are kept for scrolling, so that there is a means of scrolling also when the host asks for the mouse. A program that asks for the mouse, such as tmux with its mouse on, takes taps on its panes, tabs, and buttons to move around in it, often without typing: showing the keyboard at each tap covered half of a phone's screen again after the user had hidden it, and resized the terminal, which made the program redraw. A tap that the host gets still focuses the terminal, so that a hardware keyboard types into it, and a keyboard already shown stays, so that clicking a pane and typing into it works as before.
 
 **Alternatives considered.**
 - **Report drags as mouse drags when the host asks for the mouse**: There would be no means of scrolling. Assigning one of the two to two-finger gestures is an option, but it tends to conflict with the IME and system gestures.
+- **Show the keyboard on every tap, as before**: The keyboard comes back at each tap in such programs, and the app could not stop it.
+- **A parameter of `Terminal` choosing whether reported taps show the keyboard**: Every app would have to choose, and would need a button for the keyboard either way, for when taps do not show it.
+- **Hide the keyboard on taps that the host gets**: Clicking a pane to type into it would take the keyboard away.
 
-**Impact of reversing.** Change the branches in `TerminalGestures` and section 2 of [compose-input.md](../design/compose-input.md).
+**Impact of reversing.** Change the branches in `TerminalGestures`, `onReportedTap` in `Terminal`, and section 2 of [compose-input.md](../design/compose-input.md).
 
 ## 2. Mouse
 
@@ -27,7 +30,7 @@ A pointer whose `PointerType` is `Mouse` gets desktop behavior; touch, stylus, a
 2. With mouse reporting, the host gets the buttons, the wheel, and the motion it asked for. Shift leaves the mouse to the terminal, as in xterm, and never reaches the host from the mouse.
 3. The middle button does nothing without reporting.
 4. No menu appears after a mouse selection; the right click shows it.
-5. A click focuses the terminal and asks for the software keyboard, as a tap does; vtfx does not try to tell desktop-like devices apart.
+5. A click that the host does not get focuses the terminal and asks for the software keyboard, as a tap does; one that it gets only focuses the terminal, as a tap that it gets does (topic 1). vtfx does not try to tell desktop-like devices apart.
 6. Horizontal scrolling is not reported.
 
 **Why.** Chromebooks, DeX, and tablets with a mouse need desktop input, which follows desktop terminals, and Shift follows xterm. Android has no primary selection for the middle button to paste, and pasting into a shell by accident is a risk. Desktop apps do not pop a toolbar when the mouse selects. With a hardware keyboard attached, Android normally does not show the software keyboard (Gboard's "Show on-screen keyboard" is off by default then). `MouseButton` has no buttons for horizontal scrolling, and few hosts use them.
@@ -77,7 +80,7 @@ The selection stays on the text the user selected: its cells are named by line n
 4. Main thread only, as Compose state is, with no run-time check, as for the other internal display state.
 5. `showKeyboard()` focuses the terminal and shows the software keyboard, as a tap does, and `hideKeyboard()` hides it while the terminal has the focus, keeping the focus. Whether the keyboard shows is left to the IME's window insets.
 
-**Why.** An app needs to copy from its own menu or shortcut (Ctrl+Shift+C), not only from the long-press menu. A clip goes to the system in one Binder transaction, which fails above about 1 MB, and the text is built on the main thread. An app also needs its own button to show and hide the software keyboard: the Back key that hides it is not on every device's screen, and a tap that shows it also drops the selection and, where the host asks for the mouse, clicks. The view that the IME connects to is internal, so the app cannot call `InputMethodManager` on it itself. Hiding keeps the focus, so that a hardware keyboard still types into the terminal; hiding from another focused view would hide that view's keyboard. The app lays the terminal out by the IME's insets already, and they tell whether the keyboard shows also when the user hides it with Back or the IME's own key, which the terminal is not told.
+**Why.** An app needs to copy from its own menu or shortcut (Ctrl+Shift+C), not only from the long-press menu. A clip goes to the system in one Binder transaction, which fails above about 1 MB, and the text is built on the main thread. An app also needs its own button to show and hide the software keyboard: the Back key that hides it is not on every device's screen, and where the host asks for the mouse, a tap is a click that leaves the keyboard hidden (topic 1). The view that the IME connects to is internal, so the app cannot call `InputMethodManager` on it itself. Hiding keeps the focus, so that a hardware keyboard still types into the terminal; hiding from another focused view would hide that view's keyboard. The app lays the terminal out by the IME's insets already, and they tell whether the keyboard shows also when the user hides it with Back or the IME's own key, which the terminal is not told.
 
 **Alternatives considered.**
 - **Methods on `TerminalSession` (`session.copySelection()`)**: The selection belongs to one display of the session ([0084](0084-session-and-threads.md)); a session shown twice has two selections, and a session without a UI has none.

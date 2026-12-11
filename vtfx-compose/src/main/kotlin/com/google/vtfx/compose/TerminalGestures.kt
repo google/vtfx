@@ -58,9 +58,10 @@ import kotlin.math.sign
  * (docs/decisions/0085); [terminalPanAndZoom] handles touches that move, and [terminalMouse] a
  * mouse:
  *
- * - A tap shows the keyboard, and if the host asked for mouse events, it is also a click. A tap
- *   drops the selection. A tap on a link that the host does not get, or a tap on a link with Ctrl
- *   held, which the host never gets, calls [onLinkTap] instead of showing the keyboard.
+ * - A tap shows the keyboard, through [onTap]. If the host asked for mouse events, it is a click
+ *   instead, and [onReportedTap] focuses the terminal without showing the keyboard
+ *   (docs/decisions/0085). A tap drops the selection. A tap on a link that the host does not get,
+ *   or a tap on a link with Ctrl held, which the host never gets, calls [onLinkTap] instead.
  * - A long press selects the word under it, and moving the finger then extends the selection by
  *   words. [onSelectionStart] is called when it selects, and [onSelectionEnd] when the finger is
  *   lifted, with the position to show a menu at.
@@ -70,12 +71,15 @@ import kotlin.math.sign
 internal fun Modifier.terminalGestures(
     display: TerminalDisplay,
     metrics: CellMetrics,
+    /** A tap that the host does not get, off links. */
     onTap: () -> Unit,
+    /** A tap that the host got as a click. */
+    onReportedTap: () -> Unit,
     /** The clickable link at a cell of the display [TerminalSnapshot], or null. */
     linkAt: (TerminalSnapshot, Cell) -> TerminalLink?,
     /**
      * Called for a tap on a link, unless the host gets the tap as a click (a tap with Ctrl it never
-     * gets); [onTap] is called for the other taps.
+     * gets); [onTap] or [onReportedTap] is called for the other taps.
      */
     onLinkTap: (TerminalLink) -> Unit,
     onSelectionStart: () -> Unit,
@@ -100,16 +104,16 @@ internal fun Modifier.terminalGestures(
                         link != null && (!reporting || currentEvent.keyboardModifiers.isCtrlPressed)
                     ) {
                         onLinkTap(link)
+                    } else if (reporting) {
+                        val (column, row) = cellAt(down.position, metrics, session)
+                        session.sendMouse(
+                            MouseReport(MouseButton.Left, MouseAction.Press, column, row)
+                        )
+                        session.sendMouse(
+                            MouseReport(MouseButton.Left, MouseAction.Release, column, row)
+                        )
+                        onReportedTap()
                     } else {
-                        if (reporting) {
-                            val (column, row) = cellAt(down.position, metrics, session)
-                            session.sendMouse(
-                                MouseReport(MouseButton.Left, MouseAction.Press, column, row)
-                            )
-                            session.sendMouse(
-                                MouseReport(MouseButton.Left, MouseAction.Release, column, row)
-                            )
-                        }
                         onTap()
                     }
                 }

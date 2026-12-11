@@ -100,25 +100,28 @@ import kotlinx.coroutines.flow.drop
  * [style][TerminalStyle.padding]; the session reports them through
  * [com.google.vtfx.session.TerminalSessionListener.onResize] when the composable is first laid out,
  * even if they are the session's size, and then when they change. A tap focuses the terminal and
- * shows the keyboard, and a vertical swipe scrolls through the scrollback (or, when the host asks
- * for them, sends mouse wheel events or arrow keys), going on after a flick until a touch stops it.
- * A pinch zooms into a part of the terminal, up to 4 times, without changing its columns and rows;
- * one finger then moves the zoomed part before it scrolls, and typing brings the cursor into view.
- * [TerminalState.zoom] of [state] tells the zoom.
+ * shows the keyboard (unless the host gets it as a click, as below), and a vertical swipe scrolls
+ * through the scrollback (or, when the host asks for them, sends mouse wheel events or arrow keys),
+ * going on after a flick until a touch stops it. A pinch zooms into a part of the terminal, up to 4
+ * times, without changing its columns and rows; one finger then moves the zoomed part before it
+ * scrolls, and typing brings the cursor into view. [TerminalState.zoom] of [state] tells the zoom.
  *
  * A tap on a link, and a mouse click on it with Ctrl held, call [onLinkClick], which then neither
  * focuses the terminal nor shows the keyboard; a mouse click without Ctrl acts as a click
  * elsewhere. The terminal decides this, so that links open the same way in every app. When the host
  * asks for mouse reports, it gets the taps and the clicks, on links too, except those with Ctrl on
- * links, which still call [onLinkClick]. Links are OSC 8 hyperlinks ([TerminalLink.Explicit]) and
- * the text that [linkPatterns] match ([TerminalLink.Matched]), both underlined; where they overlap,
- * the hyperlink wins, and so does the earlier pattern of two. A match that a hyperlink removes
- * still hides the later patterns' matches that it overlaps; so does a match over concealed text
- * (SGR 8), which is not a link. The URL of any link may differ from what the user sees: an OSC 8
- * hyperlink's text and URL come from the host apart, and text in the background's color or out of
- * view can be part of a match. Show the URL to the user, and call [TerminalSession.openUrl] only
- * when they confirm. Without [onLinkClick], links are not clickable, and [linkPatterns] are not
- * matched.
+ * links, which still call [onLinkClick]. A tap or a click that the host gets focuses the terminal
+ * but leaves the software keyboard as it is, shown or hidden, so that taps on the host's panes and
+ * buttons do not bring the keyboard up over the terminal; the app shows it with
+ * [TerminalState.showKeyboard], as from a button of its own. Links are OSC 8 hyperlinks
+ * ([TerminalLink.Explicit]) and the text that [linkPatterns] match ([TerminalLink.Matched]), both
+ * underlined; where they overlap, the hyperlink wins, and so does the earlier pattern of two. A
+ * match that a hyperlink removes still hides the later patterns' matches that it overlaps; so does
+ * a match over concealed text (SGR 8), which is not a link. The URL of any link may differ from
+ * what the user sees: an OSC 8 hyperlink's text and URL come from the host apart, and text in the
+ * background's color or out of view can be part of a match. Show the URL to the user, and call
+ * [TerminalSession.openUrl] only when they confirm. Without [onLinkClick], links are not clickable,
+ * and [linkPatterns] are not matched.
  *
  * Hardware keys go to the focused terminal. An app takes keys for its own shortcuts, such as
  * Ctrl+Shift+C and Ctrl+Shift+V for copy and paste, with [onPreImeKeyEvent], which sees them before
@@ -148,8 +151,8 @@ import kotlinx.coroutines.flow.drop
  *   as much of that as the constraints allow; give it a size, such as with `fillMaxSize` or
  *   `weight`, to fill the space instead. Laid out with no width or height, it logs a warning and
  *   leaves the session's size as it was. A `focusRequester` here lets the app focus the terminal,
- *   which then gets the hardware keys; a tap also shows the software keyboard, and so does
- *   [TerminalState.showKeyboard].
+ *   which then gets the hardware keys; a tap that the host does not get also shows the software
+ *   keyboard, and so does [TerminalState.showKeyboard].
  * @param state The selection, the search, the scroll position, the zoom, and the software keyboard,
  *   which the app can read and change. By default, a state that the app cannot reach.
  * @param style The appearance of the terminal.
@@ -298,6 +301,15 @@ internal fun Terminal(
         toolbar.hide()
         inputView?.showKeyboard()
     }
+    // A tap or a click that the host gets focuses the terminal, for the hardware keys, but leaves
+    // the software keyboard as it is: in a program that asks for the mouse, such as tmux with its
+    // mouse on, taps go to its panes and buttons, and the keyboard would come up over the screen at
+    // each of them. The app shows it with TerminalState.showKeyboard (docs/decisions/0085).
+    val onReportedTap: () -> Unit = {
+        display.selection = null
+        toolbar.hide()
+        inputView?.requestFocus()
+    }
     // The link at a cell of the display, if links are clickable.
     val clickableLinkAt = { snapshot: TerminalSnapshot, cell: Cell ->
         if (currentOnLinkClick == null) null else linkAt(snapshot, cell, currentLinkFinder)
@@ -351,6 +363,7 @@ internal fun Terminal(
                 style.padding,
                 layoutDirection,
                 onClick = onTap,
+                onReportedClick = onReportedTap,
                 linkAt = clickableLinkAt,
                 onLinkClick = onLinkTap,
                 onContextClick = { position ->
@@ -446,6 +459,7 @@ internal fun Terminal(
                         display,
                         metrics,
                         onTap = onTap,
+                        onReportedTap = onReportedTap,
                         linkAt = clickableLinkAt,
                         onLinkTap = onLinkTap,
                         onSelectionStart = {

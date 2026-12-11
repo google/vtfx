@@ -22,6 +22,7 @@ import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
+import android.view.inputmethod.InputMethodManager
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
@@ -60,6 +61,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
@@ -93,6 +95,15 @@ class TerminalGesturesTest {
 
     /** The view that holds the terminal, for events that Compose's injection cannot make. */
     private lateinit var view: View
+
+    /** Whether the software keyboard shows, as Robolectric's input method manager records it. */
+    private val keyboardShown: Boolean
+        get() =
+            shadowOf(
+                    RuntimeEnvironment.getApplication()
+                        .getSystemService(InputMethodManager::class.java)
+                )
+                .isSoftInputVisible
 
     private fun show(output: String) {
         composeRule.setContent {
@@ -851,6 +862,60 @@ class TerminalGesturesTest {
         composeRule.onRoot().performTouchInput { click(Offset(1f, 1f)) }
         composeRule.waitForIdle()
         assertEquals("\u001b[<0;1;1M\u001b[<0;1;1m", sent.toString())
+    }
+
+    @Test
+    fun aTapFocusesTheTerminalAndShowsTheKeyboard() {
+        // Focus reports (mode 1004) tell when the terminal gains the focus.
+        show("\u001b[?1004h")
+
+        composeRule.onRoot().performTouchInput { click(Offset(1f, 1f)) }
+        composeRule.waitForIdle()
+
+        assertEquals("\u001b[I", sent.toString())
+        assertTrue(keyboardShown)
+    }
+
+    @Test
+    fun aTapThatTheHostGetsFocusesTheTerminalWithoutTheKeyboard() {
+        // In a program that asks for the mouse, such as tmux with its mouse on, taps go to its
+        // panes and buttons: the keyboard would come up over the screen at each of them.
+        show("\u001b[?1004h\u001b[?1000h\u001b[?1006h")
+
+        composeRule.onRoot().performTouchInput { click(Offset(1f, 1f)) }
+        composeRule.waitForIdle()
+
+        assertEquals("\u001b[<0;1;1M\u001b[<0;1;1m\u001b[I", sent.toString())
+        assertFalse(keyboardShown)
+    }
+
+    @Test
+    fun aTapThatTheHostGetsLeavesAShownKeyboard() {
+        show("")
+        composeRule.onRoot().performTouchInput { click(Offset(1f, 1f)) }
+        composeRule.waitForIdle()
+        assertTrue(keyboardShown)
+        session.feed("\u001b[?1000h\u001b[?1006h".toByteArray())
+        composeRule.waitForIdle()
+
+        composeRule.onRoot().performTouchInput { click(Offset(1f, 1f)) }
+        composeRule.waitForIdle()
+
+        assertEquals("\u001b[<0;1;1M\u001b[<0;1;1m", sent.toString())
+        assertTrue(keyboardShown)
+    }
+
+    @Test
+    fun aTapWhileScrolledBackInMouseModeShowsTheKeyboard() {
+        // The host does not get the tap, so it is the terminal's, as without mouse reports.
+        show("${lines(100)}\u001b[?1000h\u001b[?1006h")
+        composeRule.runOnIdle { display.scrollBy(3) }
+
+        composeRule.onRoot().performTouchInput { click(Offset(1f, 1f)) }
+        composeRule.waitForIdle()
+
+        assertEquals("", sent.toString())
+        assertTrue(keyboardShown)
     }
 
     @Test

@@ -215,8 +215,10 @@ public class TerminalState {
 
     /**
      * Focuses the terminal, which then gets the hardware keys, and shows the software keyboard, as
-     * a tap on the terminal does. For the app's own button that shows the keyboard. Android may
-     * still not show it, as when a hardware keyboard is attached.
+     * a tap on the terminal does where the host does not get it as a click. For the app's own
+     * button that shows the keyboard, which the user needs where the host asks for the mouse: a tap
+     * that the host gets leaves the keyboard hidden. Android may still not show it, as when a
+     * hardware keyboard is attached.
      */
     public fun showKeyboard() {
         display?.keyboardHost?.showKeyboard()

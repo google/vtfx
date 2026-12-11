@@ -16,6 +16,7 @@
 
 package com.google.vtfx.compose
 
+import android.view.inputmethod.InputMethodManager
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -48,6 +49,7 @@ import com.google.vtfx.core.KeyModifiers
 import com.google.vtfx.session.TerminalSession
 import com.google.vtfx.testing.hyperlink
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -56,6 +58,8 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -65,6 +69,15 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [SDK])
 class TerminalMouseTest {
     @get:Rule val composeRule = createComposeRule()
+
+    /** Whether the software keyboard shows, as Robolectric's input method manager records it. */
+    private val keyboardShown: Boolean
+        get() =
+            shadowOf(
+                    RuntimeEnvironment.getApplication()
+                        .getSystemService(InputMethodManager::class.java)
+                )
+                .isSoftInputVisible
 
     private val sent = StringBuilder()
     private val clipboard = RecordingClipboard()
@@ -882,6 +895,22 @@ class TerminalMouseTest {
         show("\u001b[?1004h")
         mouse { click(cell(1, 0)) }
         assertEquals("\u001b[I", sent.toString())
+    }
+
+    @Test
+    fun aClickAsksForTheKeyboard() {
+        // Android does not show it while a hardware keyboard is attached (docs/decisions/0085).
+        show("")
+        mouse { click(cell(1, 0)) }
+        assertTrue(keyboardShown)
+    }
+
+    @Test
+    fun aClickThatTheHostGetsFocusesTheTerminalWithoutTheKeyboard() {
+        show("\u001b[?1004h\u001b[?1000h\u001b[?1006h")
+        mouse { click(cell(1, 0)) }
+        assertEquals("\u001b[<0;2;1M\u001b[<0;2;1m\u001b[I", sent.toString())
+        assertFalse(keyboardShown)
     }
 
     @Test

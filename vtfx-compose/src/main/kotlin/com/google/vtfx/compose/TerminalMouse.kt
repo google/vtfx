@@ -55,8 +55,8 @@ import kotlin.math.pow
  * When the host asks for mouse reports, the buttons, the wheel, and the motion that the host asked
  * for are reported, unless Shift is held, which leaves the mouse to the terminal as xterm does, or
  * the display shows the scrollback, whose rows the reports cannot tell from the screen's. A press
- * of the primary button with Ctrl on a link is never reported: it clicks the link, as below.
- * Otherwise:
+ * of the primary button with Ctrl on a link is never reported: it clicks the link, as below. The
+ * release of a reported primary button calls [onReportedClick]. Otherwise:
  * - The primary button selects: a drag selects the cells it goes over, a double click selects a
  *   word and a triple click a line, and the drag that follows extends them by words or lines; a
  *   click with Shift extends the selection by the unit that made it. A click without a drag is a
@@ -74,8 +74,13 @@ internal fun Modifier.terminalMouse(
     /** The padding around the grid within this modifier's bounds, where the mouse also acts. */
     padding: PaddingValues,
     layoutDirection: LayoutDirection,
-    /** A click that is not on a link, or a click that the host got with the primary button. */
+    /** A click that is not on a link and that the host does not get. */
     onClick: () -> Unit,
+    /**
+     * A click that the host got with the primary button, which focuses the terminal without the
+     * software keyboard (docs/decisions/0085).
+     */
+    onReportedClick: () -> Unit,
     /** The clickable link at a cell of the display [TerminalSnapshot], or null. */
     linkAt: (TerminalSnapshot, Cell) -> TerminalLink?,
     /** A click with Ctrl on a link. */
@@ -104,6 +109,7 @@ internal fun Modifier.terminalMouse(
                 gridOffset,
                 viewConfiguration,
                 onClick,
+                onReportedClick,
                 linkAt,
                 onLinkClick,
                 onContextClick,
@@ -180,6 +186,7 @@ private class MouseHandler(
     private val gridOffset: Offset,
     private val viewConfiguration: ViewConfiguration,
     private val onClick: () -> Unit,
+    private val onReportedClick: () -> Unit,
     private val linkAt: (TerminalSnapshot, Cell) -> TerminalLink?,
     private val onLinkClick: (TerminalLink) -> Unit,
     private val onContextClick: (Offset) -> Unit,
@@ -492,7 +499,7 @@ private class MouseHandler(
                 cellAt(grid(change.position), metrics, session),
                 modifiers,
             )
-            if (button == Button.Primary) onClick()
+            if (button == Button.Primary) onReportedClick()
             return
         }
         if (button != Button.Primary) return
