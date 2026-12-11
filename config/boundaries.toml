@@ -370,10 +370,12 @@ packages = [
 ]
 # The pixels of images (docs/decisions/0080) are copied into bitmaps; a Bundle only passes through
 # the IME's private commands; OnPreDrawListener watches the input view's position on the screen
-# (docs/design/ime-contract.md section 7).
+# (docs/design/ime-contract.md section 7); the input view's window token only names its window to
+# the input method manager, to hide the software keyboard (docs/design/compose-input.md section 5).
 types = [
     "android/graphics/Bitmap",
     "android/os/Bundle",
+    "android/os/IBinder",
     "android/view/ViewTreeObserver$OnPreDrawListener",
 ]
 members = [
@@ -393,6 +395,9 @@ members = [
     # (docs/design/ime-contract.md section 7).
     "android/view/View.getViewTreeObserver",
     "android/view/View.getWidth",
+    # Hiding the software keyboard of the input view's window (docs/design/compose-input.md
+    # section 5).
+    "android/view/View.getWindowToken",
     "android/view/View.hasFocus",
     "android/view/View.hasWindowFocus",
     # Watching the input view's position only while it is attached, so that the listener is never
@@ -417,6 +422,9 @@ members = [
     # (docs/design/ime-contract.md section 7).
     "android/view/ViewTreeObserver.addOnPreDrawListener",
     "android/view/ViewTreeObserver.removeOnPreDrawListener",
+    # Hiding the software keyboard for the app's TerminalState.hideKeyboard, only while the input
+    # view has the focus (docs/design/compose-input.md section 5).
+    "android/view/inputmethod/InputMethodManager.hideSoftInputFromWindow",
     "android/view/inputmethod/InputMethodManager.restartInput",
     "android/view/inputmethod/InputMethodManager.showSoftInput",
     "android/view/inputmethod/InputMethodManager.updateCursorAnchorInfo",

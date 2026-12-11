@@ -148,9 +148,10 @@ import kotlinx.coroutines.flow.drop
  *   as much of that as the constraints allow; give it a size, such as with `fillMaxSize` or
  *   `weight`, to fill the space instead. Laid out with no width or height, it logs a warning and
  *   leaves the session's size as it was. A `focusRequester` here lets the app focus the terminal,
- *   which then gets the hardware keys; a tap also shows the software keyboard.
- * @param state The selection, the search, the scroll position, and the zoom, which the app can read
- *   and change. By default, a state that the app cannot reach.
+ *   which then gets the hardware keys; a tap also shows the software keyboard, and so does
+ *   [TerminalState.showKeyboard].
+ * @param state The selection, the search, the scroll position, the zoom, and the software keyboard,
+ *   which the app can read and change. By default, a state that the app cannot reach.
  * @param style The appearance of the terminal.
  * @param linkPatterns The text to show as links, besides OSC 8 hyperlinks, in order of priority. By
  *   default, the URLs in the text. The patterns run on the main thread when the display changes,

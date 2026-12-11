@@ -38,8 +38,9 @@ import java.util.WeakHashMap
 /**
  * The state of a [Terminal] that the app can read and change: the selection, for the app's own Copy
  * command or shortcut, the search, for the app's own search field, the scroll position in the
- * scrollback, for the app's own commands to scroll, and the zoom of a pinch. Create it with
- * [rememberTerminalState] and pass it to [Terminal].
+ * scrollback, for the app's own commands to scroll, the zoom of a pinch, and the software keyboard,
+ * for the app's own button to show or hide it. Create it with [rememberTerminalState] and pass it
+ * to [Terminal].
  *
  * The state acts on the [Terminal] it is passed to while that is in the composition. Before and
  * after, there is nothing to act on: [hasSelection] and [isScrolledBack] are false, [zoom] is 1,
@@ -210,6 +211,27 @@ public class TerminalState {
     /** Shows the whole terminal again, as a pinch out does. */
     public fun resetZoom() {
         display?.resetZoom()
+    }
+
+    /**
+     * Focuses the terminal, which then gets the hardware keys, and shows the software keyboard, as
+     * a tap on the terminal does. For the app's own button that shows the keyboard. Android may
+     * still not show it, as when a hardware keyboard is attached.
+     */
+    public fun showKeyboard() {
+        display?.keyboardHost?.showKeyboard()
+    }
+
+    /**
+     * Hides the software keyboard if it shows for the terminal. The terminal keeps the focus, so
+     * the hardware keys still go to it. Does nothing while another view has the focus, whose
+     * keyboard it is then.
+     *
+     * vtfx does not tell whether the keyboard shows: for a button that toggles it, read the IME's
+     * window insets, such as Compose's `WindowInsets.isImeVisible`.
+     */
+    public fun hideKeyboard() {
+        display?.keyboardHost?.hideKeyboard()
     }
 
     /**

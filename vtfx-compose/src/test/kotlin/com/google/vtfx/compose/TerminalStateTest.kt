@@ -16,6 +16,9 @@
 
 package com.google.vtfx.compose
 
+import android.view.inputmethod.InputMethodManager
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
@@ -23,6 +26,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalTextToolbar
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -40,6 +45,8 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -53,9 +60,20 @@ class TerminalStateTest {
     private val copied
         get() = clipboard.copied
 
-    private val session = TerminalSession({}, clipboard = clipboard)
+    private val sent = StringBuilder()
+    private val session =
+        TerminalSession({ sent.append(String(it, Charsets.UTF_8)) }, clipboard = clipboard)
     private val display = TerminalDisplay(session)
     private val state = TerminalState()
+
+    /** Whether the software keyboard shows, as Robolectric's input method manager records it. */
+    private val keyboardShown: Boolean
+        get() =
+            shadowOf(
+                    RuntimeEnvironment.getApplication()
+                        .getSystemService(InputMethodManager::class.java)
+                )
+                .isSoftInputVisible
 
     private fun show(output: String, width: Int = 300) {
         composeRule.setContent { Terminal(display, Modifier.size(width.dp, 200.dp), state) }
@@ -231,6 +249,65 @@ class TerminalStateTest {
         assertFalse(state.copySelection())
         state.clearSelection()
         assertEquals(emptyList<String>(), copied)
+        state.showKeyboard()
+        assertFalse(keyboardShown)
+        state.hideKeyboard()
+    }
+
+    @Test
+    fun showKeyboardFocusesTheTerminalAndShowsTheKeyboard() {
+        // Focus reports (mode 1004) tell when the terminal gains and loses the focus.
+        show("\u001b[?1004h")
+        sent.setLength(0)
+        assertFalse(keyboardShown)
+
+        composeRule.runOnIdle { state.showKeyboard() }
+        composeRule.waitForIdle()
+
+        assertTrue(keyboardShown)
+        assertEquals("\u001b[I", sent.toString())
+    }
+
+    @Test
+    fun hideKeyboardHidesTheKeyboardAndKeepsTheFocus() {
+        show("\u001b[?1004h")
+        composeRule.runOnIdle { state.showKeyboard() }
+        composeRule.waitForIdle()
+        sent.setLength(0)
+
+        composeRule.runOnIdle { state.hideKeyboard() }
+        composeRule.waitForIdle()
+
+        assertFalse(keyboardShown)
+        assertEquals("", sent.toString())
+        // The keyboard comes back for the same terminal.
+        composeRule.runOnIdle { state.showKeyboard() }
+        composeRule.waitForIdle()
+        assertTrue(keyboardShown)
+    }
+
+    @Test
+    fun hideKeyboardLeavesTheKeyboardOfAnotherView() {
+        val other = FocusRequester()
+        composeRule.setContent {
+            Column {
+                Terminal(display, Modifier.size(300.dp, 100.dp), state)
+                Box(Modifier.size(10.dp).focusRequester(other).focusable())
+            }
+        }
+        composeRule.waitForIdle()
+        session.feed("\u001b[?1004h".toByteArray())
+        composeRule.runOnIdle { state.showKeyboard() }
+        composeRule.waitForIdle()
+        composeRule.runOnIdle { other.requestFocus() }
+        composeRule.waitForIdle()
+        // The terminal gained the focus, then lost it to the other view, whose keyboard it is now.
+        assertEquals("\u001b[I\u001b[O", sent.toString())
+
+        composeRule.runOnIdle { state.hideKeyboard() }
+        composeRule.waitForIdle()
+
+        assertTrue(keyboardShown)
     }
 
     @Test

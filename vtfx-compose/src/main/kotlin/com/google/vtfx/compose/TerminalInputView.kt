@@ -39,7 +39,7 @@ import com.google.vtfx.session.TerminalSession
  * docs/design/ime-contract.md section 6.1 requires (docs/decisions/0082).
  */
 @SuppressLint("ViewConstructor")
-internal class TerminalInputView(context: Context) : View(context), InputHost {
+internal class TerminalInputView(context: Context) : View(context), InputHost, KeyboardHost {
     private val inputMethodManager = context.getSystemService(InputMethodManager::class.java)
     private var display: TerminalDisplay? = null
     private val session: TerminalSession?
@@ -92,8 +92,12 @@ internal class TerminalInputView(context: Context) : View(context), InputHost {
         // Drop any pending dead-key accent, and isolate any stale InputConnection for the previous
         // session from this view's new handler (docs/decisions/0104).
         keyHandler = KeyEventHandler()
-        this.display?.let { if (it.inputHost === this) it.inputHost = null }
+        this.display?.let {
+            if (it.inputHost === this) it.inputHost = null
+            if (it.keyboardHost === this) it.keyboardHost = null
+        }
         this.display = display
+        display?.keyboardHost = this
         // The connection edits the previous session until the IME restarts.
         connection = null
         reporter?.stop()
@@ -118,9 +122,18 @@ internal class TerminalInputView(context: Context) : View(context), InputHost {
     }
 
     /** Focuses this view and shows the software keyboard. */
-    fun showKeyboard() {
+    override fun showKeyboard() {
         requestFocus()
         inputMethodManager.showSoftInput(this, 0)
+    }
+
+    /**
+     * Hides the software keyboard if it shows for this view, and keeps the focus, so that the
+     * hardware keys still come here. Without the focus, the keyboard in the window is another
+     * view's, and stays.
+     */
+    override fun hideKeyboard() {
+        if (isFocused) inputMethodManager.hideSoftInputFromWindow(windowToken, 0)
     }
 
     override fun onCheckIsTextEditor(): Boolean = session != null

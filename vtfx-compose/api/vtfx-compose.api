@@ -132,6 +132,7 @@ public final class com/google/vtfx/compose/TerminalState {
 	public final fun getHasSelection ()Z
 	public final fun getSearchResult ()Lcom/google/vtfx/compose/TerminalSearchResult;
 	public final fun getZoom ()F
+	public final fun hideKeyboard ()V
 	public final fun isScrolledBack ()Z
 	public final fun resetZoom ()V
 	public final fun scrollBy (I)V
@@ -140,6 +141,7 @@ public final class com/google/vtfx/compose/TerminalState {
 	public final fun scrollToTop ()V
 	public final fun search (Ljava/lang/String;Z)V
 	public final fun selectAll ()V
+	public final fun showKeyboard ()V
 }
 
 public final class com/google/vtfx/compose/TerminalStateKt {

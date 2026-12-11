@@ -157,6 +157,9 @@ internal class TerminalDisplay(val session: TerminalSession) : SessionObserver {
     /** Receives the requests of the IME editing model, while this display's view has the focus. */
     var inputHost: InputHost? = null
 
+    /** Shows and hides the software keyboard for this display, while a view is bound to it. */
+    var keyboardHost: KeyboardHost? = null
+
     private val invalidationPending = AtomicBoolean(false)
 
     /**
@@ -962,4 +965,13 @@ internal interface InputHost {
      * from a hardware key that the IME did not consume or from the app's key bar.
      */
     fun onEditorChangedOutsideIme()
+}
+
+/** What a display needs from its view to show and hide the software keyboard. */
+internal interface KeyboardHost {
+    /** Focuses the view and shows the software keyboard. */
+    fun showKeyboard()
+
+    /** Hides the software keyboard if it shows for the view, which keeps the focus. */
+    fun hideKeyboard()
 }

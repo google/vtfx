@@ -75,14 +75,17 @@ The selection stays on the text the user selected: its cells are named by line n
 2. `selectAll()` selects the scrollback and the screen, as the Select all of desktop terminals does; the long-press menu has it too. Copying all the text is bounded (section 4 of [compose-input.md](../design/compose-input.md)).
 3. A state not attached to a `Terminal` does nothing, and a state passed to two terminals acts on the one that entered the composition last.
 4. Main thread only, as Compose state is, with no run-time check, as for the other internal display state.
+5. `showKeyboard()` focuses the terminal and shows the software keyboard, as a tap does, and `hideKeyboard()` hides it while the terminal has the focus, keeping the focus. Whether the keyboard shows is left to the IME's window insets.
 
-**Why.** An app needs to copy from its own menu or shortcut (Ctrl+Shift+C), not only from the long-press menu. A clip goes to the system in one Binder transaction, which fails above about 1 MB, and the text is built on the main thread.
+**Why.** An app needs to copy from its own menu or shortcut (Ctrl+Shift+C), not only from the long-press menu. A clip goes to the system in one Binder transaction, which fails above about 1 MB, and the text is built on the main thread. An app also needs its own button to show and hide the software keyboard: the Back key that hides it is not on every device's screen, and a tap that shows it also drops the selection and, where the host asks for the mouse, clicks. The view that the IME connects to is internal, so the app cannot call `InputMethodManager` on it itself. Hiding keeps the focus, so that a hardware keyboard still types into the terminal; hiding from another focused view would hide that view's keyboard. The app lays the terminal out by the IME's insets already, and they tell whether the keyboard shows also when the user hides it with Back or the IME's own key, which the terminal is not told.
 
 **Alternatives considered.**
 - **Methods on `TerminalSession` (`session.copySelection()`)**: The selection belongs to one display of the session ([0084](0084-session-and-threads.md)); a session shown twice has two selections, and a session without a UI has none.
 - **`selectAll()` selecting only what the display shows**: Simpler, and it would need no new access to the scrollback, but it is not what Select all means in desktop terminals.
 - **No limit on copying all the text**: With a large scrollback, the clip fails on the device (`TransactionTooLargeException`), and the text is built on the main thread.
 - **Throwing when a state is passed to two terminals**: During an animated transition, the old and the new screen are composed together for a moment, with the same state.
+- **The keyboard's functions on `TerminalSession`**: As the selection, the keyboard belongs to a view of the session, not to the session; a session without a UI has none.
+- **A `keyboardShown` state on `TerminalState`**: It would duplicate the IME's insets, and could only follow them, since the IME hides itself without telling the view.
 
 **Impact of reversing.** `TerminalState` is public API; removing it means a new way for the app to reach the selection. To change what Select all covers, change `TerminalDisplay.selectAll` and `selectedText`, and the KDoc of `TerminalState`.
 
