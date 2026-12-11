@@ -3,6 +3,14 @@
 This file lists the notable changes of each release of vtfx, newest first.
 Versions follow Semantic Versioning; before 1.0, any release may break compatibility ([topic 2 of docs/decisions/0087](docs/decisions/0087-public-api.md)).
 
+## 1.0.0-rc.2 - Unreleased
+
+This is the second release candidate of 1.0.0. It fixes a defect found in trial use of 1.0.0-rc.1 and leaves the public API as it was in 1.0.0-rc.1 ([topic 5 of docs/decisions/0110](docs/decisions/0110-compatibility-from-1-0.md)).
+
+### Fixed
+
+- `vtfx-compose`: Holding a character key of a hardware keyboard now repeats it, as the platform's key repeat delay and rate say. Before, IMEs such as Gboard dropped the auto-repeats of the key, both when they committed its press and when they passed the press on with direct input, so holding a letter typed it once. A repeat types again what the IME committed for the press, such as the full-width space of Gboard's Japanese keyboard, and while the IME composes, the repeats stay with it as before.
+
 ## 1.0.0-rc.1 - 2026-12-10
 
 This is the release candidate of 1.0.0, with the public API meant to be final. As a release candidate, it may still break compatibility before 1.0.0 if trial use finds a defect ([topic 5 of docs/decisions/0110](docs/decisions/0110-compatibility-from-1-0.md)).
