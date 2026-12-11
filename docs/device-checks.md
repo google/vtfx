@@ -413,6 +413,7 @@ What to tell us: the Gboard version, the device and Android version, and each ro
 | 19: selection handles | Agents, with touches from a virtual touchscreen | Whether dragging a handle feels right (19.2, 19.3), judged from a recording |
 | 20: zoom, fling, and the loupe | Agents, with touches from `adb shell input` and a multitouch screen made with `uinput` | Whether the fling and the zoom feel like other apps' (20.1, 20.4), judged from a recording |
 | 21: the candidate window when the terminal moves | Agents, with keys from `adb shell input` and window moves from `adb shell input swipe` | — |
+| 22: auto-repeat of hardware keys | Agents, with a virtual keyboard made through `uhid` | — |
 
 ## 17. Throughput
 
@@ -523,3 +524,20 @@ Section 7 of [ime-contract.md](design/ime-contract.md). While the IME monitors t
 | 21.2 | Resize the window, close the activity and open it again, and repeat 21.1 | The same, and no crash |
 
 Run on a real desktop device (API 37, Gboard 18.0) on 2026-12-01, with keys from `adb shell input keyboard keyevent` and the window dragged with `adb shell input swipe` on its caption: in 21.1 and 21.2 the matrix moved from (100, 215) to (1000, 735) with the window, and the candidates followed under the composing text, with nothing in the crash log. The build before the view's moves were watched left the matrix at (100, 215) and the candidates at the window's old place.
+
+## 22. Auto-repeat of hardware keys
+
+Section 7.1 of [compose-input.md](design/compose-input.md), [decisions/0111](decisions/0111-auto-repeat-of-character-keys.md). Gboard drops the auto-repeats of the character keys whose press it commits, and with direct input of the letters whose press it passes on, so `TerminalInputView` makes the repeats follow the press. Robolectric checks the rules with an IME that takes or passes keys, not what a real IME does. Hold each key for two seconds on a hardware keyboard and watch what reaches the host.
+
+| # | Action | Expected |
+|---|---|---|
+| 22.1 | With Gboard's English, hold `a`, then `Shift+A` | The character repeats at the platform's repeat rate |
+| 22.2 | With Gboard's English, hold `a`, then press `s` without releasing `a` | `a` repeats, then only `s` repeats |
+| 22.3 | With Gboard's English, hold `Ctrl+N`, Space, `1`, and Backspace | Each repeats, as before |
+| 22.4 | Repeat 22.1 to 22.3 with the software keyboard shown, and with direct input on | The same |
+| 22.5 | With Gboard's Japanese (romaji input), hold `a`, then press Enter | `あ` and whatever Gboard adds to the composing text for the repeats; no `a` reaches the host |
+| 22.6 | With Gboard's Japanese, hold Space, `1`, and `.` with no composing text | Gboard's full-width characters (`U+3000`, `１`, `。`) repeat; no ASCII character reaches the host |
+| 22.7 | With Gboard's Japanese, type `nihon`, Space, Enter | `日本`, as before |
+| 22.8 | With a German layout for the hardware keyboard, hold the key of `z`, `AltGr+Q`, and `AltGr+E` | `z`, `@`, and `€` repeat |
+
+Run on a real desktop device (API 37, Gboard) on 2026-12-11, with a virtual USB keyboard made through `uhid`: 22.1 to 22.8 as expected, each repeated key sending 33 characters in two seconds (13 in one). The build before 0111 sent one `a` and one `A` for 22.1 and 22.2 (22.4 was not run with it); with direct input, Gboard passed the press of `a` on and dropped its repeats. For 22.5, Gboard added `あ` to the composing text for each repeat in one run and nothing in a later one, with the build before 0111 too; the repeats went to Gboard in both. Holding `e` after the German dead acute sent one `é` with both builds: Gboard keeps the dead accent as composing text, so the press of `e` is made with composing text, and its repeats stay with Gboard, which drops them. On a Pixel Tablet (API 36, Gboard 16.2.4) on 2026-12-11, a prototype of the replay sent 22.1, 22.2, 22.3, 22.5 (with Gboard repeating `あ`), 22.6, and 22.7 as expected.

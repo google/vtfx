@@ -156,7 +156,8 @@ internal class TerminalInputView(context: Context) : View(context), InputHost {
      *
      * After the app's [onPreImeKeyEvent], a key that the session gets with Alt goes to the session
      * here, so that the IME cannot take it for a shortcut of its own, as Gboard takes Alt+V for its
-     * clipboard (docs/decisions/0106).
+     * clipboard (docs/decisions/0106). The auto-repeats of a character key follow its press here,
+     * since Gboard drops them (docs/decisions/0111).
      */
     override fun dispatchKeyEventPreIme(event: KeyEvent): Boolean {
         if (onPreImeKeyEvent(event)) {
@@ -168,6 +169,8 @@ internal class TerminalInputView(context: Context) : View(context), InputHost {
             }
             return true
         }
+        // Before the Alt chords, so that their presses forget the held key too; it never has Alt.
+        if (handleRepeat(event)) return true
         if (KeyEventHandler.sendsAlt(event) && handleKey(event)) return true
         return super.dispatchKeyEventPreIme(event)
     }
@@ -182,6 +185,13 @@ internal class TerminalInputView(context: Context) : View(context), InputHost {
     private fun handleKey(event: KeyEvent): Boolean {
         val display = display ?: return false
         val handled = keyHandler.handle(display.session, event)
+        if (handled) display.notifyEditorChanged()
+        return handled
+    }
+
+    private fun handleRepeat(event: KeyEvent): Boolean {
+        val display = display ?: return false
+        val handled = keyHandler.handleRepeatBeforeIme(display.session, event)
         if (handled) display.notifyEditorChanged()
         return handled
     }

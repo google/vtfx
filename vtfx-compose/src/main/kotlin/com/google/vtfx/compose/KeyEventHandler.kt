@@ -31,7 +31,8 @@ import com.google.vtfx.session.TerminalSession
  * (docs/design/ime-contract.md section 6.3, docs/design/compose-input.md section 7.1).
  *
  * One instance belongs to each [TerminalInputView] and keeps the pending accent of dead-key
- * composition (docs/decisions/0104, docs/decisions/0105).
+ * composition (docs/decisions/0104, docs/decisions/0105) and the character key held down, whose
+ * auto-repeats follow its press (docs/decisions/0111).
  */
 internal class KeyEventHandler {
     /**
@@ -40,9 +41,97 @@ internal class KeyEventHandler {
      */
     private var pendingAccent: Int = 0
 
-    /** Drops any pending dead-key accent. */
+    /**
+     * The character key held down, whose auto-repeats follow where its press went, or null
+     * (docs/decisions/0111).
+     */
+    private var heldKey: HeldKey? = null
+
+    /** Drops any pending dead-key accent and forgets the held key. */
     fun reset() {
         pendingAccent = 0
+        heldKey = null
+    }
+
+    /**
+     * Watches a hardware key event that the window dispatches before the IME, and returns whether
+     * it handled it there: the auto-repeats of a character key without Ctrl, Alt, or Meta, pressed
+     * while there was no composing text, follow its press, since Gboard drops them
+     * (docs/decisions/0111). If the IME took the press and committed text for it, each repeat
+     * commits that text again, while there is still no composing text; if the IME passed the press
+     * on to [handle], [handle] takes the repeats too. Every other event goes to the IME.
+     */
+    fun handleRepeatBeforeIme(session: TerminalSession, event: KeyEvent): Boolean {
+        if (isModifierKey(event.keyCode)) return false
+        val held = heldKey
+        if (event.action != KeyEvent.ACTION_DOWN) {
+            if (held != null && held.isPressOf(event)) heldKey = null
+            return false
+        }
+        if (event.repeatCount == 0) {
+            heldKey =
+                if (isPlainCharacter(event)) {
+                    session.edit { editor ->
+                        if (editor.composing.text.isEmpty()) {
+                            HeldKey(
+                                event.downTime,
+                                event.keyCode,
+                                Press.TakenByIme(editor.text, replay = null),
+                            )
+                        } else {
+                            null
+                        }
+                    }
+                } else {
+                    null
+                }
+            return false
+        }
+        if (held == null || !held.isPressOf(event)) return false
+        return when (val press = held.press) {
+            Press.PassedOn -> handle(session, event)
+            is Press.TakenByIme -> replay(session, held, press)
+        }
+    }
+
+    private fun replay(session: TerminalSession, held: HeldKey, press: Press.TakenByIme): Boolean =
+        session.edit { editor ->
+            if (editor.composing.text.isNotEmpty()) return@edit false
+            val replay = press.replay ?: press.committedBy(editor.text)
+            if (replay.isEmpty()) {
+                heldKey = null
+                return@edit false
+            }
+            heldKey = held.copy(press = press.copy(replay = replay))
+            editor.commitText(replay)
+            true
+        }
+
+    /** A character key held down, known by the down time and key code of its press. */
+    private data class HeldKey(val downTime: Long, val keyCode: Int, val press: Press) {
+        fun isPressOf(event: KeyEvent): Boolean =
+            event.downTime == downTime && event.keyCode == keyCode
+    }
+
+    /** Where the press of the held key went. */
+    private sealed interface Press {
+        /**
+         * The IME took the press. [historyBefore] is the edit buffer at the press, which had no
+         * composing text, and [replay] the text that the IME committed for the press, fixed at the
+         * first auto-repeat so that the replays themselves do not count.
+         */
+        data class TakenByIme(val historyBefore: String, val replay: String?) : Press {
+            /**
+             * What the IME added after [historyBefore] to make [text], or "" if it did anything
+             * else, such as deleting text or resetting the input history: then the repeats stay
+             * with the IME.
+             */
+            fun committedBy(text: String): String =
+                if (text.startsWith(historyBefore)) text.substring(historyBefore.length) else ""
+        }
+
+        /** The IME passed the press on to [handle]. */
+        data object PassedOn : Press
     }
 
     /**
@@ -52,6 +141,10 @@ internal class KeyEventHandler {
      */
     fun handle(session: TerminalSession, event: KeyEvent): Boolean {
         if (isModifierKey(event.keyCode)) return false
+        val held = heldKey
+        if (held != null && event.action == KeyEvent.ACTION_DOWN && held.isPressOf(event)) {
+            heldKey = held.copy(press = Press.PassedOn)
+        }
         val down = event.action == KeyEvent.ACTION_DOWN
         val modifiers = modifiersOf(event)
         val special = specialKey(event)
@@ -157,6 +250,15 @@ internal class KeyEventHandler {
          * one: it is sent without Alt (docs/decisions/0105).
          */
         fun sendsAlt(event: KeyEvent): Boolean = toKeyStroke(event)?.modifiers?.alt == true
+
+        /**
+         * Returns whether [event] is a character key without Ctrl, Alt, or Meta (an AltGr character
+         * counts), whose press an IME may take and commit as text. Dead keys do not count.
+         */
+        private fun isPlainCharacter(event: KeyEvent): Boolean {
+            val stroke = toKeyStroke(event) as? KeyStroke.Character ?: return false
+            return !stroke.modifiers.ctrl && !stroke.modifiers.alt && !stroke.modifiers.meta
+        }
 
         /** Returns the key stroke for [event], or null if it is not a terminal key (e.g. Back). */
         fun toKeyStroke(event: KeyEvent): KeyStroke? {
