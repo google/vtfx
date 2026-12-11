@@ -1,6 +1,6 @@
 # Auto-repeats of character keys follow their press
 
-- Status: Provisional
+- Status: Approved
 - Date: 2026-12-11
 - Related: Requirement 5.3, section 7.1 of [compose-input.md](../design/compose-input.md), section 7 of [ime-contract.md](../design/ime-contract.md), [0082](0082-ime-editing-model.md), [0104](0104-dead-keys.md), [0106](0106-alt-chords-before-the-ime.md)
 
