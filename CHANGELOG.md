@@ -3,7 +3,7 @@
 This file lists the notable changes of each release of vtfx, newest first.
 Versions follow Semantic Versioning; before 1.0, any release may break compatibility ([topic 2 of docs/decisions/0087](docs/decisions/0087-public-api.md)).
 
-## 1.0.0-rc.3 - Unreleased
+## 1.0.0-rc.3 - 2026-12-11
 
 This is the third release candidate of 1.0.0. It changes what a tap on the terminal does to the software keyboard after trial use of 1.0.0-rc.2, adds a way for the app to show and hide the keyboard, and narrows what the KDoc promises, so that minor versions can still tune the behavior that apps do not build on ([topic 5 of docs/decisions/0110](docs/decisions/0110-compatibility-from-1-0.md)).
 
