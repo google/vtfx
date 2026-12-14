@@ -176,6 +176,8 @@ adb -s SERIAL logcat -c
 adb -s SERIAL shell am start -S -W -n com.google.vtfx.sample/.MainActivity --ez benchmark true
 ```
 
+Pass `--es font sans-serif` (or another system font family) to run the benchmark with that font instead of the default.
+
 Wait about a minute and a half, then read the results.
 
 ```bash

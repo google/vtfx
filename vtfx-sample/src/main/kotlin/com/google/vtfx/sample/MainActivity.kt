@@ -106,8 +106,11 @@ class MainActivity : ComponentActivity() {
             }
             val fonts = viewModel.fonts
             val font =
-                if (fonts.isEmpty()) TerminalFont.System()
-                else TerminalFont.Sanitized(fonts.map { SanitizedFamily(it) })
+                when {
+                    options.font != null -> TerminalFont.System(options.font)
+                    fonts.isEmpty() -> TerminalFont.System()
+                    else -> TerminalFont.Sanitized(fonts.map { SanitizedFamily(it) })
+                }
             Column(Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding()) {
                 if (searching) SearchBar(state, onClose = { searching = false })
                 Box(Modifier.fillMaxWidth().weight(1f)) {

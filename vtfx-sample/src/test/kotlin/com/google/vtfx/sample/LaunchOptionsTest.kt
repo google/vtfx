@@ -29,7 +29,7 @@ class LaunchOptionsTest {
             LaunchOptions.EXTRA_SNAPSHOT to true,
         )
 
-    private val strings = mutableMapOf("locale" to "ja")
+    private val strings = mutableMapOf("locale" to "ja", "font" to "sans-serif")
 
     private fun read(debuggable: Boolean, profileable: Boolean) =
         LaunchOptions.read(
@@ -47,6 +47,7 @@ class LaunchOptionsTest {
         assertTrue(options.throughput)
         assertTrue(options.snapshot)
         assertEquals("ja", options.locale)
+        assertEquals("sans-serif", options.font)
     }
 
     @Test
@@ -58,6 +59,7 @@ class LaunchOptionsTest {
         assertFalse(options.throughput)
         assertFalse(options.snapshot)
         assertEquals("ja", options.locale)
+        assertEquals("sans-serif", options.font)
     }
 
     @Test

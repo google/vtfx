@@ -34,6 +34,11 @@ internal class LaunchOptions(
     val seconds: Double,
     /** A language tag for the locale of Han glyphs, such as "ja", or null. */
     val locale: String?,
+    /**
+     * A system font family for the terminal, such as "sans-serif", or null for the default or the
+     * fonts the user picked.
+     */
+    val font: String?,
 ) {
     companion object {
         /** A boolean extra that turns on [logHostInput]. */
@@ -56,6 +61,9 @@ internal class LaunchOptions(
 
         /** A string extra for [locale]. */
         const val EXTRA_LOCALE = "locale"
+
+        /** A string extra for [font]. */
+        const val EXTRA_FONT = "font"
 
         /** The default of [seconds], as in `TerminalBenchmark` of vtfx-core. */
         const val DEFAULT_SECONDS = 3.0
@@ -82,6 +90,7 @@ internal class LaunchOptions(
                     stringExtra(EXTRA_SECONDS)?.toDoubleOrNull()?.takeIf { it > 0 }
                         ?: DEFAULT_SECONDS,
                 locale = stringExtra(EXTRA_LOCALE),
+                font = stringExtra(EXTRA_FONT),
             )
     }
 }
