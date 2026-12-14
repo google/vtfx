@@ -120,7 +120,7 @@ It runs for each of the millions of points of a CJK font, every time an app load
 ## 7. CJK
 
 - **Regional glyphs** come from choosing a face, not from `locl`, which is dropped with `GSUB`: each face of Noto Sans CJK's OTC maps the code points to its region's glyphs, and a regional OTF does so by itself.
-- **Widths**: the verifier computes `SanitizedFont.widthClass` from the advances of the glyphs that `cmap` maps, ignoring zero advances: `Monospaced` for one advance, `DualWidth` for one advance and its double (as in CJK monospace fonts), and `Proportional` otherwise, or when no character has a width. It is reported, not enforced: the cell size is measured from the font, and wide characters take two cells by their width in `vtfx-core`.
+- **Widths**: the verifier computes `SanitizedFont.widthClass` from the advances of the glyphs that `cmap` maps, ignoring zero advances: `Monospaced` for one advance, `DualWidth` for one advance and its double (as in CJK monospace fonts), and `Proportional` otherwise, or when no character has a width. It is reported, not enforced: the cell size is measured from the font, wide characters take two cells by their width in `vtfx-core`, and a font whose ASCII does not have the cell width is drawn one cell at a time (section 7.3 of [emulation.md](emulation.md)).
 - **Fallback chain**: `TerminalFont.Sanitized` takes a list of families, for example a Latin font, then a CJK font (section 1).
 
 ## 8. Typefaces

@@ -238,7 +238,11 @@ public class TerminalColors(
 public class TerminalStyle(
     /** The colors of text, background, and cursor. */
     public val colors: TerminalColors = TerminalColors.Dark,
-    /** The font, which should be monospaced: the cell size is measured from it. */
+    /**
+     * The font, which should be monospaced: the cell size is measured from it, and a font whose
+     * ASCII characters do not all have the width of a cell is drawn one cell at a time
+     * ([TerminalFont]).
+     */
     public val font: TerminalFont = TerminalFont.System(),
     /**
      * The font size, which sets the cell size and thus the number of columns and rows. It must be

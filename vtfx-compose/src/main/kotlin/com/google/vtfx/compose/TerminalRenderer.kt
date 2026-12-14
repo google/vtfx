@@ -51,6 +51,7 @@ import com.google.vtfx.core.TerminalSnapshot
 import com.google.vtfx.core.UnderlineStyle
 import com.google.vtfx.input.ColoredRange
 import com.google.vtfx.input.ComposingText
+import kotlin.math.abs
 import kotlin.math.ceil
 
 /** The size of a cell in pixels, and the baseline from its top. */
@@ -99,6 +100,31 @@ internal class TextPaints(
     /** The width of a cell: the advance of "M" with the regular paint. */
     val cellWidth: Float = advance(regular, 'M')
 
+    private val regularIsAsciiMonospaced = isAsciiMonospaced(regular)
+    private val boldIsAsciiMonospaced = isAsciiMonospaced(bold)
+    private val italicIsAsciiMonospaced = isAsciiMonospaced(italic)
+    private val boldItalicIsAsciiMonospaced = isAsciiMonospaced(boldItalic)
+
+    /**
+     * Whether every printable ASCII character has the cell width with [paint], within a tolerance
+     * by which a run across the widest row drifts by less than a pixel.
+     */
+    private fun isAsciiMonospaced(paint: Paint): Boolean =
+        (' '..'~').all { abs(advance(paint, it) - cellWidth) < MAX_ADVANCE_ERROR }
+
+    /**
+     * Whether every printable ASCII character has the cell width with the paint for [isBold] and
+     * [isItalic], so that a run of them drawn as one string stays on the grid. The cells of a style
+     * whose ASCII is not monospaced are drawn one at a time (docs/decisions/0112).
+     */
+    fun isAsciiMonospaced(isBold: Boolean, isItalic: Boolean): Boolean =
+        when {
+            isBold && isItalic -> boldItalicIsAsciiMonospaced
+            isBold -> boldIsAsciiMonospaced
+            isItalic -> italicIsAsciiMonospaced
+            else -> regularIsAsciiMonospaced
+        }
+
     fun forStyle(isBold: Boolean, isItalic: Boolean): Paint =
         when {
             isBold && isItalic -> boldItalic
@@ -110,6 +136,13 @@ internal class TextPaints(
     private companion object {
         /** Measuring several characters averages out the rounding of one. */
         const val SAMPLE_LENGTH = 16
+
+        /**
+         * The most by which the advance of a character may differ from the cell width in a style
+         * whose runs are drawn as strings: a run of [TerminalLimits.MAX_DIMENSION] such characters
+         * drifts by less than a pixel.
+         */
+        val MAX_ADVANCE_ERROR = 1f / TerminalLimits.MAX_DIMENSION
 
         /** The advance of [char] with [paint], averaged over [SAMPLE_LENGTH] copies. */
         fun advance(paint: Paint, char: Char): Float =
@@ -144,7 +177,9 @@ internal class GridFill {
  *
  * Runs of narrow ASCII characters with the same style are drawn as one string, which a monospace
  * font aligns to the grid. Other characters are drawn one cell at a time, since a fallback font
- * (CJK, for example) does not have the cell width.
+ * (CJK, for example) does not have the cell width. So are all the characters of a style whose ASCII
+ * does not have the cell width, as in a proportional font: their glyphs are placed in their cells
+ * by their advance, centered, or compressed horizontally if wider (docs/decisions/0112).
  *
  * Box drawing characters and block elements are drawn as shapes ([BuiltinGlyphs]), and so are
  * underlines and overlines, over whole cells (docs/decisions/0079).
@@ -490,7 +525,7 @@ internal class TerminalRenderer(
                 column += width
                 continue
             }
-            if (!isGridAligned(text, line, column)) {
+            if (!isGridAligned(text, line, column, cellStyle)) {
                 drawCell(text, line, column, row, cellStyle, defaultForeground, defaultBackground)
                 column += line.widthAt(column)
                 continue
@@ -501,7 +536,7 @@ internal class TerminalRenderer(
             var end = column + 1
             while (end < line.columns && line.styleAt(end) == cellStyle) {
                 val next = line.textAt(end) ?: break
-                if (!isGridAligned(next, line, end)) break
+                if (!isGridAligned(next, line, end, cellStyle)) break
                 run.append(next)
                 end++
             }
@@ -512,7 +547,8 @@ internal class TerminalRenderer(
 
     /**
      * Draws [text], the text of the cell at [column] of [line], on its own, fitting the glyph of a
-     * private use character into the cells it may take ([PrivateUseGlyphs]).
+     * private use character into the cells it may take ([PrivateUseGlyphs]), and other glyphs as
+     * [drawGlyph] does.
      */
     private fun DrawScope.drawCell(
         text: String,
@@ -527,10 +563,11 @@ internal class TerminalRenderer(
         val paint = paints.forStyle(cellStyle.isBold, cellStyle.isItalic)
         val fit = privateUseGlyphs.fit(text, line, column, paint)
         if (fit == null) {
-            drawRun(
+            drawGlyph(
                 text,
                 column,
                 row,
+                line.widthAt(column),
                 cellStyle,
                 defaultForeground,
                 defaultBackground,
@@ -546,8 +583,61 @@ internal class TerminalRenderer(
         canvas.restore()
     }
 
-    private fun isGridAligned(text: String, line: LineSnapshot, column: Int): Boolean =
-        text.length == 1 && text[0] in ' '..'~' && line.widthAt(column) == 1
+    private fun isGridAligned(
+        text: String,
+        line: LineSnapshot,
+        column: Int,
+        cellStyle: CellStyle,
+    ): Boolean =
+        text.length == 1 &&
+            text[0] in ' '..'~' &&
+            line.widthAt(column) == 1 &&
+            paints.isAsciiMonospaced(cellStyle.isBold, cellStyle.isItalic)
+
+    /**
+     * Draws [text] in the [cells] cells from [column] of [row]. With a monospaced style, and for
+     * private use characters, the glyph starts at the left edge of its cells, as the font draws it.
+     * With a style whose ASCII does not have the cell width, the glyph is placed by its advance:
+     * centered in its cells if it is not wider than them, else compressed horizontally, about their
+     * left edge, to their width (docs/decisions/0112).
+     */
+    private fun DrawScope.drawGlyph(
+        text: String,
+        column: Int,
+        row: Int,
+        cells: Int,
+        cellStyle: CellStyle,
+        defaultForeground: Color,
+        defaultBackground: Color,
+        colorOverride: Color?,
+    ) {
+        if (
+            paints.isAsciiMonospaced(cellStyle.isBold, cellStyle.isItalic) ||
+                PrivateUseGlyphs.isPrivateUse(text)
+        ) {
+            drawRun(
+                text,
+                column,
+                row,
+                cellStyle,
+                defaultForeground,
+                defaultBackground,
+                colorOverride,
+            )
+            return
+        }
+        val width = cells * metrics.width
+        val advance = paints.forStyle(cellStyle.isBold, cellStyle.isItalic).measureText(text)
+        val canvas = drawContext.canvas.nativeCanvas
+        canvas.save()
+        if (advance <= width) {
+            canvas.translate((width - advance) / 2, 0f)
+        } else {
+            canvas.scale(width / advance, 1f, column * metrics.width, 0f)
+        }
+        drawRun(text, column, row, cellStyle, defaultForeground, defaultBackground, colorOverride)
+        canvas.restore()
+    }
 
     private fun DrawScope.drawRun(
         text: CharSequence,
@@ -825,10 +915,11 @@ internal class TerminalRenderer(
                 topLeft,
                 Size(cell.width * metrics.width, metrics.height),
             )
-            drawRun(
+            drawGlyph(
                 text.substring(cell.start, cell.end),
                 cell.column,
                 cell.row,
+                cell.width,
                 composingStyle,
                 defaultForeground,
                 defaultBackground,

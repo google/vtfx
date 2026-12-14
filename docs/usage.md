@@ -142,7 +142,7 @@ state.scrollByPages(1)
 
 ### Fonts
 
-`TerminalStyle.font` takes system fonts (`TerminalFont.System("monospace")` and so on), fonts bundled in the app's `res/font` (`TerminalFont.Resources`), and fonts that users choose, sanitized (`TerminalFont.Sanitized`). Use a monospace font (the cell size is measured from the width of `M`).
+`TerminalStyle.font` takes system fonts (`TerminalFont.System("monospace")` and so on), fonts bundled in the app's `res/font` (`TerminalFont.Resources`), and fonts that users choose, sanitized (`TerminalFont.Sanitized`). Use a monospace font (the cell size is measured from the width of `M`). A font whose ASCII characters do not all have that width, such as a proportional one, is drawn one cell at a time, with each glyph centered in its cells or compressed to them, which keeps the text on the grid but looks uneven and draws more slowly.
 
 ```kotlin
 TerminalStyle(font = TerminalFont.Resources(R.font.hackgen_regular, bold = R.font.hackgen_bold))

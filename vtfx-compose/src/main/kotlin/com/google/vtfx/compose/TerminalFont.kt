@@ -41,7 +41,9 @@ import com.google.vtfx.font.gate.android.SanitizedTypefaces
 // apps (docs/decisions/0087).
 /**
  * The font of a terminal: a font family of the system, fonts bundled in the app's resources, or
- * fonts that users chose, sanitized. It should be monospaced: the cell size is measured from it.
+ * fonts that users chose, sanitized. It should be monospaced: the cell size is measured from it. A
+ * font whose ASCII characters do not all have the width of a cell, such as a proportional one, is
+ * drawn one cell at a time, which keeps its glyphs on the grid but looks uneven.
  *
  * Fonts are parsed by native code in the app's process, where a malicious font file could take over
  * the app and what it holds, such as keys and connections. So only fonts that come with the system

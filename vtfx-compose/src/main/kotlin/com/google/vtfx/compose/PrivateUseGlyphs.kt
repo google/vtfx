@@ -82,13 +82,14 @@ internal class PrivateUseGlyphs(private val metrics: CellMetrics) {
         }
     }
 
-    private companion object {
+    companion object {
         /**
          * The most glyphs whose bounds are kept for each paint: more than a screen shows, few
          * enough that a host writing every private use character cannot grow the cache much.
          */
-        const val MAX_BOUNDS = 1024
+        private const val MAX_BOUNDS = 1024
 
+        /** Whether [text] is one private use character. */
         fun isPrivateUse(text: String): Boolean {
             if (text.isEmpty()) return false
             val codePoint = text.codePointAt(0)

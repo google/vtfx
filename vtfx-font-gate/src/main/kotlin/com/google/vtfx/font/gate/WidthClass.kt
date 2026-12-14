@@ -20,8 +20,8 @@ package com.google.vtfx.font.gate
 // (docs/decisions/0087).
 /**
  * How the advance widths of the characters of a font compare, for an app to warn about a font that
- * is not monospaced. The terminal draws any font in its cells; a proportional font just looks
- * uneven. More classes may be added.
+ * is not monospaced. The terminal draws any font in its cells; a proportional font is drawn one
+ * cell at a time, which keeps its glyphs on the grid but looks uneven. More classes may be added.
  */
 @JvmInline
 public value class WidthClass private constructor(private val value: Int) {

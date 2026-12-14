@@ -332,6 +332,43 @@ class TerminalScreenshotTest {
     }
 
     /**
+     * A proportional font, whose cells are drawn one at a time (docs/decisions/0112): on cells of
+     * alternating backgrounds, narrow glyphs ("i", "l") centered in their cells and wide ones ("W",
+     * "m", "@") compressed horizontally to them, in each style; CJK characters centered in their
+     * two cells; strikethrough over the advance of each glyph; an underline, the selection over
+     * "plain", and a focused block cursor on "y" over the cells of the characters they belong to.
+     */
+    @Test
+    fun proportionalFont() {
+        show(
+            style = TerminalStyle(font = TerminalFont.System("sans-serif")),
+            output =
+                "\u001b[41mi\u001b[42mi\u001b[41ml\u001b[42ml\u001b[41mW\u001b[42mW" +
+                    "\u001b[41mm\u001b[42mm\u001b[41m@\u001b[42m@\u001b[41mM\u001b[42mM\u001b[m\r\n" +
+                    "plain \u001b[1mbold\u001b[0m \u001b[3mitalic\u001b[0m \u001b[4munder\u001b[0m\r\n" +
+                    "\u001b[1;3mboth\u001b[0m \u001b[9mstrike\u001b[0m 日本語 |illW|\r\n" +
+                    "$ typed\u001b[4D",
+        )
+        composeRule.onRoot().performClick()
+        composeRule.waitForIdle()
+        display.selection = display.selectionOf(Cell(0, 1), Cell(4, 1))
+        composeRule.waitForIdle()
+        composeRule.onRoot().captureRoboImage()
+    }
+
+    /**
+     * Composing text in a proportional font, each glyph placed in its cell (docs/decisions/0112).
+     */
+    @Test
+    fun proportionalFontComposingText() {
+        show(style = TerminalStyle(font = TerminalFont.System("sans-serif")), output = "$ echo ")
+        session.edit { it.setComposingText("Will 日本") }
+        display.notifyEditorChanged()
+        composeRule.waitForIdle()
+        composeRule.onRoot().captureRoboImage()
+    }
+
+    /**
      * Every symbol for legacy computing, 32 to a row, with a space for the unassigned U+1FB93.
      * Then, two rows high so that they join across rows too: the pattern fills, a slope of smooth
      * mosaic wedges, and a rising line of eighth blocks. Last, light diagonals between box drawing
