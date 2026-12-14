@@ -13,3 +13,11 @@ For each item, write why it is worth doing, what to do, and when it is done. Kee
 **What.** On a device with three-button navigation, run `e2e_ime.py --serial` and fix what fails; then run it with gesture navigation, and on the emulator, to check that they still work.
 
 **Done when.** `e2e_ime.py --serial` runs its cases on a device with three-button navigation and on one with gesture navigation.
+
+### 1.9 Draw fonts whose ASCII is not monospaced on the grid
+
+**Why.** With a proportional font, runs of ASCII drift off the grid, so the cursor, the selection, and underlines no longer cover their characters ([decisions/0112](decisions/0112-proportional-fonts.md)).
+
+**What.** Implement topics 1 and 2 of 0112 in `TextPaints` and `TerminalRenderer`, with unit tests of the measurement and a screenshot test of a proportional font. Describe the drawing in section 7.3 of [emulation.md](design/emulation.md), and update the font advice in [usage.md](usage.md), the KDoc of `WidthClass`, `TerminalFont`, and `TerminalStyle.font`, the class comment of `TerminalRenderer`, and topic 5 of [decisions/0084](decisions/0084-session-and-threads.md). Measure the rendering benchmark with a proportional system font on a device (topic 3 of 0112).
+
+**Done when.** A proportional font is drawn with every glyph in its cells, monospaced fonts draw as before (the existing screenshots are unchanged), and the measurement is recorded in [research/](research/).
