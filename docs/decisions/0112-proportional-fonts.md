@@ -2,7 +2,7 @@
 
 - Status: Provisional
 - Date: 2026-12-14
-- Related: Requirements 5.2 and 6.5 of [REQUIREMENTS.md](../REQUIREMENTS.md), section 7.3 of [emulation.md](../design/emulation.md), section 7 of [fonts.md](../design/fonts.md), [usage.md](../usage.md), [0084](0084-session-and-threads.md), [0086](0086-fonts.md), [0089](0089-performance.md), [0099](0099-private-use-and-built-in-glyphs.md), item 1.9 of [todo.md](../todo.md)
+- Related: Requirements 5.2 and 6.5 of [REQUIREMENTS.md](../REQUIREMENTS.md), section 7.3 of [emulation.md](../design/emulation.md), section 7 of [fonts.md](../design/fonts.md), [usage.md](../usage.md), [0084](0084-session-and-threads.md), [0086](0086-fonts.md), [0089](0089-performance.md), [0099](0099-private-use-and-built-in-glyphs.md), [proportional-font-performance-2026-12.md](../research/proportional-font-performance-2026-12.md)
 
 ## Background
 
