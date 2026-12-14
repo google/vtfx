@@ -57,17 +57,13 @@ import kotlin.math.ceil
 internal class CellMetrics(val width: Float, val height: Float, val baseline: Float) {
     companion object {
         fun measure(paints: TextPaints): CellMetrics {
-            val paint = paints.regular
-            val metrics = paint.fontMetrics
+            val metrics = paints.regular.fontMetrics
             return CellMetrics(
-                width = paint.measureText("M".repeat(SAMPLE_LENGTH)) / SAMPLE_LENGTH,
+                width = paints.cellWidth,
                 height = metrics.descent - metrics.ascent + metrics.leading,
                 baseline = -metrics.ascent,
             )
         }
-
-        /** Measuring several characters averages out the rounding of one. */
-        private const val SAMPLE_LENGTH = 16
     }
 }
 
@@ -100,6 +96,9 @@ internal class TextPaints(
     private val italic = paint(typefaces.italic)
     private val boldItalic = paint(typefaces.boldItalic)
 
+    /** The width of a cell: the advance of "M" with the regular paint. */
+    val cellWidth: Float = advance(regular, 'M')
+
     fun forStyle(isBold: Boolean, isItalic: Boolean): Paint =
         when {
             isBold && isItalic -> boldItalic
@@ -107,6 +106,15 @@ internal class TextPaints(
             isItalic -> italic
             else -> regular
         }
+
+    private companion object {
+        /** Measuring several characters averages out the rounding of one. */
+        const val SAMPLE_LENGTH = 16
+
+        /** The advance of [char] with [paint], averaged over [SAMPLE_LENGTH] copies. */
+        fun advance(paint: Paint, char: Char): Float =
+            paint.measureText(char.toString().repeat(SAMPLE_LENGTH)) / SAMPLE_LENGTH
+    }
 }
 
 /**
