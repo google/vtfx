@@ -111,10 +111,18 @@ class RenderConsistencyTest {
                 Canvas(android.graphics.Canvas(reference)),
                 Size(shown.width.toFloat(), shown.height.toFloat()),
             ) {
-                drawRect(renderer.backgroundFill(snapshot, style.backgroundOpacity))
+                drawRect(
+                    renderer.backgroundFill(
+                        snapshot,
+                        snapshot.defaultColors,
+                        style.backgroundOpacity,
+                    )
+                )
                 with(renderer) {
                     draw(
                         snapshot,
+                        snapshot.defaultColors,
+                        snapshot.modes.cursorShape,
                         ImageBitmaps(),
                         links = emptyList(),
                         session.edit { it.composing },

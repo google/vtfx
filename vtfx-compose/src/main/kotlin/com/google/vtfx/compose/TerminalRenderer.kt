@@ -235,21 +235,28 @@ internal class TerminalRenderer(
     }
 
     /**
-     * Returns the default background fill color (carrying [backgroundOpacity]) for [snapshot],
-     * updating the cached [DisplayColors] if needed.
+     * Returns the default background fill color (carrying [backgroundOpacity]) for [snapshot] with
+     * app color scheme [scheme], updating the cached [DisplayColors] if needed.
      */
-    fun backgroundFill(snapshot: TerminalSnapshot, backgroundOpacity: Float): Color {
-        updateColors(snapshot.defaultColors, snapshot.hostColors)
+    fun backgroundFill(
+        snapshot: TerminalSnapshot,
+        scheme: TerminalColorScheme,
+        backgroundOpacity: Float,
+    ): Color {
+        updateColors(scheme, snapshot.hostColors)
         return colors.backgroundFill(snapshot.modes.reverseVideo, backgroundOpacity)
     }
 
     /**
-     * Draws the cells, images, overlays, and cursor of [snapshot]. The caller fills the terminal
-     * (including its padding) once behind the grid with [backgroundFill], so a translucent default
-     * background is composited once.
+     * Draws the cells, images, overlays, and cursor of [snapshot] using [scheme] as the app color
+     * scheme (overridden by [TerminalSnapshot.hostColors]) and [cursorShape] as the effective
+     * cursor shape. The caller fills the terminal (including its padding) once behind the grid with
+     * [backgroundFill], so a translucent default background is composited once.
      */
     fun DrawScope.draw(
         snapshot: TerminalSnapshot,
+        scheme: TerminalColorScheme,
+        cursorShape: CursorShape,
         /** The bitmaps of the images of [snapshot]'s display. */
         images: ImageBitmaps,
         /**
@@ -269,7 +276,7 @@ internal class TerminalRenderer(
         searchMatchColor: Color,
         searchCurrentMatchColor: Color,
     ) {
-        updateColors(snapshot.defaultColors, snapshot.hostColors)
+        updateColors(scheme, snapshot.hostColors)
         val reverse = snapshot.modes.reverseVideo
         val defaultForeground = if (reverse) colors.background else colors.foreground
         val defaultBackgroundInk = if (reverse) colors.foreground else colors.background
@@ -342,6 +349,7 @@ internal class TerminalRenderer(
         } else if (snapshot.modes.cursorVisible && (cursorOn || !focused)) {
             drawCursor(
                 snapshot,
+                cursorShape,
                 cursorColumn,
                 cursorRow,
                 focused,
@@ -850,6 +858,7 @@ internal class TerminalRenderer(
 
     private fun DrawScope.drawCursor(
         snapshot: TerminalSnapshot,
+        cursorShape: CursorShape,
         cursorColumn: Int,
         cursorRow: Int,
         focused: Boolean,
@@ -868,7 +877,7 @@ internal class TerminalRenderer(
             drawRect(cursorColor, topLeft, size, style = Stroke(width = 1f))
             return
         }
-        when (snapshot.modes.cursorShape) {
+        when (cursorShape) {
             CursorShape.Underline -> {
                 fill.rect(
                     this,

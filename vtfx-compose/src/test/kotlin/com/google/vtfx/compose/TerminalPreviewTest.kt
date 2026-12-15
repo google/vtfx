@@ -52,6 +52,8 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
+import com.google.vtfx.core.CursorShape
+import com.google.vtfx.core.CursorStyle
 import com.google.vtfx.core.TerminalColorScheme
 import com.google.vtfx.session.TerminalSession
 import kotlin.math.ceil
@@ -371,6 +373,265 @@ class TerminalPreviewTest {
 
         val reverseBitmap = composeRule.onNodeWithTag("preview").captureToImage().asAndroidBitmap()
         assertEquals(hostFg.toArgb(), reverseBitmap.getPixel(4, 4))
+    }
+
+    @Test
+    fun colorsOverrideReplacesAppSchemeWhileHostOscColorsStillWin() {
+        val session = TerminalSession({}, columns = 10, rows = 3, colors = TerminalColorScheme.Dark)
+        // Host sets background via OSC 11; foreground and cursor remain at the app's scheme.
+        // Cell 0 gets a full block (drawn in default foreground); cell 1 gets the focused cursor.
+        session.feed("\u001b]11;#112233\u001b\\\u2588".toByteArray())
+        val snapshot = session.snapshot()
+        val overrideScheme =
+            TerminalColorScheme.Dark.copy(
+                foreground = 0x00FF00,
+                background = 0xFF0000,
+                cursor = 0x0000FF,
+            )
+        val style = TerminalStyle(padding = PaddingValues(16.dp))
+        lateinit var metrics: CellMetrics
+
+        composeRule.setContent {
+            metrics = rememberTerminalRendering(style).metrics
+            TerminalPreview(
+                snapshot,
+                Modifier.testTag("preview"),
+                style = style,
+                colors = overrideScheme,
+            )
+        }
+        composeRule.waitForIdle()
+
+        val bitmap = composeRule.onNodeWithTag("preview").captureToImage().asAndroidBitmap()
+        val padPx = (bitmap.width - (10 * metrics.width).toInt()) / 2
+        // Host OSC 11 background still wins over overrideScheme.background in padding.
+        assertEquals(0xFF112233.toInt(), bitmap.getPixel(4, 4))
+        // Cell 0 full block uses overrideScheme.foreground.
+        assertEquals(
+            0xFF00FF00.toInt(),
+            bitmap.getPixel(
+                padPx + (0.5f * metrics.width).toInt(),
+                padPx + (0.5f * metrics.height).toInt(),
+            ),
+        )
+        // Cell 1 focused block cursor uses overrideScheme.cursor.
+        assertEquals(
+            0xFF0000FF.toInt(),
+            bitmap.getPixel(
+                padPx + (1.5f * metrics.width).toInt(),
+                padPx + (0.5f * metrics.height).toInt(),
+            ),
+        )
+    }
+
+    @Test
+    fun colorsOverrideAppliesWhenHostHasNotSetBackground() {
+        val session = TerminalSession({}, columns = 10, rows = 3, colors = TerminalColorScheme.Dark)
+        session.feed("\u001b[?25l".toByteArray())
+        val snapshot = session.snapshot()
+
+        composeRule.setContent {
+            TerminalPreview(
+                snapshot,
+                Modifier.testTag("preview"),
+                colors = TerminalColorScheme.Light,
+            )
+        }
+        composeRule.waitForIdle()
+
+        val bitmap = composeRule.onNodeWithTag("preview").captureToImage().asAndroidBitmap()
+        assertEquals(0xFFFFFFFF.toInt(), bitmap.getPixel(bitmap.width / 2, bitmap.height / 2))
+    }
+
+    @Test
+    fun cursorShapeOverrideAppliesUnlessHostSetDecscusr() {
+        val scheme = TerminalColorScheme.Dark.copy(cursor = CURSOR.toArgb() and 0xFFFFFF)
+        val style = TerminalStyle()
+        val session =
+            TerminalSession(
+                {},
+                columns = 10,
+                rows = 3,
+                colors = scheme,
+                cursorStyle = CursorStyle(CursorShape.Block, blinking = false),
+            )
+        // Mode 12 sets blinking only and must not pin the cursor shape.
+        session.feed("\u001b[?12hA".toByteArray())
+        var snapshot by mutableStateOf(session.snapshot())
+        var overrideShape by mutableStateOf(CursorShape.Bar)
+        lateinit var metrics: CellMetrics
+
+        composeRule.setContent {
+            metrics = rememberTerminalRendering(style).metrics
+            TerminalPreview(
+                snapshot,
+                Modifier.testTag("preview"),
+                style = style,
+                cursorShape = overrideShape,
+            )
+        }
+        composeRule.waitForIdle()
+
+        val cursorArgb = CURSOR.toArgb()
+        val cellLeft = (1 * metrics.width).toInt()
+        val cellCenterX = (1.5f * metrics.width).toInt()
+        val cellCenterY = (0.5f * metrics.height).toInt()
+        val cellBottomY = (metrics.height - 1f).toInt()
+
+        // Bar override: left edge has cursor color, center does not.
+        val barBitmap = composeRule.onNodeWithTag("preview").captureToImage().asAndroidBitmap()
+        assertEquals(cursorArgb, barBitmap.getPixel(cellLeft + 1, cellCenterY))
+        assertEquals(0xFF000000.toInt(), barBitmap.getPixel(cellCenterX, cellCenterY))
+
+        // Underline override: bottom edge has cursor color, center does not.
+        overrideShape = CursorShape.Underline
+        composeRule.waitForIdle()
+        val underlineBitmap =
+            composeRule.onNodeWithTag("preview").captureToImage().asAndroidBitmap()
+        assertEquals(cursorArgb, underlineBitmap.getPixel(cellCenterX, cellBottomY))
+        assertEquals(0xFF000000.toInt(), underlineBitmap.getPixel(cellCenterX, cellCenterY))
+
+        // Host DECSCUSR 2 (steady Block) wins over the Underline override.
+        session.feed("\u001b[2 q".toByteArray())
+        snapshot = session.snapshot()
+        composeRule.waitForIdle()
+        val hostBlockBitmap =
+            composeRule.onNodeWithTag("preview").captureToImage().asAndroidBitmap()
+        assertEquals(cursorArgb, hostBlockBitmap.getPixel(cellCenterX, cellCenterY))
+
+        // Host DECSCUSR 6 (steady Bar) wins over a Block override.
+        session.feed("\u001b[6 q".toByteArray())
+        snapshot = session.snapshot()
+        overrideShape = CursorShape.Block
+        composeRule.waitForIdle()
+        val hostBarBitmap = composeRule.onNodeWithTag("preview").captureToImage().asAndroidBitmap()
+        assertEquals(cursorArgb, hostBarBitmap.getPixel(cellLeft + 1, cellCenterY))
+        assertEquals(0xFF000000.toInt(), hostBarBitmap.getPixel(cellCenterX, cellCenterY))
+
+        // Host DECSCUSR 0 clears the host override so the preview's override applies again.
+        session.feed("\u001b[0 q".toByteArray())
+        snapshot = session.snapshot()
+        overrideShape = CursorShape.Underline
+        composeRule.waitForIdle()
+        val resetBitmap = composeRule.onNodeWithTag("preview").captureToImage().asAndroidBitmap()
+        assertEquals(cursorArgb, resetBitmap.getPixel(cellCenterX, cellBottomY))
+        assertEquals(0xFF000000.toInt(), resetBitmap.getPixel(cellCenterX, cellCenterY))
+    }
+
+    @Test
+    fun hostOsc4PaletteOverrideBeatsColorsOverrideWhileUnsetIndicesFollowOverride() {
+        val session = TerminalSession({}, columns = 10, rows = 3, colors = TerminalColorScheme.Dark)
+        // Host overrides palette index 1 via OSC 4; index 2 stays at the app's scheme.
+        session.feed(
+            "\u001b[?25l\u001b]4;1;#123456\u001b\\\u001b[41m \u001b[42m \u001b[0m".toByteArray()
+        )
+        val snapshot = session.snapshot()
+        val overridePalette = TerminalColorScheme.Dark.palette.toMutableList()
+        overridePalette[1] = 0xFF0000
+        overridePalette[2] = 0x00AAFF
+        val overrideScheme = TerminalColorScheme.Dark.copy(palette = overridePalette)
+        val style = TerminalStyle()
+        lateinit var metrics: CellMetrics
+
+        composeRule.setContent {
+            metrics = rememberTerminalRendering(style).metrics
+            TerminalPreview(
+                snapshot,
+                Modifier.testTag("preview"),
+                style = style,
+                colors = overrideScheme,
+            )
+        }
+        composeRule.waitForIdle()
+
+        val bitmap = composeRule.onNodeWithTag("preview").captureToImage().asAndroidBitmap()
+        val centerY = (0.5f * metrics.height).toInt()
+        // Cell 0 (SGR 41): host OSC 4 beats overrideScheme.palette[1].
+        assertEquals(0xFF123456.toInt(), bitmap.getPixel((0.5f * metrics.width).toInt(), centerY))
+        // Cell 1 (SGR 42): unset by host, so overrideScheme.palette[2] takes effect.
+        assertEquals(0xFF00AAFF.toInt(), bitmap.getPixel((1.5f * metrics.width).toInt(), centerY))
+    }
+
+    @Test
+    fun cursorTextOverrideTakesEffectUnderFocusedBlockCursor() {
+        val session = TerminalSession({}, columns = 10, rows = 3, colors = TerminalColorScheme.Dark)
+        // Full block at cell 0, then move cursor back onto cell 0.
+        session.feed("\u2588\u001b[D".toByteArray())
+        val snapshot = session.snapshot()
+        val overrideScheme =
+            TerminalColorScheme.Dark.copy(
+                foreground = 0xFFFFFF,
+                background = 0xFF0000,
+                cursor = 0x0000FF,
+                cursorText = 0x00FF00,
+            )
+        val style = TerminalStyle()
+        lateinit var metrics: CellMetrics
+
+        composeRule.setContent {
+            metrics = rememberTerminalRendering(style).metrics
+            TerminalPreview(
+                snapshot,
+                Modifier.testTag("preview"),
+                style = style,
+                colors = overrideScheme,
+            )
+        }
+        composeRule.waitForIdle()
+
+        val bitmap = composeRule.onNodeWithTag("preview").captureToImage().asAndroidBitmap()
+        assertEquals(
+            0xFF00FF00.toInt(),
+            bitmap.getPixel((0.5f * metrics.width).toInt(), (0.5f * metrics.height).toInt()),
+        )
+    }
+
+    @Test
+    fun colorsOverrideAppliesUnderDecscnmReverseVideo() {
+        val session = TerminalSession({}, columns = 10, rows = 3, colors = TerminalColorScheme.Dark)
+        // Turn on DECSCNM reverse video; full block at cell 0, focused cursor at cell 1.
+        session.feed("\u001b[?5h\u2588".toByteArray())
+        val snapshot = session.snapshot()
+        val overrideScheme =
+            TerminalColorScheme.Dark.copy(
+                foreground = 0x11EE22,
+                background = 0xAA22CC,
+                cursor = 0x0000FF,
+            )
+        val style = TerminalStyle(padding = PaddingValues(16.dp))
+        lateinit var metrics: CellMetrics
+
+        composeRule.setContent {
+            metrics = rememberTerminalRendering(style).metrics
+            TerminalPreview(
+                snapshot,
+                Modifier.testTag("preview"),
+                style = style,
+                colors = overrideScheme,
+            )
+        }
+        composeRule.waitForIdle()
+
+        val bitmap = composeRule.onNodeWithTag("preview").captureToImage().asAndroidBitmap()
+        val padPx = (bitmap.width - (10 * metrics.width).toInt()) / 2
+        // Under DECSCNM, default background/padding uses overrideScheme.foreground.
+        assertEquals(0xFF11EE22.toInt(), bitmap.getPixel(4, 4))
+        // Cell 0 full block uses swapped default foreground = overrideScheme.background.
+        assertEquals(
+            0xFFAA22CC.toInt(),
+            bitmap.getPixel(
+                padPx + (0.5f * metrics.width).toInt(),
+                padPx + (0.5f * metrics.height).toInt(),
+            ),
+        )
+        // Cell 1 focused block cursor under DECSCNM uses swapped default foreground.
+        assertEquals(
+            0xFFAA22CC.toInt(),
+            bitmap.getPixel(
+                padPx + (1.5f * metrics.width).toInt(),
+                padPx + (0.5f * metrics.height).toInt(),
+            ),
+        )
     }
 
     private companion object {

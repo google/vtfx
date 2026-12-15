@@ -341,7 +341,13 @@ internal fun Terminal(
                 frame.version = version
                 frame.scrollOffset = display.scrollOffset
                 frame.snapshot = snapshot
-                drawRect(renderer.backgroundFill(snapshot, style.backgroundOpacity))
+                drawRect(
+                    renderer.backgroundFill(
+                        snapshot,
+                        snapshot.defaultColors,
+                        style.backgroundOpacity,
+                    )
+                )
             }
             // Over the padding too, before the touch gestures, which then do not see the mouse.
             .terminalMouse(
@@ -476,6 +482,8 @@ internal fun Terminal(
                 with(renderer) {
                     draw(
                         snapshot,
+                        snapshot.defaultColors,
+                        snapshot.modes.cursorShape,
                         images,
                         links,
                         display.observeEditorVersion().let { session.edit { it.composing } },

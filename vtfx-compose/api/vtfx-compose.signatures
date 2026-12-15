@@ -74,7 +74,7 @@ public final class com.google.vtfx.compose.TerminalLinkClick {
 }
 
 file com.google.vtfx.compose.TerminalPreviewKt {
-    @Composable public final fun TerminalPreview(snapshot: com.google.vtfx.core.TerminalSnapshot, modifier: androidx.compose.ui.Modifier = ..., style: com.google.vtfx.compose.TerminalStyle = ...): kotlin.Unit
+    @Composable public final fun TerminalPreview(snapshot: com.google.vtfx.core.TerminalSnapshot, modifier: androidx.compose.ui.Modifier = ..., style: com.google.vtfx.compose.TerminalStyle = ..., colors: com.google.vtfx.core.TerminalColorScheme = ..., cursorShape: com.google.vtfx.core.CursorShape = ...): kotlin.Unit
 }
 
 public final class com.google.vtfx.compose.TerminalSearchResult {

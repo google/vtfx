@@ -267,12 +267,19 @@ val snapshot = remember {
     )
     session.snapshot()
 }
-TerminalPreview(snapshot, style = candidateStyle)
+TerminalPreview(
+    snapshot,
+    style = candidateStyle,
+    colors = candidateColors,
+    cursorShape = candidateCursorShape,
+)
 ```
 
 - `TerminalPreview` uses the same renderer as `Terminal`, takes no focus or touches (taps pass through to a clickable parent row), and never resizes a session.
 - Where constraints leave the size free, it sizes itself to `snapshot.columns` × `snapshot.rows` cells plus `style.padding`; content beyond smaller bounds is clipped.
-- The cursor follows `snapshot` in the focused look without blinking. Hide it by feeding `\u001b[?25l`, or pick a shape with `TerminalSession`'s `cursorStyle` or DECSCUSR such as `\u001b[6 q`.
+- Because `snapshot` has fixed `columns` and `rows`, choose `columns` to fit the longest (possibly localized) line, or disable autowrap (`\u001b[?7l`) in the sample so long lines are cut at the right edge rather than wrapping and scrolling the first rows away.
+- `colors` defaults to `snapshot.defaultColors` and `cursorShape` defaults to `snapshot.defaultCursorStyle.shape`, so one snapshot can be drawn across every candidate in a theme or cursor picker. Both replace only the app layer: colors the host set with OSC 4/10/11/12 and a cursor shape set with DECSCUSR 1–6 still win.
+- The cursor is always drawn in the focused look without blinking. Hide it in a sample snapshot by feeding `\u001b[?25l`.
 - It exposes one non-sensitive semantics node with the visible text. When previewing a snapshot that may show secrets (such as one from a live session), add `Modifier.semantics { isSensitiveData = true }` to `modifier`, or replace the semantics with `Modifier.clearAndSetSemantics`.
 
 ## 5. Extra key bar

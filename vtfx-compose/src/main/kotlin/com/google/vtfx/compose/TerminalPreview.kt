@@ -29,7 +29,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
 import com.google.vtfx.core.AmbiguousWidth
+import com.google.vtfx.core.CursorShape
 import com.google.vtfx.core.InternalVtfxApi
+import com.google.vtfx.core.TerminalColorScheme
 import com.google.vtfx.core.TerminalSnapshot
 import com.google.vtfx.input.ComposingText
 
@@ -46,12 +48,14 @@ import com.google.vtfx.input.ComposingText
  *
  * To build a sample preview, create a [com.google.vtfx.session.TerminalSession] with an empty
  * connection, feed it sample bytes with [com.google.vtfx.session.TerminalSession.feed], and pass
- * its [com.google.vtfx.session.TerminalSession.snapshot]; a live session's snapshot works too.
+ * its [com.google.vtfx.session.TerminalSession.snapshot]; a live session's snapshot works too. One
+ * snapshot can be rendered across multiple candidate themes or cursor shapes by overriding [colors]
+ * and [cursorShape].
  *
- * The cursor follows the state carried by [snapshot] (visibility, shape, and position including
- * [TerminalSnapshot.scrollOffset]) and is always drawn in the focused look without blinking. To
- * hide the cursor in a sample preview, feed DECTCEM (`\u001b[?25l`); to change its shape, pass
- * `cursorStyle` to `TerminalSession` or feed DECSCUSR (for example, `\u001b[6 q` for a bar).
+ * The cursor follows the state carried by [snapshot] (visibility, host DECSCUSR shape, and position
+ * including [TerminalSnapshot.scrollOffset]) and is always drawn in the focused look without
+ * blinking. [cursorShape] replaces only the app's default shape; a shape the host set with DECSCUSR
+ * 1–6 still wins. To hide the cursor in a sample preview, feed DECTCEM (`\u001b[?25l`).
  *
  * Exposes a single semantics node whose text is the visible text of the rows (with concealed SGR 8
  * cells as spaces, trailing spaces trimmed on each row, and trailing blank rows dropped, joined by
@@ -67,13 +71,20 @@ import com.google.vtfx.input.ComposingText
  *   [TerminalStyle.padding], or as much of that as the constraints allow; content beyond the bounds
  *   is clipped.
  * @param style The display appearance of the preview (font, size, locale, padding, background
- *   opacity). Colors and cursor follow [snapshot].
+ *   opacity).
+ * @param colors The app color scheme to draw with, defaulting to [TerminalSnapshot.defaultColors].
+ *   Replaces only the app's scheme; colors the host set with OSC 4, 10, 11, or 12 still win.
+ * @param cursorShape The app default cursor shape to draw with, defaulting to
+ *   [TerminalSnapshot.defaultCursorStyle]'s shape. Replaces only the app's default shape; a shape
+ *   the host set with DECSCUSR 1–6 still wins. Previews do not blink, so only the shape is taken.
  */
 @Composable
 public fun TerminalPreview(
     snapshot: TerminalSnapshot,
     modifier: Modifier = Modifier,
     style: TerminalStyle = TerminalStyle(),
+    colors: TerminalColorScheme = snapshot.defaultColors,
+    cursorShape: CursorShape = snapshot.defaultCursorStyle.shape,
 ) {
     val rendering = rememberTerminalRendering(style)
     val metrics = rendering.metrics
@@ -81,18 +92,23 @@ public fun TerminalPreview(
     // Per snapshot: image keys are unique only within a session, and a preview may receive
     // snapshots from different sessions (docs/decisions/0113).
     val images = remember(snapshot) { ImageBitmaps() }
+    val effectiveCursorShape = snapshot.hostCursorShape ?: cursorShape
 
     Canvas(
         modifier
             .preferredGridSize(snapshot.columns, snapshot.rows, metrics, style.padding)
             .semantics { text = AnnotatedString(previewText(snapshot)) }
             .clipToBounds()
-            .drawBehind { drawRect(renderer.backgroundFill(snapshot, style.backgroundOpacity)) }
+            .drawBehind {
+                drawRect(renderer.backgroundFill(snapshot, colors, style.backgroundOpacity))
+            }
             .padding(style.padding)
     ) {
         with(renderer) {
             draw(
                 snapshot,
+                colors,
+                effectiveCursorShape,
                 images,
                 emptyList(),
                 ComposingText.Empty,
