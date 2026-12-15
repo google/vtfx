@@ -224,14 +224,9 @@ internal fun Terminal(
         onDispose { state.detach(display) }
     }
     val density = LocalDensity.current
-    val fontFamilyResolver = LocalFontFamilyResolver.current
-    val typefaces = rememberTextTypefaces(style.font, fontFamilyResolver)
-    val paints = remember(style, density, typefaces) { TextPaints(style, density, typefaces) }
-    val metrics = remember(paints) { CellMetrics.measure(paints) }
-    val renderer =
-        remember(paints, style, metrics, density) {
-            TerminalRenderer(paints, style, metrics, density)
-        }
+    val rendering = rememberTerminalRendering(style)
+    val metrics = rendering.metrics
+    val renderer = rendering.renderer
     // Per display: each session numbers its images from 1, so another session's bitmaps would show
     // in place of this one's images (docs/decisions/0080).
     val images = remember(display) { ImageBitmaps() }
@@ -350,7 +345,7 @@ internal fun Terminal(
 
     Box(
         modifier
-            .preferredGridSize(metrics, style.padding)
+            .preferredGridSize(DEFAULT_COLUMNS, DEFAULT_ROWS, metrics, style.padding)
             // The host's glyphs, stacked combining marks or a glyph wider than its cell, may reach
             // beyond the grid; they must not draw over the app's UI around the terminal.
             .clipToBounds()
@@ -545,25 +540,46 @@ private fun RowSemantics(
     }
 }
 
+/** The cell metrics and renderer for a [TerminalStyle] at the current density and font resolver. */
+internal class TerminalRendering(val metrics: CellMetrics, val renderer: TerminalRenderer)
+
+@Composable
+internal fun rememberTerminalRendering(style: TerminalStyle): TerminalRendering {
+    val density = LocalDensity.current
+    val fontFamilyResolver = LocalFontFamilyResolver.current
+    val typefaces = rememberTextTypefaces(style.font, fontFamilyResolver)
+    val paints = remember(style, density, typefaces) { TextPaints(style, density, typefaces) }
+    val metrics = remember(paints) { CellMetrics.measure(paints) }
+    val renderer =
+        remember(paints, style, metrics, density) {
+            TerminalRenderer(paints, style, metrics, density)
+        }
+    return remember(metrics, renderer) { TerminalRendering(metrics, renderer) }
+}
+
 /**
- * Sizes the terminal to [DEFAULT_COLUMNS] by [DEFAULT_ROWS] cells of [metrics] and [padding], as
- * close as the incoming constraints allow, the way text sizes to its content (docs/decisions/0085).
+ * Sizes a terminal grid to [columns] by [rows] cells of [metrics] and [padding], as close as the
+ * incoming constraints allow, the way text sizes to its content (docs/decisions/0085).
  */
-private fun Modifier.preferredGridSize(metrics: CellMetrics, padding: PaddingValues): Modifier =
-    layout { measurable, constraints ->
-        // Rounded as Modifier.padding rounds them, so that the cells fit in the grid's bounds.
-        val horizontal =
-            padding.calculateLeftPadding(layoutDirection).roundToPx() +
-                padding.calculateRightPadding(layoutDirection).roundToPx()
-        val vertical =
-            padding.calculateTopPadding().roundToPx() + padding.calculateBottomPadding().roundToPx()
-        val columns = ceil(DEFAULT_COLUMNS * metrics.width).toInt()
-        val rows = ceil(DEFAULT_ROWS * metrics.height).toInt()
-        val width = constraints.constrainWidth(columns + horizontal)
-        val height = constraints.constrainHeight(rows + vertical)
-        val placeable = measurable.measure(Constraints.fixed(width, height))
-        layout(width, height) { placeable.place(0, 0) }
-    }
+internal fun Modifier.preferredGridSize(
+    columns: Int,
+    rows: Int,
+    metrics: CellMetrics,
+    padding: PaddingValues,
+): Modifier = layout { measurable, constraints ->
+    // Rounded as Modifier.padding rounds them, so that the cells fit in the grid's bounds.
+    val horizontal =
+        padding.calculateLeftPadding(layoutDirection).roundToPx() +
+            padding.calculateRightPadding(layoutDirection).roundToPx()
+    val vertical =
+        padding.calculateTopPadding().roundToPx() + padding.calculateBottomPadding().roundToPx()
+    val gridWidth = ceil(columns * metrics.width).toInt()
+    val gridHeight = ceil(rows * metrics.height).toInt()
+    val width = constraints.constrainWidth(gridWidth + horizontal)
+    val height = constraints.constrainHeight(gridHeight + vertical)
+    val placeable = measurable.measure(Constraints.fixed(width, height))
+    layout(width, height) { placeable.place(0, 0) }
+}
 
 /**
  * Calls [onTap] for a tap in [padding], outside the grid, which handles its own touches; a tap
