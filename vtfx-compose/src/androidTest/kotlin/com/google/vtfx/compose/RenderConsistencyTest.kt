@@ -20,6 +20,10 @@ package com.google.vtfx.compose
 
 import android.graphics.Bitmap
 import android.os.SystemClock
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -27,19 +31,27 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Canvas
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFontFamilyResolver
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.google.vtfx.core.CursorShape
 import com.google.vtfx.core.InternalVtfxApi
+import com.google.vtfx.core.TerminalColorScheme
 import com.google.vtfx.core.TerminalLimits
 import com.google.vtfx.session.TerminalSession
 import java.util.Base64
@@ -169,12 +181,24 @@ class RenderConsistencyTest {
         }
     }
 
-    private fun textPaints(): TextPaints =
+    private fun textPaints(forStyle: TerminalStyle = style): TextPaints =
         TextPaints(
-            style,
+            forStyle,
             density,
-            resolveTextTypefaces(style.font, fontFamilyResolver),
+            resolveTextTypefaces(forStyle.font, fontFamilyResolver),
         )
+
+    private fun assertColorNear(expected: Int, actual: Int, label: String) {
+        val dr = abs(((expected shr 16) and 0xFF) - ((actual shr 16) and 0xFF))
+        val dg = abs(((expected shr 8) and 0xFF) - ((actual shr 8) and 0xFF))
+        val db = abs((expected and 0xFF) - (actual and 0xFF))
+        if (dr > STRICT_TOLERANCE || dg > STRICT_TOLERANCE || db > STRICT_TOLERANCE) {
+            fail(
+                "$label: expected #%06X, got #%06X"
+                    .format(expected and 0xFFFFFF, actual and 0xFFFFFF)
+            )
+        }
+    }
 
     /**
      * Fails unless the middle of each cell in [cells] (column to row) shows [rgb] on the display,
@@ -436,10 +460,189 @@ class RenderConsistencyTest {
         if (seams.isNotEmpty()) fail("Seams above the rows $seams")
     }
 
+    /**
+     * On hardware-accelerated rendering (RenderNode line cache), changing `session.colors` must
+     * invalidate cached lines and redraw them in the new scheme.
+     */
+    @Test
+    fun linesDrawnBeforeSessionColorsChangeRedrawInNewScheme() {
+        show()
+        step("\u001b[?25l\u001b[41m   \u001b[0m\u2588\r\n$ ")
+
+        val customPalette = TerminalColorScheme.Light.palette.toMutableList()
+        customPalette[1] = 0x00CC44
+        val customScheme =
+            TerminalColorScheme.Light.copy(
+                foreground = 0x2233AA,
+                background = 0xF0E8D0,
+                palette = customPalette,
+            )
+        session.colors = customScheme
+        settle()
+
+        assertShows(0x00CC44, 1 to 0)
+        assertShows(0x2233AA, 3 to 0)
+        assertShows(0xF0E8D0, 10 to 3)
+        assertDisplayMatchesState()
+    }
+
+    /**
+     * On the hardware RenderNode path, a translucent default background must composite once over
+     * the backdrop (padding and default cells), while explicit SGR backgrounds (even matching the
+     * default RGB) and foreground ink stay opaque, and OSC 11 / DECSCNM also composite once.
+     */
+    @Test
+    fun translucentDefaultBackgroundFillsOnceAndKeepsInkOpaque() {
+        val defaultBg = 0x102030
+        val defaultFg = 0x208040
+        session.colors =
+            TerminalColorScheme.Dark.copy(foreground = defaultFg, background = defaultBg)
+        val translucentStyle =
+            TerminalStyle(
+                fontSize = 24.sp,
+                padding = PaddingValues(16.dp),
+                backgroundOpacity = 0.5f,
+            )
+        composeRule.setContent {
+            density = LocalDensity.current
+            fontFamilyResolver = LocalFontFamilyResolver.current
+            Box(Modifier.size(320.dp, 200.dp).background(Color.White).testTag("backdrop")) {
+                Terminal(display, Modifier.fillMaxSize(), style = translucentStyle)
+            }
+        }
+        settle()
+
+        // Cell 0: default background; cell 1: explicit SGR with identical RGB; cell 2: full block.
+        step("\u001b[?25l \u001b[48;2;16;32;48m \u001b[0m\u2588")
+        val metrics = CellMetrics.measure(textPaints(translucentStyle))
+        val padPx = with(density) { 16.dp.roundToPx() }
+        fun cellCenter(bitmap: Bitmap, col: Int, row: Int = 0): Int =
+            bitmap.getPixel(
+                padPx + ((col + 0.5f) * metrics.width).toInt(),
+                padPx + ((row + 0.5f) * metrics.height).toInt(),
+            )
+
+        val expectedDefaultOnce =
+            Color(0xFF000000.toInt() or defaultBg)
+                .copy(alpha = 0.5f)
+                .compositeOver(Color.White)
+                .toArgb()
+        val shown = composeRule.onNodeWithTag("backdrop").captureToImage().asAndroidBitmap()
+        assertColorNear(expectedDefaultOnce, shown.getPixel(4, 4), "padding")
+        assertColorNear(expectedDefaultOnce, cellCenter(shown, 0), "default cell")
+        assertColorNear(0xFF000000.toInt() or defaultBg, cellCenter(shown, 1), "explicit SGR cell")
+        assertColorNear(0xFF000000.toInt() or defaultFg, cellCenter(shown, 2), "opaque full block")
+
+        // Host OSC 11 background also composites once.
+        step("\u001b]11;#800000\u001b\\")
+        val expectedOsc11Once =
+            Color(0xFF800000.toInt()).copy(alpha = 0.5f).compositeOver(Color.White).toArgb()
+        val osc11Bitmap = composeRule.onNodeWithTag("backdrop").captureToImage().asAndroidBitmap()
+        assertColorNear(expectedOsc11Once, osc11Bitmap.getPixel(4, 4), "OSC 11 padding")
+        assertColorNear(expectedOsc11Once, cellCenter(osc11Bitmap, 0), "OSC 11 default cell")
+
+        // DECSCNM reverse video composites swapped surface (defaultFg) once and keeps ink opaque.
+        step("\u001b]111\u001b\\\u001b[?5h")
+        val expectedReverseOnce =
+            Color(0xFF000000.toInt() or defaultFg)
+                .copy(alpha = 0.5f)
+                .compositeOver(Color.White)
+                .toArgb()
+        val reverseBitmap = composeRule.onNodeWithTag("backdrop").captureToImage().asAndroidBitmap()
+        assertColorNear(expectedReverseOnce, reverseBitmap.getPixel(4, 4), "DECSCNM padding")
+        assertColorNear(expectedReverseOnce, cellCenter(reverseBitmap, 0), "DECSCNM default cell")
+        assertColorNear(
+            0xFF000000.toInt() or defaultBg,
+            cellCenter(reverseBitmap, 2),
+            "DECSCNM opaque full block",
+        )
+    }
+
+    /**
+     * Checks [TerminalPreview] on the hardware RenderNode path with translucent background,
+     * `colors` override (with host OSC 4 precedence), and `cursorShape` override.
+     */
+    @Test
+    fun terminalPreviewOverridesAndTranslucencyOnHardwarePath() {
+        val previewSession =
+            TerminalSession({}, columns = 8, rows = 3, colors = TerminalColorScheme.Dark)
+        // Host overrides palette index 1 via OSC 4; cell 0 = SGR 41, cell 1 = SGR 42, cell 2 =
+        // full block (default fg), cell 3 = cursor.
+        previewSession.feed(
+            "\u001b]4;1;#123456\u001b\\\u001b[41m \u001b[42m \u001b[0m\u2588".toByteArray()
+        )
+        val snapshot = previewSession.snapshot()
+        val overridePalette = TerminalColorScheme.Dark.palette.toMutableList()
+        overridePalette[1] = 0xFF0000
+        overridePalette[2] = 0x00AAFF
+        val overrideScheme =
+            TerminalColorScheme.Dark.copy(
+                foreground = 0x10B020,
+                background = 0x202080,
+                cursor = 0xFF00FF,
+                palette = overridePalette,
+            )
+        val previewStyle =
+            TerminalStyle(
+                fontSize = 24.sp,
+                padding = PaddingValues(16.dp),
+                backgroundOpacity = 0.5f,
+            )
+        composeRule.setContent {
+            density = LocalDensity.current
+            fontFamilyResolver = LocalFontFamilyResolver.current
+            Box(Modifier.background(Color.White).testTag("previewBackdrop")) {
+                TerminalPreview(
+                    snapshot,
+                    style = previewStyle,
+                    colors = overrideScheme,
+                    cursorShape = CursorShape.Bar,
+                )
+            }
+        }
+        settle()
+
+        val metrics = CellMetrics.measure(textPaints(previewStyle))
+        val padPx = with(density) { 16.dp.roundToPx() }
+        val bitmap = composeRule.onNodeWithTag("previewBackdrop").captureToImage().asAndroidBitmap()
+        val centerY = padPx + (0.5f * metrics.height).toInt()
+        val expectedBgOnce =
+            Color(0xFF202080).copy(alpha = 0.5f).compositeOver(Color.White).toArgb()
+
+        assertColorNear(expectedBgOnce, bitmap.getPixel(4, 4), "preview padding")
+        assertColorNear(
+            0xFF123456.toInt(),
+            bitmap.getPixel(padPx + (0.5f * metrics.width).toInt(), centerY),
+            "host OSC 4 palette cell",
+        )
+        assertColorNear(
+            0xFF00AAFF.toInt(),
+            bitmap.getPixel(padPx + (1.5f * metrics.width).toInt(), centerY),
+            "override palette cell",
+        )
+        assertColorNear(
+            0xFF10B020.toInt(),
+            bitmap.getPixel(padPx + (2.5f * metrics.width).toInt(), centerY),
+            "override foreground block",
+        )
+        // Cell 3: Bar cursor override draws at left edge; center shows translucent background.
+        assertColorNear(
+            0xFFFF00FF.toInt(),
+            bitmap.getPixel(padPx + (3 * metrics.width).toInt() + 1, centerY),
+            "bar cursor edge",
+        )
+        assertColorNear(
+            expectedBgOnce,
+            bitmap.getPixel(padPx + (3.5f * metrics.width).toInt(), centerY),
+            "bar cursor cell center",
+        )
+    }
+
     private companion object {
         const val SETTLE_MILLIS = 120L
         const val INSET = 1
         const val TOLERANCE = 40
+        const val STRICT_TOLERANCE = 4
         const val MIN_INK_PIXELS = 3
         const val SCROLLBACK_LINES = 30
         const val RED = 0xFFE00000.toInt()
