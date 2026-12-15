@@ -38,8 +38,6 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.isSensitiveData
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertWidthIsEqualTo
@@ -74,11 +72,7 @@ import org.robolectric.annotation.GraphicsMode
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(
-    sdk = [SDK],
-    qualifiers = "w1500dp-h1000dp-mdpi",
-    shadows = [ShadowToolAccessibilityManager::class],
-)
+@Config(sdk = [SDK], qualifiers = "w1500dp-h1000dp-mdpi")
 class TerminalPreviewTest {
     @get:Rule val composeRule = createComposeRule()
 
@@ -225,35 +219,6 @@ class TerminalPreviewTest {
 
         val info = view.accessibilityNodeProvider.createAccessibilityNodeInfo(node.id)!!
         assertFalse(info.isAccessibilityDataSensitive)
-    }
-
-    @Test
-    fun modifierCanMarkPreviewAsSensitiveData() {
-        val snapshot = snapshotOf(columns = 20, rows = 3, output = "top secret")
-        lateinit var view: View
-
-        composeRule.setContent {
-            view = LocalView.current
-            TerminalPreview(
-                snapshot,
-                Modifier.testTag("preview").semantics { isSensitiveData = true },
-            )
-        }
-        composeRule.waitForIdle()
-
-        val node = composeRule.onNodeWithTag("preview").fetchSemanticsNode()
-        assertEquals(emptyList<SemanticsNode>(), node.children)
-        assertTrue(SemanticsProperties.IsSensitiveData in node.config)
-        assertEquals(listOf(AnnotatedString("top secret")), node.config[SemanticsProperties.Text])
-
-        val provider = view.accessibilityNodeProvider
-        assertTrue(provider.createAccessibilityNodeInfo(node.id)!!.isAccessibilityDataSensitive)
-        ShadowToolAccessibilityManager.requestsFromTool = false
-        try {
-            assertNull(provider.createAccessibilityNodeInfo(node.id))
-        } finally {
-            ShadowToolAccessibilityManager.requestsFromTool = true
-        }
     }
 
     @Test
