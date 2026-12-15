@@ -58,6 +58,22 @@ public final class com/google/vtfx/core/CursorState {
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class com/google/vtfx/core/CursorStyle {
+	public static final field Companion Lcom/google/vtfx/core/CursorStyle$Companion;
+	public fun <init> (Lcom/google/vtfx/core/CursorShape;Z)V
+	public final fun copy (Lcom/google/vtfx/core/CursorShape;Z)Lcom/google/vtfx/core/CursorStyle;
+	public static synthetic fun copy$default (Lcom/google/vtfx/core/CursorStyle;Lcom/google/vtfx/core/CursorShape;ZILjava/lang/Object;)Lcom/google/vtfx/core/CursorStyle;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBlinking ()Z
+	public final fun getShape ()Lcom/google/vtfx/core/CursorShape;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/google/vtfx/core/CursorStyle$Companion {
+	public final fun getDefault ()Lcom/google/vtfx/core/CursorStyle;
+}
+
 public final class com/google/vtfx/core/Hyperlink {
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getId ()Ljava/lang/String;
@@ -165,6 +181,27 @@ public final class com/google/vtfx/core/TerminalColor$Companion {
 	public final fun getDefault-ScncimE ()I
 	public final fun indexed-XdDU2qM (I)I
 	public final fun rgb-2CLD7sQ (III)I
+}
+
+public final class com/google/vtfx/core/TerminalColorScheme {
+	public static final field Companion Lcom/google/vtfx/core/TerminalColorScheme$Companion;
+	public fun <init> (IIILjava/util/List;Ljava/lang/Integer;)V
+	public synthetic fun <init> (IIILjava/util/List;Ljava/lang/Integer;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun copy (IIILjava/util/List;Ljava/lang/Integer;)Lcom/google/vtfx/core/TerminalColorScheme;
+	public static synthetic fun copy$default (Lcom/google/vtfx/core/TerminalColorScheme;IIILjava/util/List;Ljava/lang/Integer;ILjava/lang/Object;)Lcom/google/vtfx/core/TerminalColorScheme;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBackground ()I
+	public final fun getCursor ()I
+	public final fun getCursorText ()Ljava/lang/Integer;
+	public final fun getForeground ()I
+	public final fun getPalette ()Ljava/util/List;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/google/vtfx/core/TerminalColorScheme$Companion {
+	public final fun getDark ()Lcom/google/vtfx/core/TerminalColorScheme;
+	public final fun getLight ()Lcom/google/vtfx/core/TerminalColorScheme;
 }
 
 public final class com/google/vtfx/core/TerminalKey {
@@ -276,6 +313,8 @@ public final class com/google/vtfx/core/TerminalModes {
 public final class com/google/vtfx/core/TerminalSnapshot {
 	public final fun getColumns ()I
 	public final fun getCursor ()Lcom/google/vtfx/core/CursorState;
+	public final fun getDefaultColors ()Lcom/google/vtfx/core/TerminalColorScheme;
+	public final fun getDefaultCursorStyle ()Lcom/google/vtfx/core/CursorStyle;
 	public final fun getModes ()Lcom/google/vtfx/core/TerminalModes;
 	public final fun getRows ()I
 	public final fun getScrollOffset ()I

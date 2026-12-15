@@ -35,11 +35,6 @@ public class TerminalGate(
     private val policy: GatePolicy = GatePolicy(),
     private val clipboard: ClipboardAccess? = null,
     private val urlOpener: UrlOpener? = null,
-    /**
-     * The display's colors, for color queries about colors that the host did not set. Without them,
-     * those queries are not answered.
-     */
-    private val colors: ReportedColors? = null,
 ) {
     /**
      * Handles the [events] that the terminal model emitted for one write of host output, in order:
@@ -59,7 +54,7 @@ public class TerminalGate(
         var clipboardRead = false
         for ((index, event) in events.withIndex()) {
             when (event) {
-                is TerminalEvent.ReplyRequested -> writer.sendReply(event.query, colors)
+                is TerminalEvent.ReplyRequested -> writer.sendReply(event.query)
                 is TerminalEvent.ClipboardWriteRequested ->
                     if (index <= lastWrite && mayWriteClipboard(event.selection, event.text)) {
                         written = event.text

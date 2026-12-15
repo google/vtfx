@@ -161,6 +161,7 @@ internal class TerminalDisplay(val session: TerminalSession) : SessionObserver {
     var keyboardHost: KeyboardHost? = null
 
     private val invalidationPending = AtomicBoolean(false)
+    private val appearanceInvalidationPending = AtomicBoolean(false)
 
     /**
      * The lines that entered the scrollback since the task to follow it was posted, or -1 if no
@@ -195,6 +196,7 @@ internal class TerminalDisplay(val session: TerminalSession) : SessionObserver {
         restartPending.set(false)
         editorResetPending.set(false)
         invalidationPending.set(false)
+        appearanceInvalidationPending.set(false)
         synchronizationTimeoutPending.set(false)
         pendingSize = null
     }
@@ -797,6 +799,16 @@ internal class TerminalDisplay(val session: TerminalSession) : SessionObserver {
     }
 
     @AnyThread override fun onScreenChanged() = invalidate()
+
+    @AnyThread
+    override fun onAppearanceChanged() {
+        if (appearanceInvalidationPending.compareAndSet(false, true)) {
+            runOnMain {
+                appearanceInvalidationPending.set(false)
+                version++
+            }
+        }
+    }
 
     // The edit buffer may have changed without a call of the IME (a hardware key that the IME did
     // not consume, or a key of the app's key bar), which the IME must be told of too

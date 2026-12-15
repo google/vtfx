@@ -36,6 +36,8 @@ internal class Emulator(
     rows: Int,
     limits: TerminalLimits,
     private val ambiguousWidth: AmbiguousWidth,
+    defaultColors: TerminalColorScheme,
+    defaultCursorStyle: CursorStyle,
     private val listener: TerminalEventListener,
 ) : ParserHandler {
     var columns: Int = columns
@@ -94,19 +96,30 @@ internal class Emulator(
     private var insertMode = false
     private var originMode = false
     private var autowrap = true
-    var modes: TerminalModes = TerminalModes()
+    var modes: TerminalModes =
+        TerminalModes(
+            cursorShape = defaultCursorStyle.shape,
+            cursorBlinking = defaultCursorStyle.blinking,
+        )
+        private set
+
+    /** The app's color scheme, used where the host has not set colors. */
+    var defaultColors: TerminalColorScheme = defaultColors
         private set
 
     /** The cursor style that the app chose, shown where the host has not set one. */
-    private var defaultCursorShape = CursorShape.Block
-    private var defaultCursorBlinking = false
+    var defaultCursorStyle: CursorStyle = defaultCursorStyle
+        private set
 
     /**
      * The cursor shape and blinking that the host set, tracked apart: DECSCUSR 1–6 sets both, mode
      * 12 sets only blinking, and DECSCUSR 0 or RIS clears both.
      */
-    private var hostCursorShape: CursorShape? = null
-    private var hostCursorBlinking: Boolean? = null
+    var hostCursorShape: CursorShape? = null
+        private set
+
+    var hostCursorBlinking: Boolean? = null
+        private set
 
     /** The colors that the host set (OSC 4, 10, 11, 12; docs/decisions/0096). */
     var hostColors: HostColors = HostColors.None
@@ -617,7 +630,7 @@ internal class Emulator(
 
     /**
      * XTWINOPS 14 and 16: the size of the text area or of a cell in pixels, which programs that
-     * show images need. Not answered until the display gives the size of a cell, as colors are not
+     * show images need. Not answered until the display gives the size of a cell
      * (docs/decisions/0080).
      */
     private fun reportPixelSize(cell: Boolean) {
@@ -640,7 +653,10 @@ internal class Emulator(
             hostCursorShape = null
             hostCursorBlinking = null
             modes =
-                modes.copy(cursorShape = defaultCursorShape, cursorBlinking = defaultCursorBlinking)
+                modes.copy(
+                    cursorShape = defaultCursorStyle.shape,
+                    cursorBlinking = defaultCursorStyle.blinking,
+                )
             return
         }
         val shape =
@@ -660,17 +676,27 @@ internal class Emulator(
     }
 
     /**
-     * Sets the app's default cursor style, applied to whichever of shape and blinking the host has
-     * not set. Returns whether the displayed style changed.
+     * Sets the app's color scheme, used where the host has not set colors. Returns whether the
+     * scheme changed.
      */
-    fun setDefaultCursorStyle(shape: CursorShape, blinking: Boolean): Boolean {
-        defaultCursorShape = shape
-        defaultCursorBlinking = blinking
-        val effectiveShape = hostCursorShape ?: shape
-        val effectiveBlinking = hostCursorBlinking ?: blinking
-        if (modes.cursorShape == effectiveShape && modes.cursorBlinking == effectiveBlinking)
-            return false
-        modes = modes.copy(cursorShape = effectiveShape, cursorBlinking = effectiveBlinking)
+    fun setDefaultColors(colors: TerminalColorScheme): Boolean {
+        if (defaultColors == colors) return false
+        defaultColors = colors
+        return true
+    }
+
+    /**
+     * Sets the app's default cursor style, applied to whichever of shape and blinking the host has
+     * not set. Returns whether the app's default changed.
+     */
+    fun setDefaultCursorStyle(style: CursorStyle): Boolean {
+        if (defaultCursorStyle == style) return false
+        defaultCursorStyle = style
+        val effectiveShape = hostCursorShape ?: style.shape
+        val effectiveBlinking = hostCursorBlinking ?: style.blinking
+        if (modes.cursorShape != effectiveShape || modes.cursorBlinking != effectiveBlinking) {
+            modes = modes.copy(cursorShape = effectiveShape, cursorBlinking = effectiveBlinking)
+        }
         return true
     }
 
@@ -1097,8 +1123,10 @@ internal class Emulator(
     /** Sets [target] to the color of [field], or replies with it if [field] is "?". */
     private fun colorField(colors: HostColors.Editor, target: ColorTarget, field: String) {
         if (field == "?") {
-            // With the colors set before the query in the same OSC, as xterm replies.
-            reply(TerminalQuery.Color(target, colors.rgb(target)))
+            // With the colors set before the query in the same OSC, falling back to the app's
+            // color scheme, as xterm replies.
+            val rgb = colors.rgb(target) ?: defaultColors.rgb(target)
+            reply(TerminalQuery.Color(target, rgb))
             return
         }
         val rgb = HostColors.parse(field)
@@ -1106,9 +1134,9 @@ internal class Emulator(
     }
 
     /**
-     * OSC 104: returns the indexed colors listed, separated by ";", to the display's, or all of
-     * them without a list. As in xterm, the list ends at the first item that is not a number, and
-     * indexes beyond 255 are ignored.
+     * OSC 104: returns the indexed colors listed, separated by ";", to the app's color scheme, or
+     * all of them without a list. As in xterm, the list ends at the first item that is not a
+     * number, and indexes beyond 255 are ignored.
      */
     private fun resetPalette(arguments: String) {
         editHostColors { colors ->
@@ -1123,7 +1151,7 @@ internal class Emulator(
         }
     }
 
-    /** OSC 110, 111, 112: returns [target] to the display's color. */
+    /** OSC 110, 111, 112: returns [target] to the app's color scheme. */
     private fun resetColor(target: ColorTarget) {
         editHostColors { it.reset(target) }
     }
@@ -1223,7 +1251,10 @@ internal class Emulator(
 
     // --- Resets and resizing ---
 
-    /** DECSTR. As in xterm, it returns the indexed colors to the display's, but not the others. */
+    /**
+     * DECSTR. As in xterm, it returns the indexed colors to the app's color scheme, but not the
+     * others.
+     */
     private fun softReset() {
         insertMode = false
         originMode = false
@@ -1265,7 +1296,10 @@ internal class Emulator(
         alternateScreen.eraseAll(CellStyle.Default)
         softReset()
         modes =
-            TerminalModes(cursorShape = defaultCursorShape, cursorBlinking = defaultCursorBlinking)
+            TerminalModes(
+                cursorShape = defaultCursorStyle.shape,
+                cursorBlinking = defaultCursorStyle.blinking,
+            )
         hostCursorShape = null
         hostCursorBlinking = null
         tabStops = defaultTabStops(columns)

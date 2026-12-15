@@ -78,6 +78,7 @@ import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.viewinterop.AndroidView
+import com.google.vtfx.core.CursorStyle
 import com.google.vtfx.core.Hyperlink
 import com.google.vtfx.core.InternalVtfxApi
 import com.google.vtfx.core.LinkFinder
@@ -231,9 +232,14 @@ internal fun Terminal(
     // in place of this one's images (docs/decisions/0080).
     val images = remember(display) { ImageBitmaps() }
     var focused by remember { mutableStateOf(false) }
+    val bridgedColors = remember(style.colors) { style.colors.toColorScheme() }
+    val bridgedCursorStyle =
+        remember(style.cursorShape, style.cursorBlinking) {
+            CursorStyle(style.cursorShape, style.cursorBlinking)
+        }
     SideEffect {
-        session.reportedColors = style.colors.reportedColors
-        session.setDefaultCursorStyle(style.cursorShape, style.cursorBlinking)
+        session.colors = bridgedColors
+        session.cursorStyle = bridgedCursorStyle
     }
     var inputView by remember { mutableStateOf<TerminalInputView?>(null) }
     val toolbar = LocalTextToolbar.current

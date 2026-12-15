@@ -19,9 +19,11 @@
 package com.google.vtfx.compose
 
 import androidx.compose.ui.unit.Density
+import com.google.vtfx.core.CursorStyle
 import com.google.vtfx.core.HostColors
 import com.google.vtfx.core.InternalVtfxApi
 import com.google.vtfx.core.Terminal
+import com.google.vtfx.core.TerminalColorScheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -37,7 +39,11 @@ import org.robolectric.annotation.GraphicsMode
 class LineCacheTest {
     private val cache =
         LineCache(CellMetrics(width = 10f, height = 20f, baseline = 15f), Density(1f))
-    private val prompt = Terminal(10, 1).apply { write("$ ".toByteArray()) }.snapshot().line(0)
+    private val prompt =
+        Terminal(10, 1, colors = TerminalColorScheme.Dark, cursorStyle = CursorStyle.Default)
+            .apply { write("$ ".toByteArray()) }
+            .snapshot()
+            .line(0)
     private var recordings = 0
 
     private fun frame(vararg lines: com.google.vtfx.core.LineSnapshot) =
@@ -75,7 +81,9 @@ class LineCacheTest {
     @Test
     fun linesAreRecordedAgainWhenTheHostChangesItsColors() {
         val hostBackground =
-            Terminal(1, 1).apply { write("\u001b]11;#102030\u0007".toByteArray()) }.hostColors
+            Terminal(1, 1, colors = TerminalColorScheme.Dark, cursorStyle = CursorStyle.Default)
+                .apply { write("\u001b]11;#102030\u0007".toByteArray()) }
+                .hostColors
         startFrame()
         val node = frame(prompt).single()
 

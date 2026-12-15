@@ -19,7 +19,7 @@
 package com.google.vtfx.session
 
 import com.google.vtfx.core.AmbiguousWidth
-import com.google.vtfx.core.CursorShape
+import com.google.vtfx.core.CursorStyle
 import com.google.vtfx.core.HostColors
 import com.google.vtfx.core.InternalVtfxApi
 import com.google.vtfx.core.KeyModifiers
@@ -27,6 +27,7 @@ import com.google.vtfx.core.KeyStroke
 import com.google.vtfx.core.ProtocolLimits
 import com.google.vtfx.core.SearchLines
 import com.google.vtfx.core.Terminal
+import com.google.vtfx.core.TerminalColorScheme
 import com.google.vtfx.core.TerminalEvent
 import com.google.vtfx.core.TerminalKey
 import com.google.vtfx.core.TerminalLimits
@@ -40,7 +41,6 @@ import com.google.vtfx.gate.HostWriter
 import com.google.vtfx.gate.MouseAction
 import com.google.vtfx.gate.MouseReport
 import com.google.vtfx.gate.OpenUrlResult
-import com.google.vtfx.gate.ReportedColors
 import com.google.vtfx.gate.TerminalGate
 import com.google.vtfx.gate.UrlOpener
 import com.google.vtfx.input.HostInput
@@ -107,10 +107,10 @@ public interface TerminalSessionListener {
  * outlive the composable, across configuration changes for example. A JVM program can use it
  * without a display, to emulate a terminal: [feed] it the host's output, look at the screen with
  * [snapshot], and type with [sendKey] and [sendText]. The app gives the session its connection to
- * the host; vtfx sends everything through it, built or checked by vtfx-gate. The default colors
- * belong to the display, so a session that no `Terminal` has displayed answers the host's color
- * queries (such as OSC 4, 10, 11, and 12) only for the colors that the host set. Holds no threads,
- * timers, or system resources besides memory, and needs no `close()`.
+ * the host; vtfx sends everything through it, built or checked by vtfx-gate. The session owns its
+ * [colors] and [cursorStyle], so color queries (OSC 4, 10, 11, and 12) and cursor queries (DECRQSS,
+ * DECRQM 12) are answered even without a `Terminal` display. Holds no threads, timers, or system
+ * resources besides memory, and needs no `close()`.
  *
  * Thread-safe: every method may be called from any thread, and the calls are serialized. The
  * session calls the app's code on the thread of the call that caused it, during that call: the
@@ -129,6 +129,11 @@ public interface TerminalSessionListener {
  * @param limits Bounds on the resources that host output can make the terminal use.
  * @param ambiguousWidth The width of East Asian Ambiguous characters. It must match the host's
  *   setting (for example, vim's 'ambiwidth'), or the cursor goes out of place.
+ * @param colors The initial color scheme for this session, used where the host has not set colors
+ *   with OSC 4, 10, 11, or 12. Pass the initial scheme here rather than setting [colors] later so
+ *   that early color queries from the host and the first frame use it.
+ * @param cursorStyle The initial default cursor style for this session, used where the host has not
+ *   set one with DECSCUSR or mode 12.
  * @param policy Which requests from the host with external effects are allowed: setting and reading
  *   the clipboard with OSC 52, and the URL schemes that [openUrl] opens.
  * @param clipboard The clipboard, for OSC 52 (as the policy allows) and for the user's copying and
@@ -146,6 +151,8 @@ public class TerminalSession(
     limits: TerminalLimits = TerminalLimits(),
     // The width of ambiguous characters follows docs/decisions/0079.
     ambiguousWidth: AmbiguousWidth = AmbiguousWidth.Narrow,
+    colors: TerminalColorScheme = TerminalColorScheme.Dark,
+    cursorStyle: CursorStyle = CursorStyle.Default,
     policy: GatePolicy = GatePolicy(),
     clipboard: ClipboardAccess? = null,
     urlOpener: UrlOpener? = null,
@@ -193,25 +200,11 @@ public class TerminalSession(
      */
     @InternalVtfxApi public val ambiguousWidth: AmbiguousWidth = ambiguousWidth
 
-    /**
-     * The colors of the display, which replies to color queries report for the colors that the host
-     * did not set, or null to not answer those. Set by a display.
-     *
-     * @suppress
-     */
-    @InternalVtfxApi @Volatile public var reportedColors: ReportedColors? = null
-
     // The session hands the clipboard and the URL opener to the gate without calling them, also for
     // the user's copy and paste (docs/decisions/0083).
-    private val gate =
-        TerminalGate(
-            writer,
-            policy,
-            clipboard,
-            urlOpener,
-            colors = { target -> reportedColors?.rgb(target) },
-        )
-    private val terminal = Terminal(columns, rows, limits, ambiguousWidth) { onTerminalEvent(it) }
+    private val gate = TerminalGate(writer, policy, clipboard, urlOpener)
+    private val terminal =
+        Terminal(columns, rows, limits, ambiguousWidth, colors, cursorStyle) { onTerminalEvent(it) }
 
     /** Tell [listener] the latest values. Each value is recorded with [lock] held, in order. */
     private val sizeNotifier =
@@ -834,16 +827,52 @@ public class TerminalSession(
         }
     }
 
-    /**
-     * Sets the app's cursor style, which the host's DECSCUSR overrides.
-     *
-     * @suppress
-     */
-    @InternalVtfxApi
-    public fun setDefaultCursorStyle(shape: CursorShape, blinking: Boolean) {
-        val changed = lock.withLock { terminal.setDefaultCursorStyle(shape, blinking) }
-        if (changed) for (observer in observers) observer.onScreenChanged()
+    private fun checkNotReentering(operation: String) {
+        check(!writer.isWritingOnCurrentThread()) {
+            "$operation must not be changed while sending to the host; post it instead"
+        }
+        check(!isEditingOnCurrentThread()) {
+            "an input operation must not call back into the session"
+        }
+        check(!outputLock.isHeldByCurrentThread) {
+            "$operation must not be changed from the app's code that handles the host's output; post it"
+        }
     }
+
+    /**
+     * The app's color scheme. Thread-safe. Colors the host set with OSC 4, 10, 11, or 12 stay in
+     * place. OSC 104 and 110–112 return the colors they name to this scheme, and RIS and DECSTR
+     * return only the indexed colors (OSC 10–12 survive RIS and DECSTR). Setting a different scheme
+     * redraws any displaying `Terminal`. On the main thread, set this outside composition (for
+     * example, in `SideEffect`, `LaunchedEffect`, or a ViewModel).
+     *
+     * @throws IllegalStateException if set from [HostConnection.write] or from [ClipboardAccess]
+     *   during an OSC 52 request.
+     */
+    public var colors: TerminalColorScheme
+        get() = lock.withLock { terminal.defaultColors }
+        set(value) {
+            checkNotReentering("colors")
+            val changed = lock.withLock { terminal.setDefaultColors(value) }
+            if (changed) for (observer in observers) observer.onAppearanceChanged()
+        }
+
+    /**
+     * The app's default cursor style. Thread-safe. The host's DECSCUSR and mode 12 win over shape
+     * and blinking separately, and DECSCUSR 0 or RIS returns to this style. Setting a different
+     * style redraws any displaying `Terminal`. On the main thread, set this outside composition
+     * (for example, in `SideEffect`, `LaunchedEffect`, or a ViewModel).
+     *
+     * @throws IllegalStateException if set from [HostConnection.write] or from [ClipboardAccess]
+     *   during an OSC 52 request.
+     */
+    public var cursorStyle: CursorStyle
+        get() = lock.withLock { terminal.defaultCursorStyle }
+        set(value) {
+            checkNotReentering("cursorStyle")
+            val changed = lock.withLock { terminal.setDefaultCursorStyle(value) }
+            if (changed) for (observer in observers) observer.onAppearanceChanged()
+        }
 
     /**
      * Copies [text] to the clipboard, for a display's selection. Returns whether there is a
@@ -999,6 +1028,12 @@ public interface SessionObserver {
 
     /** The screen changed otherwise, for example by a resize. */
     public fun onScreenChanged()
+
+    /**
+     * The app's color scheme or default cursor style changed. Displays redraw without moving their
+     * scrollback or touching selection, search, or IME state.
+     */
+    public fun onAppearanceChanged()
 
     /** The user's input was sent to the host. */
     public fun onUserInput()

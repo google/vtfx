@@ -39,7 +39,14 @@ class PrintAsciiTest {
 
     private class Model(columns: Int, rows: Int, bulk: Boolean) {
         val emulator =
-            Emulator(columns, rows, TerminalLimits(scrollbackLines = 8), AmbiguousWidth.Narrow) {}
+            Emulator(
+                columns,
+                rows,
+                TerminalLimits(scrollbackLines = 8),
+                AmbiguousWidth.Narrow,
+                TerminalColorScheme.Dark,
+                CursorStyle.Default,
+            ) {}
         private val parser = Parser(if (bulk) emulator else CharacterByCharacter(emulator), 4096)
 
         fun write(bytes: ByteArray) = parser.parse(bytes)

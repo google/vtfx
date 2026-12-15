@@ -144,7 +144,15 @@ class GraphicsTest {
         @Test
         fun pixelSizesAreAnsweredOnceTheCellSizeIsKnown() {
             val queries = "\u001b[14t\u001b[14;2t\u001b[14;1t\u001b[16t"
-            val unknown = Terminal(80, 24) { events += it }
+            val unknown =
+                Terminal(
+                    80,
+                    24,
+                    colors = TerminalColorScheme.Dark,
+                    cursorStyle = CursorStyle.Default,
+                ) {
+                    events += it
+                }
             unknown.write(queries)
             assertEquals(emptyList(), events)
             terminal().write(queries)
@@ -935,7 +943,14 @@ class GraphicsTest {
         @Test
         fun placeholdersAreOneCellWideAndNotText() {
             // U+10EEEE is a private use character, which Wide leaves one cell wide.
-            val terminal = Terminal(10, 2, ambiguousWidth = AmbiguousWidth.Wide)
+            val terminal =
+                Terminal(
+                    10,
+                    2,
+                    ambiguousWidth = AmbiguousWidth.Wide,
+                    colors = TerminalColorScheme.Dark,
+                    cursorStyle = CursorStyle.Default,
+                )
             terminal.write("\u001b[38;5;42m" + cell(0, 0) + cell(0, 1) + "x")
             val line = terminal.snapshot().line(0)
             assertEquals(listOf(1, 1, 1), (0..2).map { line.widthAt(it) })
@@ -1137,7 +1152,17 @@ interface GraphicsEvents {
         columns: Int = 80,
         rows: Int = 24,
         limits: TerminalLimits = TerminalLimits(),
-    ): Terminal = Terminal(columns, rows, limits) { events += it }.apply { setCellSize(10, 19) }
+    ): Terminal =
+        Terminal(
+                columns,
+                rows,
+                limits,
+                colors = TerminalColorScheme.Dark,
+                cursorStyle = CursorStyle.Default,
+            ) {
+                events += it
+            }
+            .apply { setCellSize(10, 19) }
 
     fun replies(): List<TerminalQuery.GraphicsReply> = events.mapNotNull {
         (it as? TerminalEvent.ReplyRequested)?.query as? TerminalQuery.GraphicsReply

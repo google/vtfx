@@ -18,8 +18,10 @@
 
 package com.google.vtfx.core.spec
 
+import com.google.vtfx.core.CursorStyle
 import com.google.vtfx.core.InternalVtfxApi
 import com.google.vtfx.core.Terminal
+import com.google.vtfx.core.TerminalColorScheme
 import com.google.vtfx.core.TerminalEvent
 import com.google.vtfx.core.TerminalQuery
 import java.io.File
@@ -49,6 +51,8 @@ class ProposedSpecTest(
             Terminal(
                 case.columns,
                 case.rows,
+                colors = TerminalColorScheme.Dark,
+                cursorStyle = CursorStyle.Default,
                 listener = { event ->
                     if (event is TerminalEvent.ReplyRequested) queries += event.query
                 },

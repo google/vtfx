@@ -29,7 +29,13 @@ class LinksTest {
     private val crbug = LinkPattern(Regex("""\bcrbug/(\d+)"""), "https://crbug.com/{1}")
 
     private fun terminal(columns: Int, rows: Int, output: String) =
-        Terminal(columns, rows) {}.also { it.write(output.toByteArray(Charsets.UTF_8)) }
+        Terminal(
+                columns,
+                rows,
+                colors = TerminalColorScheme.Dark,
+                cursorStyle = CursorStyle.Default,
+            ) {}
+            .also { it.write(output.toByteArray(Charsets.UTF_8)) }
 
     /** The text, URL, and spans (row:start-end) of each link on a screen showing [output]. */
     private fun links(
@@ -82,7 +88,13 @@ class LinksTest {
     fun manyClosingBracketsTakeLinearTime() {
         val text = "https://a" + ")".repeat(200_000)
         val links = LinkFinder(listOf(LinkPattern.Urls))
-        val terminal = Terminal(2000, 101) {}
+        val terminal =
+            Terminal(
+                2000,
+                101,
+                colors = TerminalColorScheme.Dark,
+                cursorStyle = CursorStyle.Default,
+            ) {}
         terminal.write(text.toByteArray())
         val found = links.find(terminal.snapshot())
         assertEquals(listOf("https://a"), found.map { it.url })

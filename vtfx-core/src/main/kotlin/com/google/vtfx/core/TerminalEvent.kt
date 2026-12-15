@@ -146,11 +146,11 @@ public sealed interface TerminalQuery {
     public data class CellPixelSize(val height: Int, val width: Int) : TerminalQuery
 
     /**
-     * OSC 10, 11, 12, or 4 with "?": the color of [target]. [hostColor] is the color the host set
-     * for it ([HostColors]), 0xRRGGBB, when the query came; if null, the color is the display's.
+     * OSC 10, 11, 12, or 4 with "?": the color of [target]. [rgb] is the resolved 0xRRGGBB color
+     * when the query came: the color the host set ([HostColors]), or else the app's color scheme
+     * ([TerminalColorScheme]).
      */
-    @InternalVtfxApi
-    public data class Color(val target: ColorTarget, val hostColor: Int?) : TerminalQuery
+    @InternalVtfxApi public data class Color(val target: ColorTarget, val rgb: Int) : TerminalQuery
 
     /**
      * The reply to a kitty graphics command (docs/decisions/0080): the [imageId] (or the id given

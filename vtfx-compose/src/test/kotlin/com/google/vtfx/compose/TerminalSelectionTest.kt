@@ -18,8 +18,10 @@
 
 package com.google.vtfx.compose
 
+import com.google.vtfx.core.CursorStyle
 import com.google.vtfx.core.InternalVtfxApi
 import com.google.vtfx.core.Terminal
+import com.google.vtfx.core.TerminalColorScheme
 import com.google.vtfx.core.TerminalSnapshot
 import kotlin.random.Random
 import org.junit.Assert.assertEquals
@@ -27,7 +29,14 @@ import org.junit.Test
 
 class TerminalSelectionTest {
     private fun snapshot(columns: Int, rows: Int, output: String) =
-        Terminal(columns, rows).apply { write(output.toByteArray()) }.snapshot()
+        Terminal(
+                columns,
+                rows,
+                colors = TerminalColorScheme.Dark,
+                cursorStyle = CursorStyle.Default,
+            )
+            .apply { write(output.toByteArray()) }
+            .snapshot()
 
     /** The selected text of what [snapshot] shows. */
     private fun TerminalSelection.text(snapshot: TerminalSnapshot): String =

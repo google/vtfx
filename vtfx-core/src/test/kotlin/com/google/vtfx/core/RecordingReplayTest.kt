@@ -54,7 +54,13 @@ class RecordingReplayTest {
         val rows = Regex(""""rows": (\d+)""").find(meta)!!.groupValues[1].toInt()
         val expected =
             File(directory, "$name.screen.txt").readLines().take(rows).map { it.trimEnd() }
-        val terminal = Terminal(columns, rows)
+        val terminal =
+            Terminal(
+                columns,
+                rows,
+                colors = TerminalColorScheme.Dark,
+                cursorStyle = CursorStyle.Default,
+            )
         terminal.write(recording.readBytes())
         val snapshot = terminal.snapshot()
         val actual = List(rows) { snapshot.line(it).text().trimEnd() }

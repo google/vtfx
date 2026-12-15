@@ -40,6 +40,10 @@ public class Terminal(
     limits: TerminalLimits = TerminalLimits(),
     /** The width of East Asian Ambiguous characters, which must match the host's. */
     ambiguousWidth: AmbiguousWidth = AmbiguousWidth.Narrow,
+    /** The app's color scheme, used where the host has not set colors. */
+    colors: TerminalColorScheme,
+    /** The app's default cursor style, used where the host has not set one. */
+    cursorStyle: CursorStyle,
     listener: TerminalEventListener = TerminalEventListener {},
 ) {
     init {
@@ -47,7 +51,8 @@ public class Terminal(
     }
 
     private var dispatching = false
-    private val emulator = Emulator(columns, rows, limits, ambiguousWidth, listener)
+    private val emulator =
+        Emulator(columns, rows, limits, ambiguousWidth, colors, cursorStyle, listener)
     private val parser = Parser(emulator, limits.maxStringLength)
 
     /** The number of columns. */
@@ -69,6 +74,24 @@ public class Terminal(
     /** Whether the alternate screen is displayed. */
     public val isAlternateScreen: Boolean
         get() = emulator.isAlternateScreen
+
+    /**
+     * The app's color scheme, used where the host has not set colors.
+     *
+     * @suppress
+     */
+    @InternalVtfxApi
+    public val defaultColors: TerminalColorScheme
+        get() = emulator.defaultColors
+
+    /**
+     * The app's default cursor style, used where the host has not set one.
+     *
+     * @suppress
+     */
+    @InternalVtfxApi
+    public val defaultCursorStyle: CursorStyle
+        get() = emulator.defaultCursorStyle
 
     /**
      * The colors that the host set (OSC 4, 10, 11, 12).
@@ -123,11 +146,18 @@ public class Terminal(
     }
 
     /**
-     * Sets the cursor style shown until the host sets one with DECSCUSR or mode 12, and again after
-     * DECSCUSR 0 or RIS. Returns whether the displayed style changed.
+     * Sets the app's color scheme, used where the host has not set colors with OSC 4, 10, 11, or
+     * 12. Returns whether the scheme changed.
      */
-    public fun setDefaultCursorStyle(shape: CursorShape, blinking: Boolean): Boolean =
-        emulator.setDefaultCursorStyle(shape, blinking)
+    public fun setDefaultColors(colors: TerminalColorScheme): Boolean =
+        emulator.setDefaultColors(colors)
+
+    /**
+     * Sets the cursor style shown where the host has not set one with DECSCUSR or mode 12, and
+     * again after DECSCUSR 0 or RIS. Returns whether the app's default changed.
+     */
+    public fun setDefaultCursorStyle(style: CursorStyle): Boolean =
+        emulator.setDefaultCursorStyle(style)
 
     /**
      * Resets the terminal to its initial state, as RIS does. The scrollback is kept. A sequence or
@@ -259,7 +289,11 @@ public class Terminal(
             rows = emulator.rows,
             cursor = cursor,
             modes = emulator.modes,
+            defaultColors = emulator.defaultColors,
+            defaultCursorStyle = emulator.defaultCursorStyle,
             hostColors = emulator.hostColors,
+            hostCursorShape = emulator.hostCursorShape,
+            hostCursorBlinking = emulator.hostCursorBlinking,
             isAlternateScreen = emulator.isAlternateScreen,
             scrollOffset = offset,
             firstLine = emulator.scrollback.pushes - offset,

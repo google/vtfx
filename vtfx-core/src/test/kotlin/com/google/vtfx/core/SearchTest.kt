@@ -33,7 +33,15 @@ class SearchTest {
         rows: Int,
         output: String,
         limits: TerminalLimits = TerminalLimits(),
-    ) = Terminal(columns, rows, limits).also { it.write(output) }
+    ) =
+        Terminal(
+                columns,
+                rows,
+                limits,
+                colors = TerminalColorScheme.Dark,
+                cursorStyle = CursorStyle.Default,
+            )
+            .also { it.write(output) }
 
     private fun Terminal.write(output: String) = write(output.toByteArray(Charsets.UTF_8))
 

@@ -21,8 +21,10 @@ package com.google.vtfx.core.spec
 import com.google.testing.junit.testparameterinjector.TestParameter
 import com.google.testing.junit.testparameterinjector.TestParameterInjector
 import com.google.testing.junit.testparameterinjector.TestParameterValuesProvider
+import com.google.vtfx.core.CursorStyle
 import com.google.vtfx.core.InternalVtfxApi
 import com.google.vtfx.core.Terminal
+import com.google.vtfx.core.TerminalColorScheme
 import com.google.vtfx.core.TerminalEvent
 import com.google.vtfx.core.TerminalQuery
 import com.google.vtfx.testing.ExpectedFailures
@@ -55,6 +57,8 @@ class CoreSpecTest {
             Terminal(
                 case.columns,
                 case.rows,
+                colors = TerminalColorScheme.Dark,
+                cursorStyle = CursorStyle.Default,
                 listener = { event ->
                     if (event is TerminalEvent.ReplyRequested) queries += event.query
                 },

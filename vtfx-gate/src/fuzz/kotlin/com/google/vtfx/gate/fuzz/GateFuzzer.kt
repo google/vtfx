@@ -18,15 +18,15 @@
 
 package com.google.vtfx.gate.fuzz
 
-import com.google.vtfx.core.ColorTarget
+import com.google.vtfx.core.CursorStyle
 import com.google.vtfx.core.InternalVtfxApi
 import com.google.vtfx.core.Terminal
+import com.google.vtfx.core.TerminalColorScheme
 import com.google.vtfx.core.TerminalEvent
 import com.google.vtfx.gate.ClipboardAccess
 import com.google.vtfx.gate.GatePolicy
 import com.google.vtfx.gate.HostWriter
 import com.google.vtfx.gate.KnownReplies
-import com.google.vtfx.gate.ReportedColors
 import com.google.vtfx.gate.TerminalGate
 import java.nio.ByteBuffer
 import java.util.Base64
@@ -41,8 +41,8 @@ import java.util.Base64
  * Input format, so that seeds can be written by hand:
  * - Byte 0: the number of columns, 1 + (byte % 80).
  * - Byte 1: the number of rows, 1 + (byte % 24).
- * - Byte 2: bit 0 allows clipboard reads, bit 1 reports colors, bits 2 to 5 are the limit of
- *   clipboard writes, and bit 6 allows clipboard writes.
+ * - Byte 2: bit 0 allows clipboard reads, bit 1 picks the Light color scheme instead of Dark, bits
+ *   2 to 5 are the limit of clipboard writes, and bit 6 allows clipboard writes.
  * - Bytes 3 and 4: the width of a cell in pixels, big-endian, % 1001. Bytes 5 and 6: the height,
  *   the same way. The cell size is set, as a display sets it, only if both are nonzero, so that the
  *   replies to XTWINOPS 14 and 16 are made and their ranges checked.
@@ -66,7 +66,7 @@ object GateFuzzer {
                 maxClipboardWriteLength = (flags shr 2) % 16,
                 allowClipboardRead = flags and 1 != 0,
             )
-        val reportsColors = flags and 2 != 0
+        val colors = if (flags and 2 != 0) TerminalColorScheme.Light else TerminalColorScheme.Dark
         val cellWidth = input.uint16At(3) % 1001
         val cellHeight = input.uint16At(5) % 1001
         val output = input.copyOfRange(HEADER_SIZE, input.size)
@@ -87,21 +87,15 @@ object GateFuzzer {
                 policy,
                 clipboard,
                 urlOpener = { error("host output opened a URL: $it") },
-                colors =
-                    if (reportsColors)
-                        ReportedColors { if (it == ColorTarget.Palette(255)) null else 0x12AB34 }
-                    else null,
             )
         // Like TerminalSession, hands the gate the events of each write together.
         val events = mutableListOf<TerminalEvent>()
-        val terminal = Terminal(columns, rows) { events += it }
+        val terminal =
+            Terminal(columns, rows, colors = colors, cursorStyle = CursorStyle.Default) {
+                events += it
+            }
         if (cellWidth != 0 && cellHeight != 0) terminal.setCellSize(cellWidth, cellHeight)
-        val allowed = buildList {
-            add(KnownReplies.pattern.pattern)
-            if (reportsColors) add(COLOR_REPLY)
-        }
-            .joinToString("|")
-            .toRegex()
+        val allowed = KnownReplies.pattern
         for (part in output.split(SPLIT)) {
             val write =
                 if (part.size >= 3 && (part[0] == RESIZE || part[0] == CELL_SIZE)) {
@@ -242,7 +236,6 @@ object GateFuzzer {
     private val CLIPBOARD_REPLY =
         Regex("""\u001b\]52;[cpqs0-7]{1,16};([A-Za-z0-9+/]*={0,2})\u001b\\""")
 
-    private const val COLOR_REPLY = """\u001b\](?:1[0-2]|4;\d{1,3});rgb:1212/abab/3434\u001b\\"""
     private const val PASTE_START = "\u001b[200~"
     private const val PASTE_END = "\u001b[201~"
 }

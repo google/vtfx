@@ -124,30 +124,20 @@ class HostWriterTest {
     }
 
     @Test
-    fun hostColorOutOfRangeIsAProgrammingError() {
-        assertFailsWith<IllegalArgumentException> {
-            writer.sendReply(TerminalQuery.Color(ColorTarget.Foreground, hostColor = 0x1000000))
+    fun colorOutOfRangeIsAProgrammingError() {
+        for (bad in listOf(-1, 0x1000000)) {
+            assertFailsWith<IllegalArgumentException> {
+                writer.sendReply(TerminalQuery.Color(ColorTarget.Foreground, rgb = bad))
+            }
         }
         assertEquals(emptyList(), sent)
     }
 
     @Test
     fun paletteIndexOutOfRangeIsAProgrammingError() {
-        // The index is checked before the display is asked for the color: a display that looks it
-        // up in its palette must not be given an index beyond it, and the check does not depend on
-        // whether the display has the color.
-        val palette = IntArray(256)
-        val fromPalette = ReportedColors { target ->
-            palette[(target as ColorTarget.Palette).index]
-        }
         for (index in listOf(-1, 256)) {
-            for (colors in listOf(fromPalette, ReportedColors { null }, null)) {
-                assertFailsWith<IllegalArgumentException>("$index") {
-                    writer.sendReply(
-                        TerminalQuery.Color(ColorTarget.Palette(index), hostColor = null),
-                        colors,
-                    )
-                }
+            assertFailsWith<IllegalArgumentException>("$index") {
+                writer.sendReply(TerminalQuery.Color(ColorTarget.Palette(index), rgb = 0x112233))
             }
         }
         assertEquals(emptyList(), sent)

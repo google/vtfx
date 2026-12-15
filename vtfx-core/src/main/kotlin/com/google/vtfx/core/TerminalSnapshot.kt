@@ -176,12 +176,34 @@ internal constructor(
     /** The modes set by the host. */
     public val modes: TerminalModes,
     /**
-     * The colors that the host set (OSC 4, 10, 11, 12), which the display draws in place of its
-     * own.
+     * The app's color scheme at the time this snapshot was taken (before any host OSC 4/10/11/12
+     * overrides).
+     */
+    public val defaultColors: TerminalColorScheme,
+    /**
+     * The app's default cursor style at the time this snapshot was taken (before any host DECSCUSR
+     * or mode 12 overrides).
+     */
+    public val defaultCursorStyle: CursorStyle,
+    /**
+     * The colors that the host set (OSC 4, 10, 11, 12), which win over [defaultColors].
      *
      * @suppress
      */
     @InternalVtfxApi public val hostColors: HostColors,
+    /**
+     * The cursor shape that the host set (DECSCUSR 1–6), or null when the app's default applies.
+     *
+     * @suppress
+     */
+    @InternalVtfxApi public val hostCursorShape: CursorShape?,
+    /**
+     * The cursor blinking that the host set (DECSCUSR 1–6 or mode 12), or null when the app's
+     * default applies.
+     *
+     * @suppress
+     */
+    @InternalVtfxApi public val hostCursorBlinking: Boolean?,
     /** Whether the alternate screen is displayed. */
     public val isAlternateScreen: Boolean,
     /**

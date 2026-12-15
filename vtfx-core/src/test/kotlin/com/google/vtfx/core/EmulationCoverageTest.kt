@@ -18,6 +18,7 @@
 
 package com.google.vtfx.core
 
+import com.google.vtfx.core.CursorStyle as CoreCursorStyle
 import java.time.Duration
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -98,29 +99,46 @@ class EmulationCoverageTest {
         @Test
         fun appDefaultIsShownUntilTheHostSetsAStyle() {
             val t = terminal()
-            assertTrue(t.setDefaultCursorStyle(CursorShape.Bar, blinking = true))
+            assertTrue(t.setDefaultCursorStyle(CoreCursorStyle(CursorShape.Bar, blinking = true)))
             assertEquals(
                 Pair(CursorShape.Bar, true),
                 Pair(t.modes.cursorShape, t.modes.cursorBlinking),
             )
+            assertEquals(
+                CoreCursorStyle(CursorShape.Bar, blinking = true),
+                t.snapshot().defaultCursorStyle,
+            )
+            assertNull(t.snapshot().hostCursorShape)
+            assertNull(t.snapshot().hostCursorBlinking)
+
             t.write("\u001b[4 q")
-            assertFalse(t.setDefaultCursorStyle(CursorShape.Block, blinking = false))
+            assertEquals(CursorShape.Underline, t.snapshot().hostCursorShape)
+            assertEquals(false, t.snapshot().hostCursorBlinking)
+            assertTrue(
+                t.setDefaultCursorStyle(CoreCursorStyle(CursorShape.Block, blinking = false))
+            )
             assertEquals(
                 Pair(CursorShape.Underline, false),
                 Pair(t.modes.cursorShape, t.modes.cursorBlinking),
             )
             t.write("\u001b[0 q")
+            assertNull(t.snapshot().hostCursorShape)
+            assertNull(t.snapshot().hostCursorBlinking)
             assertEquals(
                 Pair(CursorShape.Block, false),
                 Pair(t.modes.cursorShape, t.modes.cursorBlinking),
             )
             t.write("\u001b[?12h")
-            assertTrue(t.setDefaultCursorStyle(CursorShape.Bar, blinking = false))
+            assertNull(t.snapshot().hostCursorShape)
+            assertEquals(true, t.snapshot().hostCursorBlinking)
+            assertTrue(t.setDefaultCursorStyle(CoreCursorStyle(CursorShape.Bar, blinking = false)))
             assertEquals(
                 Pair(CursorShape.Bar, true),
                 Pair(t.modes.cursorShape, t.modes.cursorBlinking),
             )
             t.write("\u001bc")
+            assertNull(t.snapshot().hostCursorShape)
+            assertNull(t.snapshot().hostCursorBlinking)
             assertEquals(
                 Pair(CursorShape.Bar, false),
                 Pair(t.modes.cursorShape, t.modes.cursorBlinking),
@@ -131,21 +149,24 @@ class EmulationCoverageTest {
         fun mode12OverridesBlinkingWithoutPinningTheShape() {
             val t = terminal()
             t.write("\u001b[?12h")
-            assertTrue(t.setDefaultCursorStyle(CursorShape.Bar, blinking = false))
+            assertTrue(t.setDefaultCursorStyle(CoreCursorStyle(CursorShape.Bar, blinking = false)))
             assertEquals(
                 Pair(CursorShape.Bar, true),
                 Pair(t.modes.cursorShape, t.modes.cursorBlinking),
             )
+            // Setting the same default again is a no-op.
+            assertFalse(t.setDefaultCursorStyle(CoreCursorStyle(CursorShape.Bar, blinking = false)))
             // Changing only the app's default blinking leaves the host's blinking in place.
-            assertFalse(t.setDefaultCursorStyle(CursorShape.Bar, blinking = true))
-            assertFalse(t.setDefaultCursorStyle(CursorShape.Bar, blinking = false))
+            assertTrue(t.setDefaultCursorStyle(CoreCursorStyle(CursorShape.Bar, blinking = true)))
             assertEquals(
                 Pair(CursorShape.Bar, true),
                 Pair(t.modes.cursorShape, t.modes.cursorBlinking),
             )
             // DECRST 12 still pins blinking to off while leaving shape to the app default.
             t.write("\u001b[?12l")
-            assertTrue(t.setDefaultCursorStyle(CursorShape.Underline, blinking = true))
+            assertTrue(
+                t.setDefaultCursorStyle(CoreCursorStyle(CursorShape.Underline, blinking = true))
+            )
             assertEquals(
                 Pair(CursorShape.Underline, false),
                 Pair(t.modes.cursorShape, t.modes.cursorBlinking),
@@ -156,10 +177,12 @@ class EmulationCoverageTest {
                 Pair(CursorShape.Underline, false),
                 Pair(t.modes.cursorShape, t.modes.cursorBlinking),
             )
-            assertFalse(t.setDefaultCursorStyle(CursorShape.Underline, blinking = true))
+            assertFalse(
+                t.setDefaultCursorStyle(CoreCursorStyle(CursorShape.Underline, blinking = true))
+            )
             // DECSCUSR 3 sets both; mode 12 changes blinking while keeping the host's shape.
             t.write("\u001b[3 q\u001b[?12l")
-            assertFalse(t.setDefaultCursorStyle(CursorShape.Block, blinking = true))
+            assertTrue(t.setDefaultCursorStyle(CoreCursorStyle(CursorShape.Block, blinking = true)))
             assertEquals(
                 Pair(CursorShape.Underline, false),
                 Pair(t.modes.cursorShape, t.modes.cursorBlinking),
@@ -280,11 +303,23 @@ class EmulationCoverageTest {
             )
             assertEquals(
                 listOf(
-                    TerminalQuery.Color(ColorTarget.Foreground, hostColor = null),
-                    TerminalQuery.Color(ColorTarget.Background, hostColor = null),
-                    TerminalQuery.Color(ColorTarget.Cursor, hostColor = null),
-                    TerminalQuery.Color(ColorTarget.Palette(1), hostColor = null),
-                    TerminalQuery.Color(ColorTarget.Palette(2), hostColor = null),
+                    TerminalQuery.Color(
+                        ColorTarget.Foreground,
+                        TerminalColorScheme.Dark.foreground,
+                    ),
+                    TerminalQuery.Color(
+                        ColorTarget.Background,
+                        TerminalColorScheme.Dark.background,
+                    ),
+                    TerminalQuery.Color(ColorTarget.Cursor, TerminalColorScheme.Dark.cursor),
+                    TerminalQuery.Color(
+                        ColorTarget.Palette(1),
+                        TerminalColorScheme.Dark.palette[1],
+                    ),
+                    TerminalQuery.Color(
+                        ColorTarget.Palette(2),
+                        TerminalColorScheme.Dark.palette[2],
+                    ),
                 ),
                 replies(),
             )
@@ -491,7 +526,14 @@ class EmulationCoverageTest {
             val narrow = terminal()
             narrow.write("○x")
             assertEquals(2, narrow.cursor.column)
-            val wide = Terminal(20, 3, ambiguousWidth = AmbiguousWidth.Wide)
+            val wide =
+                Terminal(
+                    20,
+                    3,
+                    ambiguousWidth = AmbiguousWidth.Wide,
+                    colors = TerminalColorScheme.Dark,
+                    cursorStyle = CoreCursorStyle.Default,
+                )
             wide.write("○x")
             assertEquals(3, wide.cursor.column)
             assertEquals(2, wide.snapshot().line(0).widthAt(0))
@@ -500,7 +542,14 @@ class EmulationCoverageTest {
         @Test
         fun privateUseCharactersAreOneCellEvenWhenAmbiguousCharactersAreWide() {
             // A Powerline separator, a Nerd Font icon of the BMP, and one of plane 15.
-            val wide = Terminal(20, 3, ambiguousWidth = AmbiguousWidth.Wide)
+            val wide =
+                Terminal(
+                    20,
+                    3,
+                    ambiguousWidth = AmbiguousWidth.Wide,
+                    colors = TerminalColorScheme.Dark,
+                    cursorStyle = CoreCursorStyle.Default,
+                )
 
             wide.write("\uE0B0\uF015\uDB80\uDC01x")
 
@@ -872,9 +921,15 @@ class EmulationCoverageTest {
 
             assertEquals(
                 listOf(
-                    TerminalQuery.Color(ColorTarget.Palette(1), hostColor = null),
-                    TerminalQuery.Color(ColorTarget.Palette(1), hostColor = 0xFF0000),
-                    TerminalQuery.Color(ColorTarget.Background, hostColor = null),
+                    TerminalQuery.Color(
+                        ColorTarget.Palette(1),
+                        TerminalColorScheme.Dark.palette[1],
+                    ),
+                    TerminalQuery.Color(ColorTarget.Palette(1), 0xFF0000),
+                    TerminalQuery.Color(
+                        ColorTarget.Background,
+                        TerminalColorScheme.Dark.background,
+                    ),
                 ),
                 replies(),
             )
@@ -957,7 +1012,15 @@ interface EventRecorder {
 
     /** A terminal whose events go to [events]. */
     fun terminal(columns: Int = 20, rows: Int = 3, limits: TerminalLimits = TerminalLimits()) =
-        Terminal(columns, rows, limits) { events += it }
+        Terminal(
+            columns,
+            rows,
+            limits,
+            colors = TerminalColorScheme.Dark,
+            cursorStyle = CoreCursorStyle.Default,
+        ) {
+            events += it
+        }
 
     fun replies() = events.filterIsInstance<TerminalEvent.ReplyRequested>().map { it.query }
 }

@@ -21,12 +21,14 @@ package com.google.vtfx.gate
 import com.google.vtfx.core.CellStyle
 import com.google.vtfx.core.ColorTarget
 import com.google.vtfx.core.CursorShape
+import com.google.vtfx.core.CursorStyle
 import com.google.vtfx.core.GraphicsStatus
 import com.google.vtfx.core.InternalVtfxApi
 import com.google.vtfx.core.ModeState
 import com.google.vtfx.core.MouseEncoding
 import com.google.vtfx.core.MouseTracking
 import com.google.vtfx.core.Terminal
+import com.google.vtfx.core.TerminalColorScheme
 import com.google.vtfx.core.TerminalEvent
 import com.google.vtfx.core.TerminalQuery
 import kotlin.test.assertEquals
@@ -38,15 +40,6 @@ import org.junit.runner.RunWith
 @RunWith(Enclosed::class)
 class RepliesAndMouseTest {
     class Replies : RecordingHost by HostRecorder() {
-        private val colors = ReportedColors { target ->
-            when (target) {
-                ColorTarget.Foreground -> 0xE5E5E5
-                ColorTarget.Background -> 0x000000
-                ColorTarget.Cursor -> null
-                is ColorTarget.Palette -> 0xCD0000
-            }
-        }
-
         @Test
         fun modeStatus() {
             writer.sendReply(TerminalQuery.ModeStatus(2004, true, ModeState.Set))
@@ -59,7 +52,12 @@ class RepliesAndMouseTest {
         fun statusStrings() {
             // The style comes from a real terminal, as the gate would get it.
             val styles = mutableListOf<TerminalQuery.SgrStatus>()
-            Terminal(10, 1) { event ->
+            Terminal(
+                    10,
+                    1,
+                    colors = TerminalColorScheme.Dark,
+                    cursorStyle = CursorStyle.Default,
+                ) { event ->
                     val query = (event as? com.google.vtfx.core.TerminalEvent.ReplyRequested)?.query
                     if (query is TerminalQuery.SgrStatus) styles += query
                 }
@@ -110,44 +108,32 @@ class RepliesAndMouseTest {
         }
 
         @Test
-        fun colorsComeFromTheDisplay() {
-            writer.sendReply(TerminalQuery.Color(ColorTarget.Foreground, hostColor = null), colors)
-            writer.sendReply(TerminalQuery.Color(ColorTarget.Background, hostColor = null), colors)
-            writer.sendReply(TerminalQuery.Color(ColorTarget.Palette(1), hostColor = null), colors)
-            writer.sendReply(TerminalQuery.Color(ColorTarget.Cursor, hostColor = null), colors)
-            writer.sendReply(TerminalQuery.Color(ColorTarget.Foreground, hostColor = null))
+        fun colorRepliesFormatRgbForEachTarget() {
+            writer.sendReply(TerminalQuery.Color(ColorTarget.Foreground, rgb = 0xE5E5E5))
+            writer.sendReply(TerminalQuery.Color(ColorTarget.Background, rgb = 0x102030))
+            writer.sendReply(TerminalQuery.Color(ColorTarget.Cursor, rgb = 0x000000))
+            writer.sendReply(TerminalQuery.Color(ColorTarget.Palette(4), rgb = 0xABCDEF))
             assertEquals(
                 listOf(
                     "\\e]10;rgb:e5e5/e5e5/e5e5\\e\\",
-                    "\\e]11;rgb:0000/0000/0000\\e\\",
-                    "\\e]4;1;rgb:cdcd/0000/0000\\e\\",
+                    "\\e]11;rgb:1010/2020/3030\\e\\",
+                    "\\e]12;rgb:0000/0000/0000\\e\\",
+                    "\\e]4;4;rgb:abab/cdcd/efef\\e\\",
                 ),
                 sent,
             )
         }
 
         @Test
-        fun aColorThatTheHostSetWinsOverTheDisplays() {
-            writer.sendReply(
-                TerminalQuery.Color(ColorTarget.Background, hostColor = 0x102030),
-                colors,
-            )
-
-            assertEquals(listOf("\\e]11;rgb:1010/2020/3030\\e\\"), sent)
-        }
-
-        @Test
-        fun aColorThatTheHostSetIsReportedWithoutTheDisplay() {
-            writer.sendReply(TerminalQuery.Color(ColorTarget.Palette(4), hostColor = 0xABCDEF))
-
-            assertEquals(listOf("\\e]4;4;rgb:abab/cdcd/efef\\e\\"), sent)
-        }
-
-        @Test
         fun graphicsReplies() {
             // From a real terminal, as the gate would get them.
             val terminal =
-                Terminal(80, 24) { event ->
+                Terminal(
+                    80,
+                    24,
+                    colors = TerminalColorScheme.Dark,
+                    cursorStyle = CursorStyle.Default,
+                ) { event ->
                     ((event as? TerminalEvent.ReplyRequested)?.query)?.let { writer.sendReply(it) }
                 }
             fun write(text: String) = terminal.write(text.toByteArray(Charsets.US_ASCII))

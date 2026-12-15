@@ -20,8 +20,10 @@ package com.google.vtfx.gate
 
 import com.google.testing.junit.testparameterinjector.TestParameter
 import com.google.testing.junit.testparameterinjector.TestParameterInjector
+import com.google.vtfx.core.CursorStyle
 import com.google.vtfx.core.InternalVtfxApi
 import com.google.vtfx.core.Terminal
+import com.google.vtfx.core.TerminalColorScheme
 import com.google.vtfx.core.TerminalEvent
 import com.google.vtfx.core.TerminalLimits
 import java.util.Base64
@@ -881,8 +883,16 @@ class AttackTest {
         fun screenContentIsNeverReported() {
             val gate = gate()
             host(gate, "secret\u001b[1;1;1;1;1;6*y\u001b[?6n\u001b]10;?\u0007\u001b]4;1;?\u0007")
-            // Only the cursor position, not the content, is reported.
-            assertEquals(listOf("\u001b[?1;7R"), sent)
+            // Only the cursor position and the color scheme, never the screen content (DECRQCRA),
+            // are reported.
+            assertEquals(
+                listOf(
+                    "\u001b[?1;7R",
+                    "\u001b]10;rgb:e5e5/e5e5/e5e5\u001b\\",
+                    "\u001b]4;1;rgb:cdcd/0000/0000\u001b\\",
+                ),
+                sent,
+            )
         }
     }
 
@@ -954,7 +964,16 @@ private class GateUnderAttack : AttackFixture {
     override fun host(gate: TerminalGate, output: String, limits: TerminalLimits) {
         // Like TerminalSession, hands the gate the events of the write together.
         val events = mutableListOf<TerminalEvent>()
-        val terminal = Terminal(80, 24, limits) { events += it }
+        val terminal =
+            Terminal(
+                80,
+                24,
+                limits,
+                colors = TerminalColorScheme.Dark,
+                cursorStyle = CursorStyle.Default,
+            ) {
+                events += it
+            }
         terminal.write(output.toByteArray(Charsets.UTF_8))
         gate.handle(events)
     }

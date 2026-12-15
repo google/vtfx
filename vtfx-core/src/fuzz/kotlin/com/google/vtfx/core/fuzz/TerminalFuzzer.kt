@@ -19,10 +19,12 @@
 package com.google.vtfx.core.fuzz
 
 import com.google.vtfx.core.CharWidth
+import com.google.vtfx.core.CursorStyle
 import com.google.vtfx.core.InternalVtfxApi
 import com.google.vtfx.core.LinkFinder
 import com.google.vtfx.core.LinkPattern
 import com.google.vtfx.core.Terminal
+import com.google.vtfx.core.TerminalColorScheme
 import com.google.vtfx.core.TerminalLimits
 import com.google.vtfx.core.TerminalSnapshot
 
@@ -40,7 +42,14 @@ object TerminalFuzzer {
     @JvmStatic
     fun fuzzerTestOneInput(input: ByteArray) {
         val decoded = TerminalFuzzInput.decode(input) ?: return
-        val terminal = Terminal(decoded.columns, decoded.rows, decoded.limits)
+        val terminal =
+            Terminal(
+                decoded.columns,
+                decoded.rows,
+                decoded.limits,
+                colors = TerminalColorScheme.Dark,
+                cursorStyle = CursorStyle.Default,
+            )
         for (operation in decoded.operations) {
             when (operation) {
                 is TerminalFuzzInput.Operation.Write -> terminal.write(operation.bytes)

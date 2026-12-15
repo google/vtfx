@@ -31,7 +31,15 @@ class TerminalTest {
     private val events = mutableListOf<TerminalEvent>()
 
     private fun terminal(columns: Int, rows: Int, limits: TerminalLimits = TerminalLimits()) =
-        Terminal(columns, rows, limits) { events += it }
+        Terminal(
+            columns,
+            rows,
+            limits,
+            colors = TerminalColorScheme.Dark,
+            cursorStyle = CursorStyle.Default,
+        ) {
+            events += it
+        }
 
     private fun Terminal.write(text: String) = write(text.toByteArray(Charsets.UTF_8))
 
@@ -1259,14 +1267,26 @@ class TerminalTest {
     @Test
     fun listenerMustNotCallBack() {
         lateinit var t: Terminal
-        t = Terminal(5, 1) { t.write(byteArrayOf()) }
+        t =
+            Terminal(5, 1, colors = TerminalColorScheme.Dark, cursorStyle = CursorStyle.Default) {
+                t.write(byteArrayOf())
+            }
         assertFailsWith<IllegalStateException> { t.write(byteArrayOf(7)) }
     }
 
     @Test
     fun rejectsInvalidSizes() {
-        assertFailsWith<IllegalArgumentException> { Terminal(0, 1) }
-        assertFailsWith<IllegalArgumentException> { Terminal(1, TerminalLimits.MAX_DIMENSION + 1) }
+        assertFailsWith<IllegalArgumentException> {
+            Terminal(0, 1, colors = TerminalColorScheme.Dark, cursorStyle = CursorStyle.Default)
+        }
+        assertFailsWith<IllegalArgumentException> {
+            Terminal(
+                1,
+                TerminalLimits.MAX_DIMENSION + 1,
+                colors = TerminalColorScheme.Dark,
+                cursorStyle = CursorStyle.Default,
+            )
+        }
     }
 
     @Test

@@ -43,6 +43,20 @@ public final class com.google.vtfx.core.CursorState {
     public open operator fun equals(other: kotlin.Any?): kotlin.Boolean
 }
 
+public final class com.google.vtfx.core.CursorStyle {
+    public constructor(shape: com.google.vtfx.core.CursorShape, blinking: kotlin.Boolean)
+    public final fun copy(shape: com.google.vtfx.core.CursorShape = ..., blinking: kotlin.Boolean = ...): com.google.vtfx.core.CursorStyle
+    public final val blinking: kotlin.Boolean
+    public final val shape: com.google.vtfx.core.CursorShape
+    public open fun hashCode(): kotlin.Int
+    public open fun toString(): kotlin.String
+    public open operator fun equals(other: kotlin.Any?): kotlin.Boolean
+}
+
+public companion object com.google.vtfx.core.CursorStyle.Companion {
+    public final val Default: com.google.vtfx.core.CursorStyle
+}
+
 public final class com.google.vtfx.core.Hyperlink {
     public final val id: kotlin.String?
     public final val uri: kotlin.String
@@ -135,6 +149,24 @@ public companion object com.google.vtfx.core.TerminalColor.Companion {
     public final fun indexed(index: kotlin.Int): com.google.vtfx.core.TerminalColor
     public final fun rgb(red: kotlin.Int, green: kotlin.Int, blue: kotlin.Int): com.google.vtfx.core.TerminalColor
     public final val Default: com.google.vtfx.core.TerminalColor
+}
+
+public final class com.google.vtfx.core.TerminalColorScheme {
+    public constructor(foreground: kotlin.Int, background: kotlin.Int, cursor: kotlin.Int, palette: kotlin.collections.List<kotlin.Int>, cursorText: kotlin.Int? = ...)
+    public final fun copy(foreground: kotlin.Int = ..., background: kotlin.Int = ..., cursor: kotlin.Int = ..., palette: kotlin.collections.List<kotlin.Int> = ..., cursorText: kotlin.Int? = ...): com.google.vtfx.core.TerminalColorScheme
+    public final val background: kotlin.Int
+    public final val cursor: kotlin.Int
+    public final val cursorText: kotlin.Int?
+    public final val foreground: kotlin.Int
+    public final val palette: kotlin.collections.List<kotlin.Int>
+    public open fun hashCode(): kotlin.Int
+    public open fun toString(): kotlin.String
+    public open operator fun equals(other: kotlin.Any?): kotlin.Boolean
+}
+
+public companion object com.google.vtfx.core.TerminalColorScheme.Companion {
+    public final val Dark: com.google.vtfx.core.TerminalColorScheme
+    public final val Light: com.google.vtfx.core.TerminalColorScheme
 }
 
 public final value class com.google.vtfx.core.TerminalKey {
@@ -237,6 +269,8 @@ public final class com.google.vtfx.core.TerminalSnapshot {
     public final fun line(row: kotlin.Int): com.google.vtfx.core.LineSnapshot
     public final val columns: kotlin.Int
     public final val cursor: com.google.vtfx.core.CursorState
+    public final val defaultColors: com.google.vtfx.core.TerminalColorScheme
+    public final val defaultCursorStyle: com.google.vtfx.core.CursorStyle
     public final val isAlternateScreen: kotlin.Boolean
     public final val modes: com.google.vtfx.core.TerminalModes
     public final val rows: kotlin.Int

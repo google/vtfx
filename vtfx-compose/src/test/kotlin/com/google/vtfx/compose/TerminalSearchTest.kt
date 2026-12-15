@@ -18,10 +18,12 @@
 
 package com.google.vtfx.compose
 
+import com.google.vtfx.core.CursorStyle
 import com.google.vtfx.core.InternalVtfxApi
 import com.google.vtfx.core.SearchIndex
 import com.google.vtfx.core.SearchQuery
 import com.google.vtfx.core.Terminal
+import com.google.vtfx.core.TerminalColorScheme
 import com.google.vtfx.session.TerminalSession
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -152,7 +154,8 @@ class TerminalSearchTest {
 
     @Test
     fun readingStopsWhileOutputScrollsFasterThanTheReads() {
-        val terminal = Terminal(80, 24)
+        val terminal =
+            Terminal(80, 24, colors = TerminalColorScheme.Dark, cursorStyle = CursorStyle.Default)
         terminal.write("y\r\n".repeat(20_000).toByteArray(Charsets.UTF_8))
         val index = SearchIndex(query("y"))
         readSearchLines(index, minLines = 1000, terminal::searchLines)

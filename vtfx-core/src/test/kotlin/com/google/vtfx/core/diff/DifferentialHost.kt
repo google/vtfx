@@ -19,9 +19,11 @@
 package com.google.vtfx.core.diff
 
 import com.google.vtfx.core.CellStyle
+import com.google.vtfx.core.CursorStyle
 import com.google.vtfx.core.InternalVtfxApi
 import com.google.vtfx.core.Terminal
 import com.google.vtfx.core.TerminalColor
+import com.google.vtfx.core.TerminalColorScheme
 import com.google.vtfx.core.TerminalLimits
 import com.google.vtfx.core.UnderlineStyle
 import java.io.BufferedReader
@@ -93,7 +95,14 @@ object DifferentialHost {
         includeStyles: Boolean,
         ops: List<Op>,
     ): String {
-        val terminal = Terminal(columns, rows, TerminalLimits(scrollbackLines = scrollback))
+        val terminal =
+            Terminal(
+                columns,
+                rows,
+                TerminalLimits(scrollbackLines = scrollback),
+                colors = TerminalColorScheme.Dark,
+                cursorStyle = CursorStyle.Default,
+            )
         for (op in ops) {
             when (op) {
                 is Op.Write -> terminal.write(op.bytes)

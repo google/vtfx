@@ -18,9 +18,12 @@
 
 package com.google.vtfx.session
 
+import com.google.vtfx.core.CursorShape
+import com.google.vtfx.core.CursorStyle
 import com.google.vtfx.core.InternalVtfxApi
 import com.google.vtfx.core.KeyModifiers
 import com.google.vtfx.core.KeyStroke
+import com.google.vtfx.core.TerminalColorScheme
 import com.google.vtfx.core.TerminalKey
 import com.google.vtfx.gate.ClipboardAccess
 import com.google.vtfx.gate.GatePolicy
@@ -28,7 +31,6 @@ import com.google.vtfx.gate.MouseAction
 import com.google.vtfx.gate.MouseButton
 import com.google.vtfx.gate.MouseReport
 import com.google.vtfx.gate.OpenUrlResult
-import com.google.vtfx.gate.ReportedColors
 import java.io.ByteArrayOutputStream
 import java.util.Collections
 import java.util.concurrent.CountDownLatch
@@ -680,12 +682,169 @@ class TerminalSessionTest {
     }
 
     @Test
-    fun colorQueriesAreAnsweredOnlyWithTheDisplayColors() {
+    fun colorQueriesAreAnsweredFromTheSessionColorSchemeWithoutADisplay() {
+        // Default Dark scheme answers immediately without a display.
         feed("\u001b]11;?\u0007")
-        assertEquals("", sent.toString())
-        session.reportedColors = ReportedColors { 0xFFFFFF }
-        feed("\u001b]11;?\u0007")
-        assertEquals("\u001b]11;rgb:ffff/ffff/ffff\u001b\\", sent.toString())
+        assertEquals("\u001b]11;rgb:0000/0000/0000\u001b\\", sent.toString())
+
+        sent.clear()
+        session.colors = TerminalColorScheme.Light
+        feed(
+            "\u001b]11;?\u0007\u001b]11;#102030\u0007\u001b]11;?\u0007\u001b]111\u0007\u001b]11;?\u0007"
+        )
+        assertEquals(
+            "\u001b]11;rgb:ffff/ffff/ffff\u001b\\" +
+                "\u001b]11;rgb:1010/2020/3030\u001b\\" +
+                "\u001b]11;rgb:ffff/ffff/ffff\u001b\\",
+            sent.toString(),
+        )
+    }
+
+    @Test
+    fun constructorColorsAndCursorStyleAnswerQueriesImmediately() {
+        val out = ByteArrayOutputStream()
+        val scheme = TerminalColorScheme.Light.copy(background = 0x123456)
+        val cursor = CursorStyle(CursorShape.Bar, blinking = true)
+        val custom =
+            TerminalSession(connection = { out.write(it) }, colors = scheme, cursorStyle = cursor)
+
+        assertEquals(scheme, custom.colors)
+        assertEquals(cursor, custom.cursorStyle)
+        val snap = custom.snapshot()
+        assertEquals(scheme, snap.defaultColors)
+        assertEquals(cursor, snap.defaultCursorStyle)
+        assertEquals(CursorShape.Bar, snap.modes.cursorShape)
+        assertTrue(snap.modes.cursorBlinking)
+
+        custom.feed("\u001b]11;?\u001b\\\u001bP\$q q\u001b\\\u001b[?12\$p".toByteArray())
+        assertEquals(
+            "\u001b]11;rgb:1212/3434/5656\u001b\\\u001bP1\$r5 q\u001b\\\u001b[?12;1\$y",
+            out.toString(),
+        )
+    }
+
+    @Test
+    fun settingColorsOrCursorStyleNotifiesAppearanceOnlyWhenChanged() {
+        var appearanceChanges = 0
+        var screenChanges = 0
+        val unblockedOnOtherThread = mutableListOf<Boolean>()
+        var observedColorsOnOtherThread: TerminalColorScheme? = null
+        session.addObserver(
+            object : SessionObserver {
+                override fun onOutput(
+                    scrolledLines: Long,
+                    scrollbackShrank: Boolean,
+                    synchronizing: Boolean,
+                ) {}
+
+                override fun onScreenChanged() {
+                    screenChanges++
+                }
+
+                override fun onAppearanceChanged() {
+                    appearanceChanges++
+                    // Probing from another thread proves the ReentrantLock was released before
+                    // notifying (a same-thread read would reenter it).
+                    val done = CountDownLatch(1)
+                    Thread {
+                        observedColorsOnOtherThread = session.colors
+                        val unused = session.snapshot()
+                        done.countDown()
+                    }
+                        .start()
+                    unblockedOnOtherThread += done.await(TIMEOUT_MILLIS, TimeUnit.MILLISECONDS)
+                }
+
+                override fun onUserInput() {}
+
+                override fun onRestartInput() {}
+
+                override fun onEditorReset() {}
+            }
+        )
+
+        session.colors = TerminalColorScheme.Dark
+        session.cursorStyle = CursorStyle.Default
+        assertEquals(0, appearanceChanges)
+        assertEquals(0, screenChanges)
+
+        session.colors = TerminalColorScheme.Light
+        assertEquals(1, appearanceChanges)
+        assertEquals(0, screenChanges)
+        assertEquals(listOf(true), unblockedOnOtherThread)
+        assertEquals(TerminalColorScheme.Light, observedColorsOnOtherThread)
+        assertEquals(TerminalColorScheme.Light, session.snapshot().defaultColors)
+
+        session.colors = TerminalColorScheme.Light.copy()
+        assertEquals(1, appearanceChanges)
+
+        val underline = CursorStyle(CursorShape.Underline, blinking = true)
+        session.cursorStyle = underline
+        assertEquals(2, appearanceChanges)
+        assertEquals(0, screenChanges)
+        assertEquals(listOf(true, true), unblockedOnOtherThread)
+        assertEquals(underline, session.snapshot().defaultCursorStyle)
+        assertEquals(CursorShape.Underline, session.snapshot().modes.cursorShape)
+        assertTrue(session.snapshot().modes.cursorBlinking)
+
+        session.cursorStyle = underline.copy()
+        assertEquals(2, appearanceChanges)
+    }
+
+    @Test
+    fun changingColorsWhileHostOverridesReturnsNewSchemeAfterOsc111Osc104AndRis() {
+        val newPalette = TerminalColorScheme.Dark.palette.toMutableList()
+        newPalette[1] = 0xAA1122
+        val newScheme =
+            TerminalColorScheme.Light.copy(
+                foreground = 0x112233,
+                background = 0x445566,
+                palette = newPalette,
+            )
+
+        // Host overrides foreground (OSC 10), background (OSC 11), and palette index 1 (OSC 4).
+        feed("\u001b]10;#010203\u001b\\\u001b]11;#102030\u001b\\\u001b]4;1;#304050\u001b\\")
+        // Change the session's default colors while all three host overrides are active.
+        session.colors = newScheme
+
+        // Active host overrides still answer queries.
+        feed("\u001b]11;?\u001b\\\u001b]4;1;?\u001b\\")
+        assertEquals(
+            "\u001b]11;rgb:1010/2020/3030\u001b\\\u001b]4;1;rgb:3030/4040/5050\u001b\\",
+            sent.toString(),
+        )
+
+        // OSC 111 returns background to the new scheme.
+        sent.clear()
+        feed("\u001b]111\u001b\\\u001b]11;?\u001b\\")
+        assertEquals("\u001b]11;rgb:4444/5555/6666\u001b\\", sent.toString())
+
+        // OSC 104 returns the named palette index to the new scheme.
+        sent.clear()
+        feed("\u001b]104;1\u001b\\\u001b]4;1;?\u001b\\")
+        assertEquals("\u001b]4;1;rgb:aaaa/1111/2222\u001b\\", sent.toString())
+
+        // RIS returns indexed colors to the new scheme while OSC 10 survives RIS.
+        sent.clear()
+        feed("\u001b]4;1;#607080\u001b\\\u001bc\u001b]4;1;?\u001b\\\u001b]10;?\u001b\\")
+        assertEquals(
+            "\u001b]4;1;rgb:aaaa/1111/2222\u001b\\\u001b]10;rgb:0101/0202/0303\u001b\\",
+            sent.toString(),
+        )
+    }
+
+    @Test
+    fun osc4QueriesForExtendedPaletteAnswerFromXtermTableEndToEnd() {
+        feed(
+            "\u001b]4;16;?\u001b\\\u001b]4;196;?\u001b\\\u001b]4;232;?\u001b\\\u001b]4;255;?\u001b\\"
+        )
+        assertEquals(
+            "\u001b]4;16;rgb:0000/0000/0000\u001b\\" +
+                "\u001b]4;196;rgb:ffff/0000/0000\u001b\\" +
+                "\u001b]4;232;rgb:0808/0808/0808\u001b\\" +
+                "\u001b]4;255;rgb:eeee/eeee/eeee\u001b\\",
+            sent.toString(),
+        )
     }
 
     @Test
@@ -734,6 +893,8 @@ class TerminalSessionTest {
                 }
 
                 override fun onScreenChanged() {}
+
+                override fun onAppearanceChanged() {}
 
                 override fun onUserInput() {}
 
@@ -896,6 +1057,8 @@ class TerminalSessionTest {
                 ) {}
 
                 override fun onScreenChanged() {}
+
+                override fun onAppearanceChanged() {}
 
                 override fun onUserInput() {
                     inputs++
@@ -1666,6 +1829,68 @@ class TerminalSessionTest {
         assertEquals("", session.snapshot().line(0).text().trimEnd())
     }
 
+    @Test
+    fun changingColorsOrCursorStyleFromHostConnectionClipboardOrEditFails() {
+        val bar = CursorStyle(CursorShape.Bar, blinking = true)
+
+        lateinit var fromWriteColors: TerminalSession
+        fromWriteColors = TerminalSession({ fromWriteColors.colors = TerminalColorScheme.Light })
+        assertFailsWith<IllegalStateException> { fromWriteColors.sendText("a") }
+        assertEquals(TerminalColorScheme.Dark, fromWriteColors.colors)
+
+        lateinit var fromWriteCursor: TerminalSession
+        fromWriteCursor = TerminalSession({ fromWriteCursor.cursorStyle = bar })
+        assertFailsWith<IllegalStateException> { fromWriteCursor.sendText("a") }
+        assertEquals(CursorStyle.Default, fromWriteCursor.cursorStyle)
+
+        lateinit var fromClipboardColors: TerminalSession
+        fromClipboardColors =
+            TerminalSession(
+                {},
+                policy = GatePolicy(allowClipboardWrite = true),
+                clipboard =
+                    object : ClipboardAccess {
+                        override fun write(text: String) {
+                            fromClipboardColors.colors = TerminalColorScheme.Light
+                        }
+
+                        override fun read(): String? = null
+                    },
+            )
+        assertFailsWith<IllegalStateException> {
+            fromClipboardColors.feed("\u001b]52;c;eA==\u0007".toByteArray())
+        }
+        assertEquals(TerminalColorScheme.Dark, fromClipboardColors.colors)
+
+        lateinit var fromClipboardCursor: TerminalSession
+        fromClipboardCursor =
+            TerminalSession(
+                {},
+                policy = GatePolicy(allowClipboardRead = true),
+                clipboard =
+                    object : ClipboardAccess {
+                        override fun write(text: String) {}
+
+                        override fun read(): String {
+                            fromClipboardCursor.cursorStyle = bar
+                            return "x"
+                        }
+                    },
+            )
+        assertFailsWith<IllegalStateException> {
+            fromClipboardCursor.feed("\u001b]52;c;?\u0007".toByteArray())
+        }
+        assertEquals(CursorStyle.Default, fromClipboardCursor.cursorStyle)
+
+        assertFailsWith<IllegalStateException> {
+            session.edit { session.colors = TerminalColorScheme.Light }
+        }
+        assertEquals(TerminalColorScheme.Dark, session.colors)
+
+        assertFailsWith<IllegalStateException> { session.edit { session.cursorStyle = bar } }
+        assertEquals(CursorStyle.Default, session.cursorStyle)
+    }
+
     private fun runOnAnotherThread(action: () -> Unit): Throwable? {
         var failure: Throwable? = null
         val thread = Thread {
@@ -1748,6 +1973,8 @@ class TerminalSessionTest {
 
         override fun onScreenChanged() {}
 
+        override fun onAppearanceChanged() {}
+
         override fun onUserInput() {}
 
         override fun onRestartInput() = onRestart()
@@ -1765,6 +1992,8 @@ class TerminalSessionTest {
 
         override fun onScreenChanged() {}
 
+        override fun onAppearanceChanged() {}
+
         override fun onUserInput() {}
 
         override fun onRestartInput() {}
@@ -1781,6 +2010,8 @@ class TerminalSessionTest {
         ) {}
 
         override fun onScreenChanged() {}
+
+        override fun onAppearanceChanged() {}
 
         override fun onUserInput() = onInput()
 

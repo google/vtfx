@@ -45,7 +45,14 @@ class ResourceExhaustionTest {
 
     @Test
     fun hostileOutputIsBounded(@TestParameter(valuesProvider = Cases::class) case: Case) {
-        val terminal = Terminal(COLUMNS, ROWS, TerminalLimits(scrollbackLines = SCROLLBACK_LINES))
+        val terminal =
+            Terminal(
+                COLUMNS,
+                ROWS,
+                TerminalLimits(scrollbackLines = SCROLLBACK_LINES),
+                colors = TerminalColorScheme.Dark,
+                cursorStyle = CursorStyle.Default,
+            )
         val input = buildString {
             var i = 0
             while (length < INPUT_BYTES) append(case.unit(i++))
@@ -95,7 +102,13 @@ class ResourceExhaustionTest {
      */
     @Test
     fun repeatInInsertModeIsBoundedByTheScreen() {
-        val terminal = Terminal(TerminalLimits.MAX_DIMENSION, 32)
+        val terminal =
+            Terminal(
+                TerminalLimits.MAX_DIMENSION,
+                32,
+                colors = TerminalColorScheme.Dark,
+                cursorStyle = CursorStyle.Default,
+            )
         val input = "\u001b[4hx" + "\u001b[65535b".repeat(4096)
         val cpuNanos =
             assertCompletesWithin(Duration.ofSeconds(HANG_LIMIT_SECONDS)) {

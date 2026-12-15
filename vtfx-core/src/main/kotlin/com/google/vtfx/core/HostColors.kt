@@ -17,15 +17,15 @@
 package com.google.vtfx.core
 
 /**
- * The colors that the host set with OSC 4, 10, 11, and 12, which the display draws in place of its
- * own (docs/decisions/0096). A color the host did not set, or reset, is the display's. Immutable,
- * and equal to colors with the same values.
+ * The colors that the host set with OSC 4, 10, 11, and 12, which override the app's
+ * [TerminalColorScheme] (docs/decisions/0096, docs/decisions/0114). A color the host did not set,
+ * or reset, uses the app's color scheme. Immutable, and equal to colors with the same values.
  *
  * @suppress
  */
 @InternalVtfxApi
 public class HostColors private constructor(private val colors: IntArray) {
-    /** Returns [target] as 0xRRGGBB if the host set it, or null for the display's color. */
+    /** Returns [target] as 0xRRGGBB if the host set it, or null for the app's color scheme. */
     public fun rgb(target: ColorTarget): Int? = colors[slot(target)].takeIf { it != UNSET }
 
     /**
@@ -48,12 +48,12 @@ public class HostColors private constructor(private val colors: IntArray) {
             colors[slot(target)] = rgb
         }
 
-        /** Returns [target] to the display's color. */
+        /** Returns [target] to the app's color scheme. */
         fun reset(target: ColorTarget) {
             colors[slot(target)] = UNSET
         }
 
-        /** Returns the 256 indexed colors to the display's. */
+        /** Returns the 256 indexed colors to the app's color scheme. */
         fun resetPalette() {
             colors.fill(UNSET, 0, PALETTE_SIZE)
         }

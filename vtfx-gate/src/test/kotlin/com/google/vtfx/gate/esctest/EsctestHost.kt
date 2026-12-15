@@ -18,13 +18,13 @@
 
 package com.google.vtfx.gate.esctest
 
-import com.google.vtfx.core.ColorTarget
+import com.google.vtfx.core.CursorStyle
 import com.google.vtfx.core.InternalVtfxApi
 import com.google.vtfx.core.Terminal
+import com.google.vtfx.core.TerminalColorScheme
 import com.google.vtfx.core.TerminalEvent
 import com.google.vtfx.core.TerminalSnapshot
 import com.google.vtfx.gate.HostWriter
-import com.google.vtfx.gate.ReportedColors
 import com.google.vtfx.gate.TerminalGate
 import java.io.ByteArrayOutputStream
 
@@ -47,20 +47,19 @@ object EsctestHost {
             out.write(bytes)
             out.flush()
         }
-        val colors = ReportedColors { target ->
-            when (target) {
-                ColorTarget.Foreground -> 0x000000
-                ColorTarget.Background -> 0xFFFFFF
-                ColorTarget.Cursor -> 0x000000
+        val colors =
+            TerminalColorScheme(
+                foreground = 0x000000,
+                background = 0xFFFFFF,
+                cursor = 0x000000,
                 // Any color, as a display reports one, which the tests of OSC 104 and 105 read
                 // before they set a color and expect again after they reset it.
-                is ColorTarget.Palette -> 0x808080
-            }
-        }
-        val gate = TerminalGate(writer, colors = colors)
+                palette = List(16) { 0x808080 },
+            )
+        val gate = TerminalGate(writer)
         var title = ""
         val terminal =
-            Terminal(80, 25) { event ->
+            Terminal(80, 25, colors = colors, cursorStyle = CursorStyle.Default) { event ->
                 if (event is TerminalEvent.TitleChanged) title = event.title
                 // No clipboard, so handing the events one at a time changes nothing.
                 gate.handle(listOf(event))

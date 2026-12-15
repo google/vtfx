@@ -112,14 +112,13 @@ public class HostWriter(private val connection: HostConnection) {
     }
 
     /**
-     * Sends the reply to [query], built from the terminal state only. Color queries are answered
-     * with the color the host set, else with [colors], or not at all without them.
+     * Sends the reply to [query], built from the terminal state only.
      *
      * @suppress
      */
     @InternalVtfxApi
-    public fun sendReply(query: TerminalQuery, colors: ReportedColors? = null) {
-        Replies.encode(query, colors)?.let { write(it) }
+    public fun sendReply(query: TerminalQuery) {
+        write(Replies.encode(query))
     }
 
     /**

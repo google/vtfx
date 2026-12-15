@@ -21,15 +21,15 @@ package com.google.vtfx.compose
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.isUnspecified
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.google.vtfx.core.ColorTarget
 import com.google.vtfx.core.CursorShape
 import com.google.vtfx.core.InternalVtfxApi
-import com.google.vtfx.gate.ReportedColors
+import com.google.vtfx.core.TerminalColorScheme
 
 /**
  * The colors of a terminal. [palette][TerminalColors.palette] has the 16 ANSI colors; colors 16 to
@@ -74,17 +74,17 @@ public class TerminalColors(
         require(this.palette.size == ANSI_COLORS) { "palette must have $ANSI_COLORS colors" }
     }
 
-    /** These colors as the replies to the host's color queries report them. */
-    internal val reportedColors: ReportedColors = ReportedColors { target ->
-        val color =
-            when (target) {
-                ColorTarget.Foreground -> foreground
-                ColorTarget.Background -> background
-                ColorTarget.Cursor -> cursor
-                is ColorTarget.Palette -> indexed(target.index)
-            }
-        color.toArgb() and 0xFFFFFF
-    }
+    /**
+     * Converts this style's colors to a core [TerminalColorScheme] for [TerminalSession.colors].
+     */
+    internal fun toColorScheme(): TerminalColorScheme =
+        TerminalColorScheme(
+            foreground = foreground.toArgb() and 0xFFFFFF,
+            background = background.toArgb() and 0xFFFFFF,
+            cursor = cursor.toArgb() and 0xFFFFFF,
+            palette = palette.map { it.toArgb() and 0xFFFFFF },
+            cursorText = if (cursorText.isUnspecified) null else cursorText.toArgb() and 0xFFFFFF,
+        )
 
     /**
      * Returns these colors with the given ones replaced.
@@ -143,15 +143,11 @@ public class TerminalColors(
 
     /** Returns the color of [index] of the 256 colors: the palette, then xterm's colors. */
     internal fun indexed(index: Int): Color =
-        if (index < ANSI_COLORS) palette[index] else XTERM_COLORS[index - ANSI_COLORS]
+        if (index < ANSI_COLORS) palette[index]
+        else Color(0xFF000000.toInt() or TerminalColorScheme.Dark.indexed(index))
 
     public companion object {
         private const val ANSI_COLORS = 16
-        private const val INDEXED_COLORS = 256
-
-        /** xterm's colors 16 to 255, which do not depend on the palette. */
-        private val XTERM_COLORS: List<Color> =
-            List(INDEXED_COLORS - ANSI_COLORS) { xtermColor(it + ANSI_COLORS) }
 
         /**
          * Translucent blue, which shows on both dark and light backgrounds. Declared before [Dark]
@@ -194,37 +190,7 @@ public class TerminalColors(
             )
 
         private val XTERM_PALETTE: List<Color>
-            get() =
-                listOf(
-                        0x000000,
-                        0xCD0000,
-                        0x00CD00,
-                        0xCDCD00,
-                        0x0000EE,
-                        0xCD00CD,
-                        0x00CDCD,
-                        0xE5E5E5,
-                        0x7F7F7F,
-                        0xFF0000,
-                        0x00FF00,
-                        0xFFFF00,
-                        0x5C5CFF,
-                        0xFF00FF,
-                        0x00FFFF,
-                        0xFFFFFF,
-                    )
-                    .map { Color(0xFF000000.toInt() or it) }
-
-        /** The color cube (16-231) and the gray ramp (232-255) of xterm's 256 colors. */
-        private fun xtermColor(index: Int): Color {
-            if (index >= 232) {
-                val level = 8 + (index - 232) * 10
-                return Color(level, level, level)
-            }
-            val i = index - 16
-            fun component(value: Int) = if (value == 0) 0 else 55 + value * 40
-            return Color(component(i / 36), component(i / 6 % 6), component(i % 6))
-        }
+            get() = TerminalColorScheme.Dark.palette.map { Color(0xFF000000.toInt() or it) }
     }
 }
 
