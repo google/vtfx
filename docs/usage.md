@@ -226,6 +226,30 @@ Terminal(
 
 `Modifier.onPreviewKeyEvent` on an ancestor of `Terminal` does not work for this: it sees only the keys the IME passed on, and IMEs such as Gboard take the keys of a physical keyboard and send them through the IME connection. Keys held with Alt that `onPreImeKeyEvent` does not consume go straight to the session, without the IME, so that IME shortcuts such as Gboard's Alt+V do not take them from programs that read Alt as Meta. Keys from a software keyboard and keys sent with `session.sendKey` do not go through `onPreImeKeyEvent` either (section 7.2 of [compose-input.md](design/compose-input.md)).
 
+### Previews
+
+To preview a font or color scheme (or show a thumbnail of a live session) without input or focus, render a `TerminalSnapshot` with `TerminalPreview` (section 17 of [compose-input.md](design/compose-input.md)). Build sample snapshots using `TerminalSession` without a UI (section 8):
+
+```kotlin
+val snapshot = remember {
+    val session = TerminalSession(connection = {}, columns = 34, rows = 4)
+    session.feed(
+        ("\u001b[1;32muser@host\u001b[0m:\u001b[1;34m~/src\u001b[0m$ ls\r\n" +
+            "\u001b[36m┌────────┐\u001b[0m  \u001b[31merror.log\u001b[0m\r\n" +
+            "\u001b[36m│  vtfx  │\u001b[0m  README.md\r\n" +
+            "\u001b[36m└────────┘\u001b[0m  $ ")
+            .toByteArray()
+    )
+    session.snapshot()
+}
+TerminalPreview(snapshot, style = candidateStyle)
+```
+
+- `TerminalPreview` uses the same renderer as `Terminal`, takes no focus or touches (taps pass through to a clickable parent row), and never resizes a session.
+- Where constraints leave the size free, it sizes itself to `snapshot.columns` × `snapshot.rows` cells plus `style.padding`; content beyond smaller bounds is clipped.
+- The cursor follows `snapshot` in the focused look without blinking (`style.cursorShape` and `style.cursorBlinking` are ignored). Hide it by feeding `\u001b[?25l`, or pick a shape with DECSCUSR such as `\u001b[6 q`.
+- It exposes one non-sensitive semantics node with the visible text. When previewing a snapshot that may show secrets (such as one from a live session), add `Modifier.semantics { isSensitiveData = true }` to `modifier`, or replace the semantics with `Modifier.clearAndSetSemantics`.
+
 ## 5. Extra key bar
 
 A bar for keys not on the software keyboard (Esc, Tab, arrows, Ctrl, and so on) is not included in the library. The app builds it with the following APIs (e.g. `KeyBar` in `vtfx-sample`). The key types (`KeyStroke`, `TerminalKey`, `KeyModifiers`) are in the `com.google.vtfx.core` package.

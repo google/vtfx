@@ -94,6 +94,10 @@ public final class com.google.vtfx.compose.TerminalLinkClick {
     public open operator fun equals(other: kotlin.Any?): kotlin.Boolean
 }
 
+file com.google.vtfx.compose.TerminalPreviewKt {
+    @Composable public final fun TerminalPreview(snapshot: com.google.vtfx.core.TerminalSnapshot, modifier: androidx.compose.ui.Modifier = ..., style: com.google.vtfx.compose.TerminalStyle = ...): kotlin.Unit
+}
+
 public final class com.google.vtfx.compose.TerminalSearchResult {
     public final val currentMatchIndex: kotlin.Int?
     public final val isMatchCountCapped: kotlin.Boolean

@@ -758,6 +758,33 @@ class TerminalScreenshotTest {
         composeRule.onRoot().captureRoboImage()
     }
 
+    /**
+     * [TerminalPreview] with SGR colors, box drawing, padding, and a visible focused cursor
+     * (docs/decisions/0113).
+     */
+    @Test
+    fun terminalPreview() {
+        val previewSession = TerminalSession({}, columns = 34, rows = 6)
+        previewSession.feed(
+            ("\u001b[36m┌──────────────────────────────┐\u001b[0m\r\n" +
+                    "\u001b[36m│\u001b[0m \u001b[1;32mvtfx\u001b[0m \u001b[33mpreview\u001b[0m \u001b[38;5;208m256\u001b[0m \u001b[38;2;255;128;0;48;2;0;64;128mtruecolor\u001b[0m   \u001b[36m│\u001b[0m\r\n" +
+                    "\u001b[36m└──────────────────────────────┘\u001b[0m\r\n" +
+                    "\u001b[1;32muser@host\u001b[0m:\u001b[1;34m~/src\u001b[0m$ ls -la\r\n" +
+                    "\u001b[34mdrwxr-xr-x\u001b[0m  \u001b[31merror.log\u001b[0m  \u001b[35mREADME.md\u001b[0m\r\n" +
+                    "\u001b[1;32muser@host\u001b[0m:\u001b[1;34m~/src\u001b[0m$ ")
+                .toByteArray(Charsets.UTF_8)
+        )
+        val snapshot = previewSession.snapshot()
+        composeRule.setContent {
+            TerminalPreview(
+                snapshot,
+                style = TerminalStyle(padding = PaddingValues(12.dp)),
+            )
+        }
+        composeRule.waitForIdle()
+        composeRule.onRoot().captureRoboImage()
+    }
+
     private companion object {
         /** The width and height of the image of [quarters]. */
         const val IMAGE_SIZE = 64

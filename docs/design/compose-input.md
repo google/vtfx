@@ -1,6 +1,6 @@
 # Interaction in the Compose UI
 
-This document describes how the `Terminal` composable of `vtfx-compose` handles the user's interaction: touch, the mouse, the selection and copying, links, hardware keys and their interception by the app, the extra key bar, cursor blinking, its own size and padding, and accessibility. It describes the current design; the reasons are in the decisions linked from each section. The IME's calls are in [ime-contract.md](ime-contract.md), and the place of `vtfx-compose` among the modules in section 3.5 of [architecture.md](architecture.md). How an app uses these features is in [usage.md](../usage.md).
+This document describes how the `Terminal` composable of `vtfx-compose` handles the user's interaction: touch, the mouse, the selection and copying, links, hardware keys and their interception by the app, the extra key bar, cursor blinking, its own size and padding, and accessibility, as well as the non-interactive `TerminalPreview` composable (section 17). It describes the current design; the reasons are in the decisions linked from each section. The IME's calls are in [ime-contract.md](ime-contract.md), and the place of `vtfx-compose` among the modules in section 3.5 of [architecture.md](architecture.md). How an app uses these features is in [usage.md](../usage.md).
 
 ## 1. Terms and routing of pointers
 
@@ -172,7 +172,7 @@ Hardware keys go to the focused terminal. `TerminalInputView` passes the keys th
 
 ### 10.1 Default size
 
-`Terminal` prefers 80 × 24 cells (xterm's default, and `TerminalSession`'s), the way `Text` prefers the size of its text: the size is clamped to the incoming constraints, so fixed constraints (`size`, `fillMaxSize`, `weight`) decide it, loose ones give 80 × 24 cells or their maximum, and unbounded ones (inside a scrolling container) give 80 × 24 cells (`preferredGridSize` in `Terminal.kt`) ([decisions/0085](../decisions/0085-compose-interaction.md)).
+`Terminal` prefers 80 × 24 cells (xterm's default, and `TerminalSession`'s), the way `Text` prefers the size of its text: the size is clamped to the incoming constraints, so fixed constraints (`size`, `fillMaxSize`, `weight`) decide it, loose ones give 80 × 24 cells or their maximum, and unbounded ones (inside a scrolling container) give 80 × 24 cells (`preferredGridSize` in `Terminal.kt`) ([decisions/0085](../decisions/0085-compose-interaction.md)). `TerminalPreview` uses the same rule with its snapshot's columns and rows (section 17).
 
 - A grid with no width or height: `Terminal` logs a warning with `android.util.Log` (tag `vtfx`) and does not resize the session, which keeps its size. A size that is not zero but holds less than one cell gives one column or row.
 - How the session follows the size, after a delay, is in section 3.5 of [architecture.md](architecture.md) ([decisions/0084](../decisions/0084-session-and-threads.md)).
@@ -199,6 +199,7 @@ Hardware keys go to the focused terminal. `TerminalInputView` passes the keys th
 - **Rows are sensitive data.** The row nodes have Compose's `isSensitiveData`. On Android 14 (API 34) and later, they are shown only to services that declare `isAccessibilityTool` (TalkBack, Switch Access, and so on): Compose sets `AccessibilityNodeInfo.setAccessibilityDataSensitive`, and returns no node for the requests of other services. On API 29 to 33, the platform cannot tell a tool from another service, and every accessibility service sees the rows ([decisions/0090](../decisions/0090-distribution.md)).
 - **Content Capture and screen sharing are the app's choice.** Compose's Content Capture does not look at `isSensitiveData`, and the means of stopping it affects the whole process; `Modifier.sensitiveContent` would also hide the terminal when it should be shared. vtfx sets neither, and section 6 of [usage.md](../usage.md) tells apps how.
 - **No live regions.** New output is not read automatically.
+- **Previews.** `TerminalPreview` exposes a single non-sensitive semantics node instead of per-row sensitive nodes (section 17).
 
 ## 12. Not verified on devices
 
@@ -247,3 +248,15 @@ What remains unverified on real devices is in [device-checks.md](../device-check
 - **Following the cursor.** The user's input (a key, an IME edit, a paste, input sent with the session's API) moves the zoomed display the least that shows the cursor's cell, and so does each redraw after it, as the host's echo moves the cursor, until the user moves or zooms the display. The arrow keys of a swipe do not.
 - **What follows the zoom.** The drawing, the taps and long presses (sections 2 and 6), the loupe (section 15), the selection handles (section 14), which are not magnified and show only where the zoomed display shows their tips, the menu, the rows for accessibility (section 11), the mouse (section 3), and the `CursorAnchorInfo` for the IME, whose matrix maps the grid through the zoom and whose bounds outside the zoomed display are flagged invisible (section 7 of [ime-contract.md](ime-contract.md)). A touchpad's pan moves the zoomed display as a finger does, and its pinch and Ctrl+wheel zoom about the pointer (section 3). The grid is drawn magnified by a `graphicsLayer`, which redraws the recorded lines at the larger size, so text stays sharp; it is clipped to the grid while zoomed.
 - **`TerminalState`.** `zoom` is the factor as snapshot state, and `resetZoom()` shows the whole grid. The state keeps the zoom and the pan when the terminal leaves the composition and saves them with the view (section 5), for any session: the zoom belongs to the display, not to the lines.
+
+## 17. Non-interactive preview (`TerminalPreview`)
+
+[decisions/0113](../decisions/0113-terminal-preview.md) explains this section. `TerminalPreview(snapshot, modifier, style)` draws a `TerminalSnapshot` without input, focus, or display state, for font and color-scheme pickers and session thumbnails.
+
+- **Rendering.** Uses the same internal pipeline as `Terminal` (`rememberTerminalRendering` in `Terminal.kt`: `rememberTextTypefaces`, `TextPaints`, `CellMetrics.measure`, `TerminalRenderer.draw`), including `DisplayColors(style.colors, snapshot.hostColors)` for the padding background, reverse video (`snapshot.modes.reverseVideo`), `clipToBounds`, and kitty graphics images.
+- **No input or focus.** Hosts no `TerminalInputView`, adds no focusable modifier, and attaches no pointer-input modifiers (no taps, selection, links, mouse, zoom, pan, fling, loupe, handles, or toolbar). Taps pass through to an ancestor such as a clickable row, and the preview never resizes a session.
+- **Size and clipping.** Applies `preferredGridSize(snapshot.columns, snapshot.rows, metrics, style.padding)` so that where constraints leave the size free, the preview takes `snapshot.columns` × `snapshot.rows` cells plus `style.padding`, clamped to the incoming constraints; content beyond the bounds is clipped.
+- **Cursor.** Drawn per `snapshot.modes.cursorVisible` (DECTCEM), `snapshot.modes.cursorShape` (DECSCUSR), and cursor position (including `snapshot.scrollOffset`), always in the focused look without blinking (`focused = true`, `cursorOn = true`). `TerminalStyle.cursorShape` and `TerminalStyle.cursorBlinking` are ignored.
+- **No overlays.** Passes an empty link list, `ComposingText.Empty` (with `AmbiguousWidth.Narrow`, which `TerminalRenderer.draw` uses only for composing text), `selection = null`, and `searchMatches = null`. OSC 8 hyperlinks keep the underline drawn with their cells.
+- **Accessibility.** Attaches a single `Modifier.semantics` (without `mergeDescendants`) on the preview's own layout node whose `text` is each row's `visibleText().trimEnd(' ')`, trailing blank rows dropped, joined with `\n`, and does not set `isSensitiveData`. Apps showing a snapshot that may contain secrets add `Modifier.semantics { isSensitiveData = true }` to `modifier` or replace semantics with `Modifier.clearAndSetSemantics`.
+- **Images.** Keeps one `ImageBitmaps` per `snapshot` instance (`remember(snapshot) { ImageBitmaps() }`), since image keys are unique only within one session ([decisions/0080](../decisions/0080-kitty-graphics.md)).

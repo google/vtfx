@@ -111,6 +111,10 @@ public final class com/google/vtfx/compose/TerminalLinkClick {
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class com/google/vtfx/compose/TerminalPreviewKt {
+	public static final fun TerminalPreview (Lcom/google/vtfx/core/TerminalSnapshot;Landroidx/compose/ui/Modifier;Lcom/google/vtfx/compose/TerminalStyle;Landroidx/compose/runtime/Composer;II)V
+}
+
 public final class com/google/vtfx/compose/TerminalSearchResult {
 	public static final field $stable I
 	public fun equals (Ljava/lang/Object;)Z
