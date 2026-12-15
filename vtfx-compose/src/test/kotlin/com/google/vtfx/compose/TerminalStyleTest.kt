@@ -304,6 +304,24 @@ class TerminalStyleTest {
     }
 
     @Test
+    fun aVariableResourceFontIsLoadedAtTheWeightOfEachStyle() {
+        val family =
+            (TerminalFont.Resources(1, bold = 1, italic = 2, boldItalic = 2).prepare()
+                    as PreparedFont.Family)
+                .fontFamily as FontListFontFamily
+        // The order of the settings is Compose's, not part of what is checked.
+        assertEquals(
+            listOf(
+                setOf(FontVariation.weight(400), FontVariation.italic(0f)),
+                setOf(FontVariation.weight(700), FontVariation.italic(0f)),
+                setOf(FontVariation.weight(400), FontVariation.italic(1f)),
+                setOf(FontVariation.weight(700), FontVariation.italic(1f)),
+            ),
+            family.fonts.map { (it as ResourceFont).variationSettings.settings.toSet() },
+        )
+    }
+
+    @Test
     fun typefacesFollowAFontThatLoadsAsynchronously() {
         // Terminal makes its paints and cell size from these typefaces, keyed by them, so it
         // switches to the font once it has loaded. Apps cannot give such a font

@@ -148,6 +148,16 @@ state.scrollByPages(1)
 TerminalStyle(font = TerminalFont.Resources(R.font.hackgen_regular, bold = R.font.hackgen_bold))
 ```
 
+Each font of `TerminalFont.Resources` is loaded at the weight and style that it is given, so a variable font with a weight axis can be given for both the regular and the bold style, and its italic file for both italic styles:
+
+```kotlin
+TerminalStyle(
+    font = TerminalFont.Resources(
+        R.font.mono, bold = R.font.mono, italic = R.font.mono_italic, boldItalic = R.font.mono_italic,
+    )
+)
+```
+
 Fonts are parsed by native code inside the app's process, so a malicious font file can take over the app (and the keys and connections it holds). So a font file that a user chose is never drawn as it is: `vtfx-font`, which `vtfx-compose` exposes, reads it in Kotlin and writes a new font in a simple form, which `vtfx-font-gate` checks, and only that reaches native code (sections 2 and 4 to 6 of [fonts.md](design/fonts.md)). Files, URIs, and downloaded fonts are not accepted otherwise (section 1 of [fonts.md](design/fonts.md)).
 
 ```kotlin

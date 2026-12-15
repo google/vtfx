@@ -322,6 +322,11 @@ classes = [
     "androidx/compose/ui/text/font/FontKt",
     "androidx/compose/ui/text/font/FontStyle",
     "androidx/compose/ui/text/font/FontStyle$Companion",
+    # The weight and style of each font of TerminalFont.Resources, so that one variable font can be
+    # given for several styles (section 1 of docs/design/fonts.md). They only describe the axes
+    # that a font is loaded with; they make no font from data.
+    "androidx/compose/ui/text/font/FontVariation",
+    "androidx/compose/ui/text/font/FontVariation$Setting",
     "androidx/compose/ui/text/font/FontVariation$Settings",
     "androidx/compose/ui/text/font/FontWeight",
     "androidx/compose/ui/text/font/FontWeight$Companion",

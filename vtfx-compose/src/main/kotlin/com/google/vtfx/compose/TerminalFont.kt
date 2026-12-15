@@ -28,6 +28,7 @@ import androidx.compose.ui.text.font.DeviceFontFamilyName
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import com.google.vtfx.core.InternalVtfxApi
 import com.google.vtfx.font.FontFile
@@ -88,6 +89,12 @@ public abstract class TerminalFont internal constructor() {
      * [italic][TerminalFont.Resources.italic], or [boldItalic][TerminalFont.Resources.boldItalic],
      * they are synthesized from the other fonts. Immutable, and equal to a font with the same
      * resources.
+     *
+     * Each font is loaded with its weight and style as `'wght'` and `'ital'` variations, so a
+     * variable font can be given as both [regular][TerminalFont.Resources.regular] and
+     * [bold][TerminalFont.Resources.bold] (and its italic file as both
+     * [italic][TerminalFont.Resources.italic] and [boldItalic][TerminalFont.Resources.boldItalic]).
+     * Bold is then drawn at weight 700 rather than synthesized.
      */
     @Immutable
     public class Resources(
@@ -260,15 +267,26 @@ internal fun TerminalFont.System.toFontFamily(): FontFamily =
         )
 
 /** The Compose font family of these fonts. */
-internal fun TerminalFont.Resources.toFontFamily(): FontFamily =
-    FontFamily(
+internal fun TerminalFont.Resources.toFontFamily(): FontFamily {
+    // The Font overload without variationSettings loads a variable font at its default instance,
+    // so a bold given as the same variable font would be drawn at the default weight. On a font
+    // without those axes, the settings have no effect.
+    fun resourceFont(resId: Int, weight: FontWeight, style: FontStyle): Font =
+        Font(
+            resId = resId,
+            weight = weight,
+            style = style,
+            variationSettings = FontVariation.Settings(weight, style),
+        )
+    return FontFamily(
         listOfNotNull(
-            Font(regular),
-            bold?.let { Font(it, FontWeight.Bold) },
-            italic?.let { Font(it, FontWeight.Normal, FontStyle.Italic) },
-            boldItalic?.let { Font(it, FontWeight.Bold, FontStyle.Italic) },
+            resourceFont(regular, FontWeight.Normal, FontStyle.Normal),
+            bold?.let { resourceFont(it, FontWeight.Bold, FontStyle.Normal) },
+            italic?.let { resourceFont(it, FontWeight.Normal, FontStyle.Italic) },
+            boldItalic?.let { resourceFont(it, FontWeight.Bold, FontStyle.Italic) },
         )
     )
+}
 
 private val GENERIC_FAMILIES =
     mapOf(
