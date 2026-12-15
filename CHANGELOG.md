@@ -3,6 +3,23 @@
 This file lists the notable changes of each release of vtfx, newest first.
 Versions follow Semantic Versioning; before 1.0, any release may break compatibility ([topic 2 of docs/decisions/0087](docs/decisions/0087-public-api.md)).
 
+## 1.0.0-rc.5 - Unreleased
+
+This is the fifth release candidate of 1.0.0. It moves the colors and the cursor style from the style of `Terminal` to the session, adds `TerminalPreview`, and fixes three defects. Apps that set colors or the cursor style need changes ([topic 5 of docs/decisions/0110](docs/decisions/0110-compatibility-from-1-0.md)).
+
+### Changed
+
+- `vtfx-core`, `vtfx-session`, `vtfx-compose`: The colors and the cursor style now belong to the session ([docs/decisions/0114](docs/decisions/0114-terminal-appearance-in-the-session.md)). `TerminalSession` takes `colors` (a `TerminalColorScheme` of `vtfx-core`, `TerminalColorScheme.Dark` by default) and `cursorStyle` (a `CursorStyle`, `CursorStyle.Default` by default), which apps can change later through the properties of the same names, and `TerminalSnapshot` has them as `defaultColors` and `defaultCursorStyle`. `TerminalColors` and `TerminalStyle.colors`, `cursorShape`, and `cursorBlinking` are gone: set the colors and the cursor style on the session instead, build a scheme from Compose colors with the `TerminalColorScheme(foreground, background, cursor, palette, cursorText)` function of `vtfx-compose`, and set the highlight colors with `TerminalStyle.selectionColor`, `searchMatchColor`, and `searchCurrentMatchColor`. The new parameters of `TerminalSession` come right after `ambiguousWidth`, so calls that pass `policy` or a later parameter by position no longer compile.
+- `vtfx-session`: Color queries (OSC 4, 10, 11, and 12) are now answered from the session's colors whenever the host has not set the color, including before `Terminal` displays the session and in sessions without a UI. Before, they were answered only for the colors that the host set until `Terminal` displayed the session.
+- `vtfx-compose`: `TerminalStyle.backgroundOpacity` (from 0 to 1, 1 by default) draws the default background, in the cells and in the padding, translucent over what is behind `Terminal`, while text, explicit cell backgrounds, inverse cells, IME composing cells, and the cursor stay opaque. The colors of a `TerminalColorScheme` must be opaque.
+- `vtfx-compose`: `TerminalPreview` draws a `TerminalSnapshot` with the renderer of `Terminal`, without input, focus, or resizing a session, for previews in font and color scheme pickers and thumbnails of live sessions ([docs/decisions/0113](docs/decisions/0113-terminal-preview.md)). Its `colors` and `cursorShape`, by default those of the snapshot, replace only the app's, so that one snapshot can be drawn in each candidate of a picker; the colors and the cursor shape that the host set still win.
+
+### Fixed
+
+- `vtfx-core`: A host that sets or resets DEC private mode 12 (cursor blinking) no longer pins the cursor shape, so a later change of the app's cursor shape now shows. Before, the mode kept the shape that the cursor had at that moment.
+- `vtfx-compose`: A cell whose explicit SGR background has the same color as the default background now covers the images that the host placed under the text, as other cells with a background do. Before, its background was not drawn, as if it had the default background, and the image showed through.
+- `vtfx-compose`: A variable font given to `TerminalFont.Resources` for several styles is now loaded at the weight and style of each, so bold drawn with the same variable font as regular is bold. Before, every style was loaded at the font's default instance, and bold looked the same as regular. Static fonts draw as before.
+
 ## 1.0.0-rc.4 - 2026-12-14
 
 This is the fourth release candidate of 1.0.0. It fixes the drawing of fonts whose ASCII characters do not all have the width of a cell and leaves the public API as it was in 1.0.0-rc.3 ([topic 5 of docs/decisions/0110](docs/decisions/0110-compatibility-from-1-0.md)).
