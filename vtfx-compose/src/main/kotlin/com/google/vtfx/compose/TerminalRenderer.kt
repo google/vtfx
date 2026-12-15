@@ -223,6 +223,11 @@ internal class TerminalRenderer(
     private val imageTarget = android.graphics.RectF()
     private val imagePaint = Paint(Paint.FILTER_BITMAP_FLAG)
 
+    /**
+     * Draws the cells, images, overlays, and cursor of [snapshot]. The caller fills the terminal
+     * (including its padding) once behind the grid with [DisplayColors.backgroundFill], so a
+     * translucent default background is composited once.
+     */
     fun DrawScope.draw(
         snapshot: TerminalSnapshot,
         /** The bitmaps of the images of [snapshot]'s display. */
@@ -245,9 +250,8 @@ internal class TerminalRenderer(
             colors = DisplayColors(styleColors, snapshot.hostColors)
         }
         val reverse = snapshot.modes.reverseVideo
-        val defaultForeground = if (reverse) colors.background else colors.foreground
-        val defaultBackground = if (reverse) colors.foreground else colors.background
-        drawRect(defaultBackground)
+        val defaultForeground = if (reverse) colors.backgroundInk else colors.foregroundInk
+        val defaultBackgroundInk = if (reverse) colors.foregroundInk else colors.backgroundInk
         images.startFrame()
         // Images with a negative z-index go under the text (docs/decisions/0080).
         drawImages(snapshot, images, underText = true)
@@ -259,9 +263,9 @@ internal class TerminalRenderer(
                 val node =
                     lineCache.nodeFor(line) {
                         // Drawn as row 0; the node is placed at its row.
-                        drawBackgrounds(line, 0, defaultForeground, defaultBackground)
-                        drawText(line, 0, defaultForeground, defaultBackground)
-                        drawDecorations(line, 0, defaultForeground, defaultBackground)
+                        drawBackgrounds(line, 0, defaultForeground, defaultBackgroundInk)
+                        drawText(line, 0, defaultForeground, defaultBackgroundInk)
+                        drawDecorations(line, 0, defaultForeground, defaultBackgroundInk)
                     }
                 nativeCanvas.save()
                 nativeCanvas.translate(0f, row * metrics.height)
@@ -272,16 +276,16 @@ internal class TerminalRenderer(
         } else {
             for (row in 0 until snapshot.rows) {
                 val line = snapshot.line(row)
-                drawBackgrounds(line, row, defaultForeground, defaultBackground)
-                drawText(line, row, defaultForeground, defaultBackground)
-                drawDecorations(line, row, defaultForeground, defaultBackground)
+                drawBackgrounds(line, row, defaultForeground, defaultBackgroundInk)
+                drawText(line, row, defaultForeground, defaultBackgroundInk)
+                drawDecorations(line, row, defaultForeground, defaultBackgroundInk)
             }
         }
         drawImages(snapshot, images, underText = false)
         drawImageTiles(snapshot, images)
         images.endFrame()
         // Over the cached lines, since a match depends on the rows that autowrap joins to a line.
-        drawLinkUnderlines(links, snapshot, defaultForeground, defaultBackground)
+        drawLinkUnderlines(links, snapshot, defaultForeground, defaultBackgroundInk)
         searchMatches?.let { drawSearchMatches(it, snapshot) }
         selection?.let { drawSelection(it, snapshot) }
         // The cursor is in the screen's coordinates; the screen is shifted down when the display
@@ -292,7 +296,8 @@ internal class TerminalRenderer(
         // In reverse video, the cursor color would often match the background.
         val cursorColor = if (reverse) defaultForeground else colors.cursor
         val cursorTextColor =
-            if (reverse || colors.cursorText.isUnspecified) defaultBackground else colors.cursorText
+            if (reverse || colors.cursorText.isUnspecified) defaultBackgroundInk
+            else colors.cursorText
         if (composing.text.isNotEmpty()) {
             val layout =
                 ComposingLayout(
@@ -309,7 +314,7 @@ internal class TerminalRenderer(
                 snapshot.rows,
                 cursorColor,
                 defaultForeground,
-                defaultBackground,
+                defaultBackgroundInk,
             )
         } else if (snapshot.modes.cursorVisible && (cursorOn || !focused)) {
             drawCursor(
@@ -320,7 +325,7 @@ internal class TerminalRenderer(
                 cursorColor,
                 cursorTextColor,
                 defaultForeground,
-                defaultBackground,
+                defaultBackgroundInk,
             )
         }
     }
@@ -471,17 +476,18 @@ internal class TerminalRenderer(
         line: LineSnapshot,
         row: Int,
         defaultForeground: Color,
-        defaultBackground: Color,
+        defaultBackgroundInk: Color,
     ) {
         var start = 0
         while (start < line.columns) {
-            val color = background(line.styleAt(start), defaultForeground, defaultBackground)
+            val color = cellBackground(line.styleAt(start), defaultForeground, defaultBackgroundInk)
             var end = start + 1
             while (
                 end < line.columns &&
-                    background(line.styleAt(end), defaultForeground, defaultBackground) == color
+                    cellBackground(line.styleAt(end), defaultForeground, defaultBackgroundInk) ==
+                        color
             ) end++
-            if (color != defaultBackground) {
+            if (color != null) {
                 fill.rect(
                     this,
                     color,
@@ -954,15 +960,23 @@ internal class TerminalRenderer(
             colors.resolve(cellStyle.foreground, defaultForeground)
         }
 
-    private fun background(
+    /**
+     * Returns the background color to fill for a cell, or null when the cell uses the default
+     * background (already painted behind the grid). Deciding by the cell's style rather than color
+     * equality ensures an explicit SGR color matching the default background RGB still paints
+     * opaque over a translucent default background or a negative-z image.
+     */
+    private fun cellBackground(
         cellStyle: CellStyle,
         defaultForeground: Color,
-        defaultBackground: Color,
-    ): Color =
+        defaultBackgroundInk: Color,
+    ): Color? =
         if (cellStyle.isInverse) {
             colors.resolve(cellStyle.foreground, defaultForeground)
+        } else if (cellStyle.background.isDefault) {
+            null
         } else {
-            colors.resolve(cellStyle.background, defaultBackground)
+            colors.resolve(cellStyle.background, defaultBackgroundInk)
         }
 
     private companion object {

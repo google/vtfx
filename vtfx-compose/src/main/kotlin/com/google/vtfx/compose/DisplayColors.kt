@@ -33,8 +33,14 @@ internal class DisplayColors(private val style: TerminalColors, val host: HostCo
     /** The default color of text. */
     val foreground: Color = color(ColorTarget.Foreground, style.foreground)
 
-    /** The default color behind text. */
+    /** The default color behind text, keeping any translucency of the style's background. */
     val background: Color = color(ColorTarget.Background, style.background)
+
+    /** The default foreground as an opaque ink color. */
+    val foregroundInk: Color = foreground.copy(alpha = 1f)
+
+    /** The default background as an opaque ink color, for text, inverse cells, and the cursor. */
+    val backgroundInk: Color = background.copy(alpha = 1f)
 
     /** The color of the cursor. */
     val cursor: Color = color(ColorTarget.Cursor, style.cursor)
@@ -50,6 +56,14 @@ internal class DisplayColors(private val style: TerminalColors, val host: HostCo
 
     val searchCurrentMatch: Color
         get() = style.searchCurrentMatch
+
+    /**
+     * The color that fills default-background areas (default cells and padding), carrying the
+     * translucency of [background] in reverse video too so that DECSCNM does not hide content
+     * behind the terminal.
+     */
+    fun backgroundFill(reverse: Boolean): Color =
+        if (reverse) foreground.copy(alpha = background.alpha) else background
 
     /**
      * The 256 indexed colors, made once, so that resolving the color of a cell allocates nothing.

@@ -92,12 +92,7 @@ public fun TerminalPreview(
             .preferredGridSize(snapshot.columns, snapshot.rows, metrics, style.padding)
             .semantics { text = AnnotatedString(previewText(snapshot)) }
             .clipToBounds()
-            .drawBehind {
-                drawRect(
-                    if (snapshot.modes.reverseVideo) paddingColors.foreground
-                    else paddingColors.background
-                )
-            }
+            .drawBehind { drawRect(paddingColors.backgroundFill(snapshot.modes.reverseVideo)) }
             .padding(style.padding)
     ) {
         with(renderer) {

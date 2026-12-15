@@ -112,6 +112,10 @@ class RenderConsistencyTest {
                 Canvas(android.graphics.Canvas(reference)),
                 Size(shown.width.toFloat(), shown.height.toFloat()),
             ) {
+                drawRect(
+                    DisplayColors(style.colors, snapshot.hostColors)
+                        .backgroundFill(snapshot.modes.reverseVideo)
+                )
                 with(renderer) {
                     draw(
                         snapshot,

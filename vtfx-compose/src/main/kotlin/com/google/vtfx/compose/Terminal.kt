@@ -349,10 +349,7 @@ internal fun Terminal(
             // The host's glyphs, stacked combining marks or a glyph wider than its cell, may reach
             // beyond the grid; they must not draw over the app's UI around the terminal.
             .clipToBounds()
-            .drawBehind {
-                val colors = paddingColors
-                drawRect(if (reverseVideo) colors.foreground else colors.background)
-            }
+            .drawBehind { drawRect(paddingColors.backgroundFill(reverseVideo)) }
             // Over the padding too, before the touch gestures, which then do not see the mouse.
             .terminalMouse(
                 display,
