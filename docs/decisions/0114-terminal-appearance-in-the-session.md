@@ -1,6 +1,6 @@
 # Terminal appearance in the session
 
-- Status: Provisional
+- Status: Approved
 - Date: 2026-12-15
 - Related: Requirements 4.1, 5.1, 6.1, and 6.5 of [REQUIREMENTS.md](../REQUIREMENTS.md), sections 5, 8.3, and 12 of [emulation.md](../design/emulation.md), section 3 of [gate-policy.md](../design/gate-policy.md), section 2 of [session-and-threads.md](../design/session-and-threads.md), [0080](0080-kitty-graphics.md), [0084](0084-session-and-threads.md), [0087](0087-public-api.md), [0096](0096-host-colors.md), [0113](0113-terminal-preview.md)
 
