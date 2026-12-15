@@ -115,14 +115,59 @@ class EmulationCoverageTest {
                 Pair(t.modes.cursorShape, t.modes.cursorBlinking),
             )
             t.write("\u001b[?12h")
-            assertFalse(t.setDefaultCursorStyle(CursorShape.Bar, blinking = false))
+            assertTrue(t.setDefaultCursorStyle(CursorShape.Bar, blinking = false))
             assertEquals(
-                Pair(CursorShape.Block, true),
+                Pair(CursorShape.Bar, true),
                 Pair(t.modes.cursorShape, t.modes.cursorBlinking),
             )
             t.write("\u001bc")
             assertEquals(
                 Pair(CursorShape.Bar, false),
+                Pair(t.modes.cursorShape, t.modes.cursorBlinking),
+            )
+        }
+
+        @Test
+        fun mode12OverridesBlinkingWithoutPinningTheShape() {
+            val t = terminal()
+            t.write("\u001b[?12h")
+            assertTrue(t.setDefaultCursorStyle(CursorShape.Bar, blinking = false))
+            assertEquals(
+                Pair(CursorShape.Bar, true),
+                Pair(t.modes.cursorShape, t.modes.cursorBlinking),
+            )
+            // Changing only the app's default blinking leaves the host's blinking in place.
+            assertFalse(t.setDefaultCursorStyle(CursorShape.Bar, blinking = true))
+            assertFalse(t.setDefaultCursorStyle(CursorShape.Bar, blinking = false))
+            assertEquals(
+                Pair(CursorShape.Bar, true),
+                Pair(t.modes.cursorShape, t.modes.cursorBlinking),
+            )
+            // DECRST 12 still pins blinking to off while leaving shape to the app default.
+            t.write("\u001b[?12l")
+            assertTrue(t.setDefaultCursorStyle(CursorShape.Underline, blinking = true))
+            assertEquals(
+                Pair(CursorShape.Underline, false),
+                Pair(t.modes.cursorShape, t.modes.cursorBlinking),
+            )
+            // DECSTR leaves both cursor overrides untouched.
+            t.write("\u001b[!p")
+            assertEquals(
+                Pair(CursorShape.Underline, false),
+                Pair(t.modes.cursorShape, t.modes.cursorBlinking),
+            )
+            assertFalse(t.setDefaultCursorStyle(CursorShape.Underline, blinking = true))
+            // DECSCUSR 3 sets both; mode 12 changes blinking while keeping the host's shape.
+            t.write("\u001b[3 q\u001b[?12l")
+            assertFalse(t.setDefaultCursorStyle(CursorShape.Block, blinking = true))
+            assertEquals(
+                Pair(CursorShape.Underline, false),
+                Pair(t.modes.cursorShape, t.modes.cursorBlinking),
+            )
+            // DECSCUSR 0 clears both host overrides.
+            t.write("\u001b[0 q")
+            assertEquals(
+                Pair(CursorShape.Block, true),
                 Pair(t.modes.cursorShape, t.modes.cursorBlinking),
             )
         }

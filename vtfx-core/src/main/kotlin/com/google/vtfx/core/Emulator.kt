@@ -97,12 +97,16 @@ internal class Emulator(
     var modes: TerminalModes = TerminalModes()
         private set
 
-    /** The cursor style that the app chose, shown until the host sets one (DECSCUSR, mode 12). */
+    /** The cursor style that the app chose, shown where the host has not set one. */
     private var defaultCursorShape = CursorShape.Block
     private var defaultCursorBlinking = false
 
-    /** Whether the host set the cursor style, which then wins over the app's default. */
-    private var cursorStyleFromHost = false
+    /**
+     * The cursor shape and blinking that the host set, tracked apart: DECSCUSR 1–6 sets both, mode
+     * 12 sets only blinking, and DECSCUSR 0 or RIS clears both.
+     */
+    private var hostCursorShape: CursorShape? = null
+    private var hostCursorBlinking: Boolean? = null
 
     /** The colors that the host set (OSC 4, 10, 11, 12; docs/decisions/0096). */
     var hostColors: HostColors = HostColors.None
@@ -633,7 +637,8 @@ internal class Emulator(
      */
     private fun setCursorStyle(ps: Int) {
         if (ps == 0) {
-            cursorStyleFromHost = false
+            hostCursorShape = null
+            hostCursorBlinking = null
             modes =
                 modes.copy(cursorShape = defaultCursorShape, cursorBlinking = defaultCursorBlinking)
             return
@@ -648,20 +653,24 @@ internal class Emulator(
                 6 -> CursorShape.Bar
                 else -> return
             }
-        cursorStyleFromHost = true
-        modes = modes.copy(cursorShape = shape, cursorBlinking = ps % 2 == 1)
+        val blinking = ps % 2 == 1
+        hostCursorShape = shape
+        hostCursorBlinking = blinking
+        modes = modes.copy(cursorShape = shape, cursorBlinking = blinking)
     }
 
     /**
-     * Sets the app's default cursor style, which is shown unless the host set one. Returns whether
-     * the displayed style changed.
+     * Sets the app's default cursor style, applied to whichever of shape and blinking the host has
+     * not set. Returns whether the displayed style changed.
      */
     fun setDefaultCursorStyle(shape: CursorShape, blinking: Boolean): Boolean {
         defaultCursorShape = shape
         defaultCursorBlinking = blinking
-        if (cursorStyleFromHost || (modes.cursorShape == shape && modes.cursorBlinking == blinking))
+        val effectiveShape = hostCursorShape ?: shape
+        val effectiveBlinking = hostCursorBlinking ?: blinking
+        if (modes.cursorShape == effectiveShape && modes.cursorBlinking == effectiveBlinking)
             return false
-        modes = modes.copy(cursorShape = shape, cursorBlinking = blinking)
+        modes = modes.copy(cursorShape = effectiveShape, cursorBlinking = effectiveBlinking)
         return true
     }
 
@@ -901,7 +910,7 @@ internal class Emulator(
             }
             9 -> setMouseTracking(MouseTracking.X10, enabled)
             12 -> {
-                cursorStyleFromHost = true
+                hostCursorBlinking = enabled
                 modes = modes.copy(cursorBlinking = enabled)
             }
             25 -> modes = modes.copy(cursorVisible = enabled)
@@ -1257,7 +1266,8 @@ internal class Emulator(
         softReset()
         modes =
             TerminalModes(cursorShape = defaultCursorShape, cursorBlinking = defaultCursorBlinking)
-        cursorStyleFromHost = false
+        hostCursorShape = null
+        hostCursorBlinking = null
         tabStops = defaultTabStops(columns)
         lastPrinted = -1
         activeLink = 0
