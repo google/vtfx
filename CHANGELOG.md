@@ -3,7 +3,7 @@
 This file lists the notable changes of each release of vtfx, newest first.
 Versions follow Semantic Versioning; before 1.0, any release may break compatibility ([topic 2 of docs/decisions/0087](docs/decisions/0087-public-api.md)).
 
-## 1.0.0-rc.5 - Unreleased
+## 1.0.0-rc.5 - 2026-12-16
 
 This is the fifth release candidate of 1.0.0. It moves the colors and the cursor style from the style of `Terminal` to the session, adds `TerminalPreview`, and fixes three defects. Apps that set colors or the cursor style need changes ([topic 5 of docs/decisions/0110](docs/decisions/0110-compatibility-from-1-0.md)).
 
