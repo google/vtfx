@@ -23,53 +23,42 @@ import com.google.vtfx.core.ColorTarget
 import com.google.vtfx.core.HostColors
 import com.google.vtfx.core.InternalVtfxApi
 import com.google.vtfx.core.TerminalColor
+import com.google.vtfx.core.TerminalColorScheme
 
 /**
- * The colors that a display draws with: those of the [style], with the colors that the host set
- * ([host]) in their place (docs/decisions/0096). The selection, search matches, and the text under
- * the cursor keep the style's colors, which the host cannot set.
+ * The colors that a display draws with: the app's [scheme] overridden by any colors the host set
+ * ([host]; docs/decisions/0096, docs/decisions/0114).
+ *
+ * All scheme and host colors are opaque; only [backgroundFill] applies the display's background
+ * opacity.
  */
-internal class DisplayColors(private val style: TerminalColors, val host: HostColors) {
-    /** The default color of text. */
-    val foreground: Color = color(ColorTarget.Foreground, style.foreground)
-
-    /** The default color behind text, keeping any translucency of the style's background. */
-    val background: Color = color(ColorTarget.Background, style.background)
-
-    /** The default foreground as an opaque ink color. */
-    val foregroundInk: Color = foreground.copy(alpha = 1f)
+internal class DisplayColors(val scheme: TerminalColorScheme, val host: HostColors) {
+    /** The default color of text (opaque). */
+    val foreground: Color = color(ColorTarget.Foreground)
 
     /** The default background as an opaque ink color, for text, inverse cells, and the cursor. */
-    val backgroundInk: Color = background.copy(alpha = 1f)
+    val background: Color = color(ColorTarget.Background)
 
-    /** The color of the cursor. */
-    val cursor: Color = color(ColorTarget.Cursor, style.cursor)
-
-    val cursorText: Color
-        get() = style.cursorText
-
-    val selection: Color
-        get() = style.selection
-
-    val searchMatch: Color
-        get() = style.searchMatch
-
-    val searchCurrentMatch: Color
-        get() = style.searchCurrentMatch
+    /** The color of the cursor (opaque). */
+    val cursor: Color = color(ColorTarget.Cursor)
 
     /**
-     * The color that fills default-background areas (default cells and padding), carrying the
-     * translucency of [background] in reverse video too so that DECSCNM does not hide content
-     * behind the terminal.
+     * The color of text under a focused block cursor (opaque), or [Color.Unspecified] to use the
+     * effective background ink.
      */
-    fun backgroundFill(reverse: Boolean): Color =
-        if (reverse) foreground.copy(alpha = background.alpha) else background
+    val cursorText: Color = scheme.cursorText?.let { opaque(it) } ?: Color.Unspecified
+
+    /**
+     * The color that fills default-background areas (default cells and padding), applying
+     * [backgroundOpacity] even when the host set OSC 11 or turned on DECSCNM reverse video.
+     */
+    fun backgroundFill(reverse: Boolean, backgroundOpacity: Float): Color =
+        (if (reverse) foreground else background).copy(alpha = backgroundOpacity)
 
     /**
      * The 256 indexed colors, made once, so that resolving the color of a cell allocates nothing.
      */
-    private val indexed: List<Color> =
-        List(INDEXED_COLORS) { color(ColorTarget.Palette(it), style.indexed(it)) }
+    private val indexed: List<Color> = List(INDEXED_COLORS) { color(ColorTarget.Palette(it)) }
 
     /** Resolves [color] to a display color, using [default] for the default color. */
     fun resolve(color: TerminalColor, default: Color): Color =
@@ -79,10 +68,7 @@ internal class DisplayColors(private val style: TerminalColors, val host: HostCo
             else -> opaque(color.rgb)
         }
 
-    private fun color(target: ColorTarget, styleColor: Color): Color {
-        val rgb = host.rgb(target)
-        return if (rgb != null) opaque(rgb) else styleColor
-    }
+    private fun color(target: ColorTarget): Color = opaque(host.rgb(target) ?: scheme.rgb(target))
 
     private companion object {
         const val INDEXED_COLORS = 256

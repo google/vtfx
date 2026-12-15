@@ -52,6 +52,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
+import com.google.vtfx.core.TerminalColorScheme
 import com.google.vtfx.session.TerminalSession
 import kotlin.math.ceil
 import org.junit.Assert.assertEquals
@@ -277,8 +278,14 @@ class TerminalPreviewTest {
 
     @Test
     fun drawsFocusedCursorWhenVisibleAndOmitsItWhenHiddenByDectcem() {
-        val style = TerminalStyle(colors = TerminalColors.Dark.copy(cursor = CURSOR))
-        val session = TerminalSession({}, columns = 10, rows = 3)
+        val style = TerminalStyle()
+        val session =
+            TerminalSession(
+                {},
+                columns = 10,
+                rows = 3,
+                colors = TerminalColorScheme.Dark.copy(cursor = CURSOR.toArgb() and 0xFFFFFF),
+            )
         session.feed("abc".toByteArray())
         var snapshot by mutableStateOf(session.snapshot())
         lateinit var metrics: CellMetrics

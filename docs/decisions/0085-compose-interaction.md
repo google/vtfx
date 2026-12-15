@@ -1,8 +1,8 @@
 # Interaction in the Compose UI
 
-- Status: Approved
-- Date: 2026-10-29
-- Related: Requirements 4.1, 5.4, 5.5, 6.1, 6.3, and 6.5, [compose-input.md](../design/compose-input.md), sections 4.2 and 5 of [gate-policy.md](../design/gate-policy.md), 2.7 of [research/xterm-js-ime.md](../research/xterm-js-ime.md), [0083](0083-gate.md), [0084](0084-session-and-threads.md), [0087](0087-public-api.md), [0090](0090-distribution.md), [0081](0081-resource-limits.md)
+- Status: Provisional
+- Date: 2026-12-15
+- Related: Requirements 4.1, 5.4, 5.5, 6.1, 6.3, and 6.5, [compose-input.md](../design/compose-input.md), sections 4.2 and 5 of [gate-policy.md](../design/gate-policy.md), 2.7 of [research/xterm-js-ime.md](../research/xterm-js-ime.md), [0083](0083-gate.md), [0084](0084-session-and-threads.md), [0087](0087-public-api.md), [0090](0090-distribution.md), [0081](0081-resource-limits.md), [0114](0114-terminal-appearance-in-the-session.md)
 
 ## Background
 
@@ -194,7 +194,7 @@ See section 11 of [compose-input.md](../design/compose-input.md).
 The app has the search field; the terminal finds the matches, highlights them, and scrolls to them ([0087](0087-public-api.md)). See section 13 of [compose-input.md](../design/compose-input.md) for this topic and topics 15 and 16.
 
 1. The state of a search belongs to the display, as the selection does: `TerminalDisplay` holds it, and `TerminalState` (topic 5) is the app's handle on it, which keeps the query while the display is out of the composition ([0095](0095-keeping-the-view.md)).
-2. `TerminalColors` takes `searchMatch` and `searchCurrentMatch`, required like `selection`.
+2. `TerminalStyle` takes `searchMatchColor` and `searchCurrentMatchColor`, with translucent defaults, alongside `selectionColor` ([0114](0114-terminal-appearance-in-the-session.md)).
 
 **Why.** Two `Terminal`s showing one session search apart, and a session without a UI has no search. Moving to the next match is an event, like Select all, so the API is calls on the state rather than a parameter of `Terminal`. Before 1.0, parameters may be added without keeping the previous signature ([0087](0087-public-api.md)).
 
@@ -202,7 +202,7 @@ The app has the search field; the terminal finds the matches, highlights them, a
 - **Hold the search in `TerminalSession`**: One search for every display, and one for JVM programs without a UI, but the session holds no display state ([0084](0084-session-and-threads.md)), and a search scrolls a display. A JVM program can read the lines with `TerminalSession.snapshot`.
 - **A query as a parameter of `Terminal`**: Moving to a match is an event.
 
-**Impact of reversing.** Change the search of `TerminalDisplay`, `TerminalState`, and the drawing in `vtfx-compose`, and section 13 of [compose-input.md](../design/compose-input.md). Removing the colors from `TerminalColors` or the functions from `TerminalState` changes the public API.
+**Impact of reversing.** Change the search of `TerminalDisplay`, `TerminalState`, and the drawing in `vtfx-compose`, and section 13 of [compose-input.md](../design/compose-input.md). Removing the colors from `TerminalStyle` or the functions from `TerminalState` changes the public API.
 
 ## 15. Search: following the output
 

@@ -1,8 +1,8 @@
 # The scope of terminal emulation
 
-- Status: Approved
-- Date: 2026-10-25
-- Related: Requirements 4.2, 5.1, 5.2, 5.4, 6.1, 6.2, 6.5, and section 8 of [REQUIREMENTS.md](../REQUIREMENTS.md), sections 1 to 8 and 9.7 of [emulation.md](../design/emulation.md), sections 2 to 4 of [compose-input.md](../design/compose-input.md), section 3 of [gate-policy.md](../design/gate-policy.md), [fonts.md](../design/fonts.md), [conformance-references.md](../research/conformance-references.md), [terminal-comparison-2026-10.md](../research/terminal-comparison-2026-10.md), [0081](0081-resource-limits.md), [0083](0083-gate.md), [0089](0089-performance.md), [0088](0088-build-boundaries-and-tests.md), [0085](0085-compose-interaction.md), [0080](0080-kitty-graphics.md), [0096](0096-host-colors.md), [0108](0108-alternate-scroll.md)
+- Status: Provisional
+- Date: 2026-12-15
+- Related: Requirements 4.2, 5.1, 5.2, 5.4, 6.1, 6.2, 6.5, and section 8 of [REQUIREMENTS.md](../REQUIREMENTS.md), sections 1 to 8 and 9.7 of [emulation.md](../design/emulation.md), sections 2 to 4 of [compose-input.md](../design/compose-input.md), section 3 of [gate-policy.md](../design/gate-policy.md), [fonts.md](../design/fonts.md), [conformance-references.md](../research/conformance-references.md), [terminal-comparison-2026-10.md](../research/terminal-comparison-2026-10.md), [0081](0081-resource-limits.md), [0083](0083-gate.md), [0089](0089-performance.md), [0088](0088-build-boundaries-and-tests.md), [0085](0085-compose-interaction.md), [0080](0080-kitty-graphics.md), [0096](0096-host-colors.md), [0108](0108-alternate-scroll.md), [0114](0114-terminal-appearance-in-the-session.md)
 
 ## Background
 
@@ -122,7 +122,7 @@ The rules are in section 7 of [emulation.md](../design/emulation.md).
 The resulting behavior is in section 8 of [emulation.md](../design/emulation.md).
 1. **Underline color**: SGR 58 and 59 are supported in the forms of 38 and 48. The current rendition is a `Rendition` (the `CellStyle` and the underline color), and `CellStyle` does not change. Cells keep the underline color in a side array of the line, allocated only when a color is written, as the hyperlink ids are. A cell gets the color only while the rendition underlines; the exception is the placeholder of an image, which keeps the underline color without an underline, since the color gives the placement id (sections 8.1 and 9.7 of emulation.md). `LineSnapshot.underlineColorAt` exposes it (returning `TerminalColor.Default` for placeholder cells, so the internal encoding is not part of the public contract), and DECRQSS reports it.
 2. **Drawing**: `TerminalRenderer` draws underlines and overlines as shapes over whole cells, in every style, anchored to the cell grid, instead of `Paint.isUnderlineText` under the glyphs. Underlined spaces are underlined too, as in xterm.
-3. **The cursor's text color**: `TerminalColors.cursorText` sets the color of the text under a focused block cursor, and its default keeps the earlier behavior (the default background color). The host cannot set it.
+3. **The cursor's text color**: `TerminalColorScheme.cursorText` sets the color of the text under a focused block cursor, and its default (`null`) keeps the earlier behavior (the effective background color; [0114](0114-terminal-appearance-in-the-session.md)). The host cannot set it.
 
 **Why.**
 1. The 64 bits of `CellStyle` are full: 26 bits for each of the two colors, 3 for the underline style, and 8 flags leave one bit, while a color takes 26. The side array costs 4 bytes per cell, only in lines that use the color; the scrollback's budget ([0081](0081-resource-limits.md)) counts it, so the worst case stays within the budget, and such lines keep fewer lines, as lines with hyperlinks do. Output without SGR 58 pays one null check per written cell, and nothing in the comparison of lines without arrays, so the speed of plain text ([0089](0089-performance.md)) is unaffected beyond that check. Storing the color only while the rendition underlines means that a color left set after the underline ends (common, since `SGR 24` does not reset it) takes no memory, and a cell does not carry a color it does not show.

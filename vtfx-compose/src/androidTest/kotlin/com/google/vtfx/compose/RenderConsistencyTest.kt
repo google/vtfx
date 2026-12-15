@@ -29,7 +29,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFontFamilyResolver
 import androidx.compose.ui.test.captureToImage
@@ -103,7 +102,7 @@ class RenderConsistencyTest {
         val reference = Bitmap.createBitmap(shown.width, shown.height, Bitmap.Config.ARGB_8888)
         val paints = textPaints()
         val metrics = CellMetrics.measure(paints)
-        val renderer = TerminalRenderer(paints, style, metrics, density)
+        val renderer = TerminalRenderer(paints, metrics, density)
         val snapshot = display.displaySnapshot()
         composeRule.runOnIdle {
             CanvasDrawScope().draw(
@@ -112,10 +111,7 @@ class RenderConsistencyTest {
                 Canvas(android.graphics.Canvas(reference)),
                 Size(shown.width.toFloat(), shown.height.toFloat()),
             ) {
-                drawRect(
-                    DisplayColors(style.colors, snapshot.hostColors)
-                        .backgroundFill(snapshot.modes.reverseVideo)
-                )
+                drawRect(renderer.backgroundFill(snapshot, style.backgroundOpacity))
                 with(renderer) {
                     draw(
                         snapshot,
@@ -127,11 +123,14 @@ class RenderConsistencyTest {
                         selection = null,
                         searchMatches = null,
                         cursorOn = true,
+                        selectionColor = style.selectionColor,
+                        searchMatchColor = style.searchMatchColor,
+                        searchCurrentMatchColor = style.searchCurrentMatchColor,
                     )
                 }
             }
         }
-        val background = style.colors.background.toArgb()
+        val background = 0xFF000000.toInt() or session.colors.background
         val mismatches = mutableListOf<String>()
         val map = StringBuilder()
         for (row in 0 until snapshot.rows) {
@@ -306,8 +305,8 @@ class RenderConsistencyTest {
         assertShows(0x000080, 10 to 3)
 
         step("\u001b]104\u0007\u001b]111\u0007")
-        assertShows(style.colors.palette[1].toArgb(), 1 to 0)
-        assertShows(style.colors.background.toArgb(), 10 to 3)
+        assertShows(0xFF000000.toInt() or session.colors.palette[1], 1 to 0)
+        assertShows(0xFF000000.toInt() or session.colors.background, 10 to 3)
         assertDisplayMatchesState()
     }
 
@@ -420,7 +419,7 @@ class RenderConsistencyTest {
         step("\u001b[?25l" + List(5) { "\u2588\u2588\r\n\uE0BC\uE0BC\r\n" }.joinToString(""))
         val shown = composeRule.onRoot().captureToImage().asAndroidBitmap()
         val metrics = CellMetrics.measure(textPaints())
-        val foreground = style.colors.foreground.toArgb()
+        val foreground = 0xFF000000.toInt() or session.colors.foreground
         val seams =
             (1 until 10 step 2).filter { row ->
                 val y = ceil(row * metrics.height - 0.5f).toInt()

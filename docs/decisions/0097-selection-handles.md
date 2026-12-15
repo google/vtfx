@@ -22,11 +22,11 @@ A selection shows its handles when a touch made it or last changed it: when the 
 
 The handles are drawn by vtfx as Compose's text fields draw theirs: a 25 dp circle with the square corner of its top quadrant on the side of the text, pointing at the start or the end of the selection, in the color `LocalTextSelectionColors.current.handleColor`. A handle that would leave the window at its side hangs on the other side of its tip.
 
-**Why.** Compose's handles cannot be reused (Background), so vtfx draws the same shape. The color is the one that the app's text fields take from a Material theme, so that the terminal's handles match the app's other handles. The handles hang over the app's UI around the terminal, so they follow the app's theme rather than `TerminalColors`, and no public API is added. A terminal usually fills the width of the window, and selections often start at the first column, where the start handle would be drawn outside the window; `TextView` turns a handle at the window's edge the same way.
+**Why.** Compose's handles cannot be reused (Background), so vtfx draws the same shape. The color is the one that the app's text fields take from a Material theme, so that the terminal's handles match the app's other handles. The handles hang over the app's UI around the terminal, so they follow the app's theme rather than `TerminalColorScheme` or `TerminalStyle`, and no public API is added. A terminal usually fills the width of the window, and selections often start at the first column, where the start handle would be drawn outside the window; `TextView` turns a handle at the window's edge the same way.
 
 **Alternatives considered.**
 - **The framework's drawables**: The look of the device's text fields, but tinted with the activity theme's `colorControlActivated`, which Compose apps often leave unset, so the handles would not match the app's Compose text fields; Compose does not use them either.
-- **A color in `TerminalColors`**: Another required parameter for something outside the grid, and an app would have to repeat its theme's color.
+- **A color in `TerminalStyle`**: Another parameter for something outside the grid, and an app would have to repeat its theme's color.
 
 ## 3. Popups
 

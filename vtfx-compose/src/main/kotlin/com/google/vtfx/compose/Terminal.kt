@@ -29,7 +29,6 @@ import androidx.compose.foundation.magnifier
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -78,7 +77,6 @@ import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.viewinterop.AndroidView
-import com.google.vtfx.core.CursorStyle
 import com.google.vtfx.core.Hyperlink
 import com.google.vtfx.core.InternalVtfxApi
 import com.google.vtfx.core.LinkFinder
@@ -232,18 +230,10 @@ internal fun Terminal(
     // in place of this one's images (docs/decisions/0080).
     val images = remember(display) { ImageBitmaps() }
     var focused by remember { mutableStateOf(false) }
-    val bridgedColors = remember(style.colors) { style.colors.toColorScheme() }
-    val bridgedCursorStyle =
-        remember(style.cursorShape, style.cursorBlinking) {
-            CursorStyle(style.cursorShape, style.cursorBlinking)
-        }
-    SideEffect {
-        session.colors = bridgedColors
-        session.cursorStyle = bridgedCursorStyle
-    }
     var inputView by remember { mutableStateOf<TerminalInputView?>(null) }
     val toolbar = LocalTextToolbar.current
-    // The cursor blinks while focused, if the host asked for it (DECSCUSR or mode 12).
+    // The cursor blinks while focused, if the effective cursor style blinks (the session's default
+    // or the host's DECSCUSR / mode 12).
     var cursorOn by remember { mutableStateOf(true) }
     // Derived, so that a screen update recomposes only when the blinking changes.
     val blinking by
@@ -322,19 +312,9 @@ internal fun Terminal(
         currentOnLinkClick?.invoke(TerminalLinkClick(link))
     }
 
-    // The padding takes the grid's default background, which reverse video (DECSCNM) swaps and the
-    // host may set (OSC 10, 11).
-    val reverseVideo by
-        remember(display) {
-            derivedStateOf { display.observeVersion().let { session.modes().reverseVideo } }
-        }
-    val hostColors by
-        remember(display) {
-            derivedStateOf { display.observeVersion().let { session.hostColors() } }
-        }
-    // Made again only when the colors change, not on every output.
-    val paddingColors by
-        remember(style.colors) { derivedStateOf { DisplayColors(style.colors, hostColors) } }
+    // Shares the snapshot taken in the outer background fill with the grid's Canvas in the same
+    // draw pass so padding and grid always draw from one consistent snapshot (docs/decisions/0114).
+    val frame = remember(display) { FrameSnapshot() }
     val layoutDirection = LocalLayoutDirection.current
     // The menu of a selection with handles covers the row at a position of the grid and the
     // handles below it, so that the menu, placed below when there is no room above, does not cover
@@ -355,7 +335,14 @@ internal fun Terminal(
             // The host's glyphs, stacked combining marks or a glyph wider than its cell, may reach
             // beyond the grid; they must not draw over the app's UI around the terminal.
             .clipToBounds()
-            .drawBehind { drawRect(paddingColors.backgroundFill(reverseVideo)) }
+            .drawBehind {
+                val version = display.observeVersion()
+                val snapshot = display.displaySnapshot()
+                frame.version = version
+                frame.scrollOffset = display.scrollOffset
+                frame.snapshot = snapshot
+                drawRect(renderer.backgroundFill(snapshot, style.backgroundOpacity))
+            }
             // Over the padding too, before the touch gestures, which then do not see the mouse.
             .terminalMouse(
                 display,
@@ -479,7 +466,12 @@ internal fun Terminal(
                         },
                     )
             ) {
-                val snapshot = display.observeVersion().let { display.displaySnapshot() }
+                val version = display.observeVersion()
+                val scrollOffset = display.scrollOffset
+                val snapshot =
+                    frame.snapshot?.takeIf {
+                        frame.version == version && frame.scrollOffset == scrollOffset
+                    } ?: display.displaySnapshot()
                 val links = if (onLinkClick != null) linkFinder.find(snapshot) else emptyList()
                 with(renderer) {
                     draw(
@@ -492,6 +484,9 @@ internal fun Terminal(
                         display.selection,
                         display.visibleMatches(snapshot),
                         cursorOn,
+                        selectionColor = style.selectionColor,
+                        searchMatchColor = style.searchMatchColor,
+                        searchCurrentMatchColor = style.searchCurrentMatchColor,
                     )
                 }
             }
@@ -546,17 +541,31 @@ private fun RowSemantics(
 /** The cell metrics and renderer for a [TerminalStyle] at the current density and font resolver. */
 internal class TerminalRendering(val metrics: CellMetrics, val renderer: TerminalRenderer)
 
+/**
+ * Holds the snapshot taken for the current draw pass so outer padding and grid draw match.
+ *
+ * Relies on the outer [Box]'s `drawBehind` running before the child grid's `Canvas` draw in the
+ * same draw pass; if the child redraws independently (for example on a cursor-blink or pan-only
+ * invalidation), it reuses the cached snapshot when `version` and `scrollOffset` still match, and
+ * falls back to taking a fresh snapshot otherwise.
+ */
+private class FrameSnapshot {
+    var version: Int = -1
+    var scrollOffset: Int = -1
+    var snapshot: TerminalSnapshot? = null
+}
+
 @Composable
 internal fun rememberTerminalRendering(style: TerminalStyle): TerminalRendering {
     val density = LocalDensity.current
     val fontFamilyResolver = LocalFontFamilyResolver.current
     val typefaces = rememberTextTypefaces(style.font, fontFamilyResolver)
-    val paints = remember(style, density, typefaces) { TextPaints(style, density, typefaces) }
-    val metrics = remember(paints) { CellMetrics.measure(paints) }
-    val renderer =
-        remember(paints, style, metrics, density) {
-            TerminalRenderer(paints, style, metrics, density)
+    val paints =
+        remember(style.fontSize, style.localeList, density, typefaces) {
+            TextPaints(style, density, typefaces)
         }
+    val metrics = remember(paints) { CellMetrics.measure(paints) }
+    val renderer = remember(paints, metrics, density) { TerminalRenderer(paints, metrics, density) }
     return remember(metrics, renderer) { TerminalRendering(metrics, renderer) }
 }
 

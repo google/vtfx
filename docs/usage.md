@@ -41,7 +41,8 @@ class TerminalViewModel(application: Application) : AndroidViewModel(application
 - The kitty graphics protocol is on by default, with 32 MiB for the decoded pixels of the images (`TerminalLimits.maxImageBytes`). Images are sent in the host output, so only direct data works, which is what programs send over SSH. Set `maxImageBytes` to 0 to turn the protocol off (section 9 of [emulation.md](design/emulation.md)).
 - The policy for requests with external effects can be changed with `GatePolicy`. The default is the safe side (OSC 52 reads and writes are denied, writes are limited in length when allowed, and the URLs that can be opened are http and https; sections 4 and 5 of [gate-policy.md](design/gate-policy.md)). To relax it, the app specifies it explicitly: for example, `GatePolicy(allowClipboardWrite = true)` lets remote copy in tmux and vim set the clipboard.
 - Match the width of East Asian Ambiguous (`ambiguousWidth`) with the host's setting (vim's `ambiwidth` and so on) (section 7 of [emulation.md](design/emulation.md)). Private use characters, such as the icons of Nerd Fonts, are one cell wide with either setting, as the hosts' `wcwidth()` counts them; vim with `ambiwidth=double` needs `setcellwidths()` to count them so.
-- The constructor arguments (`ambiguousWidth`, `limits`, `policy`, `clipboard`, `urlOpener`, `listener`) cannot be changed later. When the user changes the width, the number of scrollback lines, or permission for OSC 52 in a settings screen, create a new session. The screen and scrollback are not carried over, so applying it from the next connection is natural.
+- Pass the initial `colors` (`TerminalColorScheme`, default `TerminalColorScheme.Dark`) and `cursorStyle` (`CursorStyle`, default `CursorStyle.Default`) to the `TerminalSession` constructor so that the first frame and early host queries (such as vim or fish sending OSC 11 or DECRQSS at startup) use them right away. Update `session.colors` and `session.cursorStyle` later when the user switches themes or cursor preferences; on the main thread, set them outside composition (for example, in `SideEffect`, `LaunchedEffect`, or a `ViewModel`). In Compose, you can build a scheme from Compose `Color` values with the `TerminalColorScheme(foreground, background, cursor, palette, cursorText)` factory in `vtfx-compose` (all colors must be opaque; `cursorText` defaults to `Color.Unspecified`, which draws text under a block cursor in the effective background color).
+- The other constructor arguments (`ambiguousWidth`, `limits`, `policy`, `clipboard`, `urlOpener`, `listener`) cannot be changed later. When the user changes the width, the number of scrollback lines, or permission for OSC 52 in a settings screen, create a new session. The screen and scrollback are not carried over, so applying it from the next connection is natural.
 - The session lives longer than the `Activity`, so do not refer to the `Activity` or `View`s from `listener`. Copy notifications into the `ViewModel`'s state, and have the UI read it (e.g. `SampleViewModel` in `vtfx-sample`).
 
 ## 3. Passing host output
@@ -69,7 +70,31 @@ Terminal(
 - A tap shows the keyboard, except where the host asks for mouse reports (vim's `mouse=a`, tmux with its mouse on): there a tap is a click for the host, and the keyboard stays as it is, so that taps on the host's panes and buttons do not bring it up over the terminal; show it with `TerminalState.showKeyboard()`, from a button of the app (below). A vertical swipe scrolls back through scrollback, and a flick goes on scrolling after the finger is lifted, until a touch stops it. A pinch zooms into a part of the terminal, up to 4 times, without changing its columns and rows, so the host is not resized; one finger then moves the zoomed part, and typing brings the cursor into view. Zooming is always on; `TerminalState.zoom` tells the zoom, and `resetZoom()` shows the whole terminal again (section 16 of [compose-input.md](design/compose-input.md)). A touchpad zooms with its pinch and with Ctrl+wheel, and its two-finger swipe moves the zoomed part and flicks as a finger does. To make the text larger for good, change `TerminalStyle.fontSize`. A long press selects and shows a menu with Copy, Paste, and Select all, and handles that move the ends of the selection, with the platform's loupe over the finger while it selects; the handles take the color of `LocalTextSelectionColors`, which a Material theme sets (sections 2, 4, and 14 of [compose-input.md](design/compose-input.md)).
 - With a mouse (Chromebooks, DeX, tablets with a mouse): the wheel scrolls; a drag selects, a double click selects a word, a triple click a line, and Shift+click extends the selection; a right click shows the same menu, or calls `onContextClick` if the app passes it, with a `TerminalContextClick` holding the position of the click (`click.position`), for its own menu. When the host asks for mouse reports (vim's `mouse=a`, tmux, htop), clicks, the wheel, and motion go to the host instead; Ctrl+click on a link still opens it; holding Shift gives the mouse back to the terminal, as in xterm, and so does scrolling back: while the display shows the scrollback, the mouse and touches are the terminal's, until the display is back at the bottom (section 3 of [compose-input.md](design/compose-input.md)).
 - To move focus to the terminal from the app, add `Modifier.focusRequester(requester)` to the `modifier` of `Terminal` and call `requester.requestFocus()`. Input from a physical keyboard then reaches the terminal. To show the software keyboard from the app's own button, call `TerminalState.showKeyboard()`, which also focuses the terminal, as a tap does; `hideKeyboard()` hides it and leaves the terminal focused. vtfx does not tell whether the keyboard shows: a button that toggles it reads the IME's window insets, such as `WindowInsets.isImeVisible` (section 5 of [compose-input.md](design/compose-input.md)).
-- The appearance is changed with `TerminalStyle` (colors, font, the locale for Han glyphs, cursor shape, and `padding`). `padding` is space between the edges of `Terminal` and the grid, drawn in the terminal's background color; `start` and `end` follow the layout direction, and the columns and rows fit inside it. Use it rather than `Modifier.padding`, which would leave the space in the colors behind `Terminal`. `TerminalColors.cursorText` sets the color of the text under a block cursor; by default it is the background color.
+- The display appearance is changed with `TerminalStyle` (font, `fontSize`, the locale for Han glyphs, `padding`, `backgroundOpacity`, and highlight colors); colors (`TerminalColorScheme`) and default cursor style (`CursorStyle`) belong to `TerminalSession`. `padding` is space between the edges of `Terminal` and the grid, drawn in the terminal's default background color (with `backgroundOpacity`); `start` and `end` follow the layout direction, and the columns and rows fit inside it. Use it rather than `Modifier.padding`, which would leave the space in the colors behind `Terminal`. `TerminalColorScheme.cursorText` sets the color of the text under a focused block cursor; `null` (the default) uses the effective background color.
+- The `vtfx-core` `TerminalColorScheme` constructor takes opaque `0xRRGGBB` `Int`s (`0x000000..0xFFFFFF`) and rejects ARGB values. Apps that store colors as Android `@ColorInt` (`0xAARRGGBB`) ints can build the scheme with the `vtfx-compose` `TerminalColorScheme(...)` factory via `Color(argb)` (which validates opacity and converts non-sRGB color spaces to sRGB).
+- When settings load asynchronously (for example from DataStore), create `TerminalSession` with a fallback scheme and set `session.colors` (and `session.cursorStyle`) from the loaded settings before connecting the host (before feeding output), so early OSC 10/11/12/4 and cursor queries see the real scheme.
+- To switch the session's color scheme from Compose state (or together with `TerminalStyle.backgroundOpacity` in one frame without mixing old and new states), update `session.colors` in a `SideEffect`:
+
+```kotlin
+SideEffect {
+    viewModel.session.colors = if (dark) TerminalColorScheme.Dark else TerminalColorScheme.Light
+}
+Box {
+    Image(
+        painterResource(R.drawable.wallpaper),
+        contentDescription = null,
+        modifier = Modifier.matchParentSize(),
+        contentScale = ContentScale.Crop,
+    )
+    Terminal(
+        viewModel.session,
+        Modifier.fillMaxSize(),
+        style = TerminalStyle(backgroundOpacity = 0.7f),
+    )
+}
+```
+
+- `backgroundOpacity` (0..1, default 1) applies only to default-background areas (default cells and `padding`, including when the host sets OSC 11 or turns on reverse video DECSCNM). Text, explicit SGR cell backgrounds, inverse cells, IME composing cells, and the cursor stay opaque.
 - Underline styles (SGR 4:1 to 4:5: single, double, curly, dotted, dashed), underline colors (SGR 58), and overline (SGR 53) are drawn. A program that reads the screen without the UI gets the underline color from `LineSnapshot.underlineColorAt` (section 8 of [emulation.md](design/emulation.md)).
 
 ### Selection and copying
@@ -119,7 +144,7 @@ IconButton(onClick = { state.findNext() }) { /* Down */ }
 - The search starts from the bottom and keeps the current match while the text still matches it. `findPrevious()` moves up and `findNext()` down, going round at the ends; each scrolls the terminal to the current match.
 - The text is matched as it is (no regular expressions), within a line, through the rows that autowrap joins. Concealed text is not matched, and only the newest 1,000 matches are kept.
 - The search follows the output and stays until `clearSearch()` or empty text. `searchResult` is Compose state.
-- The highlight colors are `TerminalColors.searchMatch` and `searchCurrentMatch`.
+- The highlight colors are `TerminalStyle.searchMatchColor` and `searchCurrentMatchColor` (and `selectionColor` for selected text).
 - Keys such as Ctrl+Shift+F, Enter, and Shift+Enter are the app's: handle them with `onPreImeKeyEvent` and the search field.
 
 ### Scrolling
@@ -247,7 +272,7 @@ TerminalPreview(snapshot, style = candidateStyle)
 
 - `TerminalPreview` uses the same renderer as `Terminal`, takes no focus or touches (taps pass through to a clickable parent row), and never resizes a session.
 - Where constraints leave the size free, it sizes itself to `snapshot.columns` × `snapshot.rows` cells plus `style.padding`; content beyond smaller bounds is clipped.
-- The cursor follows `snapshot` in the focused look without blinking (`style.cursorShape` and `style.cursorBlinking` are ignored). Hide it by feeding `\u001b[?25l`, or pick a shape with DECSCUSR such as `\u001b[6 q`.
+- The cursor follows `snapshot` in the focused look without blinking. Hide it by feeding `\u001b[?25l`, or pick a shape with `TerminalSession`'s `cursorStyle` or DECSCUSR such as `\u001b[6 q`.
 - It exposes one non-sensitive semantics node with the visible text. When previewing a snapshot that may show secrets (such as one from a live session), add `Modifier.semantics { isSensitiveData = true }` to `modifier`, or replace the semantics with `Modifier.clearAndSetSemantics`.
 
 ## 5. Extra key bar
@@ -293,6 +318,14 @@ assertEquals("ls\r", sent.toString())
 - There are no timers and no thread assumptions, so tests can be written synchronously. Listeners are also called within the call.
 - There is no display, so change the size with `resize(columns, rows)`. `onResize` is called on the first `resize`, even if the size is unchanged, and then when the size, or the size of a cell in pixels, changes. To answer the host's queries for pixel sizes and to size images without a size in cells, also give the size of a cell in pixels (`resize(columns, rows, cellWidthPixels, cellHeightPixels)`); see the KDoc of `resize`.
 - Lines that scrolled off the screen can be read with `session.snapshot(scrollOffset)`. The number of lines that can be scrolled back is `session.scrollbackSize` (0 on the alternate screen).
+- Headless sessions answer color queries (OSC 4, 10, 11, and 12) and cursor style queries (DECRQSS ` q`, DECRQM 12) immediately from their `colors` and `cursorStyle` (overridden by any host OSC/DECSCUSR/mode 12 settings):
+
+```kotlin
+val sent = ByteArrayOutputStream()
+val session = TerminalSession(connection = { sent.write(it) }, colors = TerminalColorScheme.Light)
+session.feed("\u001b]11;?\u001b\\".toByteArray())
+// sent contains "\u001b]11;rgb:ffff/ffff/ffff\u001b\\"
+```
 - Send keys and text with `sendKey`, `sendText`, and `paste`.
 
 ## 9. Related documents

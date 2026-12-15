@@ -1,28 +1,3 @@
-public final class com/google/vtfx/compose/TerminalColors {
-	public static final field $stable I
-	public static final field Companion Lcom/google/vtfx/compose/TerminalColors$Companion;
-	public synthetic fun <init> (JJJLjava/util/List;JJJJILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public synthetic fun <init> (JJJLjava/util/List;JJJJLkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public final fun copy-4gV7qlU (JJJLjava/util/List;JJJJ)Lcom/google/vtfx/compose/TerminalColors;
-	public static synthetic fun copy-4gV7qlU$default (Lcom/google/vtfx/compose/TerminalColors;JJJLjava/util/List;JJJJILjava/lang/Object;)Lcom/google/vtfx/compose/TerminalColors;
-	public fun equals (Ljava/lang/Object;)Z
-	public final fun getBackground-0d7_KjU ()J
-	public final fun getCursor-0d7_KjU ()J
-	public final fun getCursorText-0d7_KjU ()J
-	public final fun getForeground-0d7_KjU ()J
-	public final fun getPalette ()Ljava/util/List;
-	public final fun getSearchCurrentMatch-0d7_KjU ()J
-	public final fun getSearchMatch-0d7_KjU ()J
-	public final fun getSelection-0d7_KjU ()J
-	public fun hashCode ()I
-	public fun toString ()Ljava/lang/String;
-}
-
-public final class com/google/vtfx/compose/TerminalColors$Companion {
-	public final fun getDark ()Lcom/google/vtfx/compose/TerminalColors;
-	public final fun getLight ()Lcom/google/vtfx/compose/TerminalColors;
-}
-
 public final class com/google/vtfx/compose/TerminalContextClick {
 	public static final field $stable I
 	public fun equals (Ljava/lang/Object;)Z
@@ -155,19 +130,25 @@ public final class com/google/vtfx/compose/TerminalStateKt {
 public final class com/google/vtfx/compose/TerminalStyle {
 	public static final field $stable I
 	public fun <init> ()V
-	public synthetic fun <init> (Lcom/google/vtfx/compose/TerminalColors;Lcom/google/vtfx/compose/TerminalFont;JLandroidx/compose/ui/text/intl/LocaleList;Lcom/google/vtfx/core/CursorShape;ZLandroidx/compose/foundation/layout/PaddingValues;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public synthetic fun <init> (Lcom/google/vtfx/compose/TerminalColors;Lcom/google/vtfx/compose/TerminalFont;JLandroidx/compose/ui/text/intl/LocaleList;Lcom/google/vtfx/core/CursorShape;ZLandroidx/compose/foundation/layout/PaddingValues;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public final fun copy-vHmCa5Y (Lcom/google/vtfx/compose/TerminalColors;Lcom/google/vtfx/compose/TerminalFont;JLandroidx/compose/ui/text/intl/LocaleList;Lcom/google/vtfx/core/CursorShape;ZLandroidx/compose/foundation/layout/PaddingValues;)Lcom/google/vtfx/compose/TerminalStyle;
-	public static synthetic fun copy-vHmCa5Y$default (Lcom/google/vtfx/compose/TerminalStyle;Lcom/google/vtfx/compose/TerminalColors;Lcom/google/vtfx/compose/TerminalFont;JLandroidx/compose/ui/text/intl/LocaleList;Lcom/google/vtfx/core/CursorShape;ZLandroidx/compose/foundation/layout/PaddingValues;ILjava/lang/Object;)Lcom/google/vtfx/compose/TerminalStyle;
+	public synthetic fun <init> (Lcom/google/vtfx/compose/TerminalFont;JLandroidx/compose/ui/text/intl/LocaleList;Landroidx/compose/foundation/layout/PaddingValues;FJJJILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Lcom/google/vtfx/compose/TerminalFont;JLandroidx/compose/ui/text/intl/LocaleList;Landroidx/compose/foundation/layout/PaddingValues;FJJJLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun copy-iC0CpUE (Lcom/google/vtfx/compose/TerminalFont;JLandroidx/compose/ui/text/intl/LocaleList;Landroidx/compose/foundation/layout/PaddingValues;FJJJ)Lcom/google/vtfx/compose/TerminalStyle;
+	public static synthetic fun copy-iC0CpUE$default (Lcom/google/vtfx/compose/TerminalStyle;Lcom/google/vtfx/compose/TerminalFont;JLandroidx/compose/ui/text/intl/LocaleList;Landroidx/compose/foundation/layout/PaddingValues;FJJJILjava/lang/Object;)Lcom/google/vtfx/compose/TerminalStyle;
 	public fun equals (Ljava/lang/Object;)Z
-	public final fun getColors ()Lcom/google/vtfx/compose/TerminalColors;
-	public final fun getCursorBlinking ()Z
-	public final fun getCursorShape ()Lcom/google/vtfx/core/CursorShape;
+	public final fun getBackgroundOpacity ()F
 	public final fun getFont ()Lcom/google/vtfx/compose/TerminalFont;
 	public final fun getFontSize-XSAIIZE ()J
 	public final fun getLocaleList ()Landroidx/compose/ui/text/intl/LocaleList;
 	public final fun getPadding ()Landroidx/compose/foundation/layout/PaddingValues;
+	public final fun getSearchCurrentMatchColor-0d7_KjU ()J
+	public final fun getSearchMatchColor-0d7_KjU ()J
+	public final fun getSelectionColor-0d7_KjU ()J
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/google/vtfx/compose/TerminalStyleKt {
+	public static final fun TerminalColorScheme--rNnOJ0 (JJJLjava/util/List;J)Lcom/google/vtfx/core/TerminalColorScheme;
+	public static synthetic fun TerminalColorScheme--rNnOJ0$default (JJJLjava/util/List;JILjava/lang/Object;)Lcom/google/vtfx/core/TerminalColorScheme;
 }
 

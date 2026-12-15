@@ -19,15 +19,26 @@ package com.google.vtfx.compose
 import android.content.Context
 import android.graphics.Typeface
 import android.os.Looper
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.colorspace.ColorSpaces
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalFontFamilyResolver
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.text.font.AndroidFont
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontListFontFamily
@@ -43,18 +54,23 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.google.vtfx.core.CursorShape
+import com.google.vtfx.core.CursorStyle
+import com.google.vtfx.core.TerminalColorScheme
 import com.google.vtfx.font.gate.FontLimits
 import com.google.vtfx.font.gate.SanitizedFamily
 import com.google.vtfx.font.gate.SanitizedFont
 import com.google.vtfx.session.TerminalSession
 import com.google.vtfx.session.TerminalSessionListener
 import java.time.Duration
+import kotlin.math.abs
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotSame
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -113,6 +129,28 @@ class TerminalStyleTest {
     }
 
     @Test
+    fun backgroundOpacityOutsideZeroToOneIsRejected() {
+        for (bad in
+            listOf(-0.01f, 1.01f, Float.NaN, Float.POSITIVE_INFINITY, Float.NEGATIVE_INFINITY)) {
+            assertThrows(IllegalArgumentException::class.java) {
+                val unused = TerminalStyle(backgroundOpacity = bad)
+            }
+            assertThrows(IllegalArgumentException::class.java) {
+                val unused = TerminalStyle().copy(backgroundOpacity = bad)
+            }
+        }
+        assertEquals(0f, TerminalStyle(backgroundOpacity = 0f).backgroundOpacity)
+        assertEquals(0.5f, TerminalStyle(backgroundOpacity = 0.5f).backgroundOpacity)
+        assertEquals(1f, TerminalStyle(backgroundOpacity = 1f).backgroundOpacity)
+        val posZero = TerminalStyle(backgroundOpacity = 0f)
+        val negZero = TerminalStyle(backgroundOpacity = -0.0f)
+        assertEquals(posZero, negZero)
+        assertEquals(posZero.hashCode(), negZero.hashCode())
+        assertEquals(posZero.toString(), negZero.toString())
+        assertEquals(0, negZero.backgroundOpacity.toRawBits())
+    }
+
+    @Test
     fun stylesWithTheSameValuesAreEqual() {
         // Terminal keys its paints and cell size by the style, so that a style made again in each
         // composition must not make them again.
@@ -120,8 +158,8 @@ class TerminalStyleTest {
         assertEquals(TerminalStyle().hashCode(), TerminalStyle().hashCode())
         assertNotEquals(TerminalStyle(), TerminalStyle(fontSize = 16.sp))
         assertEquals(
-            TerminalStyle(fontSize = 16.sp, cursorBlinking = true),
-            TerminalStyle(cursorBlinking = true).copy(fontSize = 16.sp),
+            TerminalStyle(fontSize = 16.sp, backgroundOpacity = 0.7f),
+            TerminalStyle(backgroundOpacity = 0.7f).copy(fontSize = 16.sp),
         )
         assertEquals(
             TerminalStyle(padding = PaddingValues(start = 4.dp, top = 2.dp)),
@@ -133,78 +171,124 @@ class TerminalStyleTest {
             TerminalStyle().copy(localeList = LocaleList("ja")),
         )
         assertNotEquals(TerminalStyle(), TerminalStyle(localeList = LocaleList("ja")))
-    }
-
-    @Test
-    fun colorsWithTheSameValuesAreEqualAndKeepTheirPalette() {
-        val palette = TerminalColors.Dark.palette.toMutableList()
-        val colors =
-            TerminalColors(
-                Color.White,
-                Color.Black,
-                Color.White,
-                palette,
-                Color.Blue,
-                Color.Yellow,
-                Color.Red,
+        val withHighlights =
+            TerminalStyle(
+                selectionColor = Color.Blue,
+                searchMatchColor = Color.Red,
+                searchCurrentMatchColor = Color.Green,
             )
+        assertNotEquals(TerminalStyle(), withHighlights)
         assertEquals(
-            TerminalColors(
-                Color.White,
-                Color.Black,
-                Color.White,
-                palette.toList(),
-                Color.Blue,
-                Color.Yellow,
-                Color.Red,
-            ),
-            colors,
+            TerminalStyle()
+                .copy(
+                    selectionColor = Color.Blue,
+                    searchMatchColor = Color.Red,
+                    searchCurrentMatchColor = Color.Green,
+                ),
+            withHighlights,
         )
-        assertNotEquals(TerminalColors.Dark, TerminalColors.Light)
-        assertEquals(
-            TerminalColors.Dark,
-            TerminalColors.Light.copy(
-                foreground = TerminalColors.Dark.foreground,
-                background = TerminalColors.Dark.background,
-                cursor = TerminalColors.Dark.cursor,
-            ),
-        )
-        // The colors are immutable, also when the palette given was not.
-        palette[0] = Color.Red
-        assertNotEquals(Color.Red, colors.palette[0])
-        // The cursor's text color is part of the value too.
-        val withCursorText = TerminalColors.Dark.copy(cursorText = Color.Red)
-        assertNotEquals(TerminalColors.Dark, withCursorText)
-        assertEquals(TerminalColors.Dark.copy(cursorText = Color.Red), withCursorText)
-        assertEquals(
-            TerminalColors.Dark.copy(cursorText = Color.Red).hashCode(),
-            withCursorText.hashCode(),
-        )
-        assertEquals(Color.Unspecified, TerminalColors.Dark.cursorText)
     }
 
     @Test
-    fun theSearchColorsArePartOfTheValue() {
-        val withSearchColors =
-            TerminalColors.Dark.copy(searchMatch = Color.Red, searchCurrentMatch = Color.Green)
+    fun composeColorSchemeFactoryValidatesAndConvertsColors() {
+        val opaquePalette =
+            List(16) { Color(0xFF000000.toInt() or TerminalColorScheme.Dark.palette[it]) }
+        val scheme =
+            TerminalColorScheme(
+                foreground = Color(0xFFE5E5E5),
+                background = Color(0xFF000000),
+                cursor = Color(0xFFE5E5E5),
+                palette = opaquePalette,
+            )
+        assertEquals(TerminalColorScheme.Dark, scheme)
+        assertNull(scheme.cursorText)
 
-        assertNotEquals(TerminalColors.Dark, withSearchColors)
-        assertEquals(
-            TerminalColors.Dark.copy(searchMatch = Color.Red, searchCurrentMatch = Color.Green),
-            withSearchColors,
-        )
+        val withCursorText =
+            TerminalColorScheme(
+                foreground = Color.White,
+                background = Color.Black,
+                cursor = Color.Yellow,
+                palette = opaquePalette,
+                cursorText = Color.Blue,
+            )
+        assertEquals(0x0000FF, withCursorText.cursorText)
+
+        // Non-sRGB colors (Display P3) are converted to sRGB, not read as raw components.
+        val p3Color = Color(0.5f, 0.25f, 0.75f, 1f, ColorSpaces.DisplayP3)
+        val p3Scheme =
+            TerminalColorScheme(
+                foreground = p3Color,
+                background = Color.Black,
+                cursor = Color.White,
+                palette = opaquePalette,
+            )
+        assertNotEquals(0x8040BF, p3Scheme.foreground)
+        assertEquals(0x893BC6, p3Scheme.foreground)
+
+        // Color.Unspecified is rejected everywhere except cursorText.
+        assertThrows(IllegalArgumentException::class.java) {
+            val unused =
+                TerminalColorScheme(Color.Unspecified, Color.Black, Color.White, opaquePalette)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            val unused =
+                TerminalColorScheme(Color.White, Color.Unspecified, Color.White, opaquePalette)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            val unused =
+                TerminalColorScheme(Color.White, Color.Black, Color.Unspecified, opaquePalette)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            val unused =
+                TerminalColorScheme(
+                    Color.White,
+                    Color.Black,
+                    Color.White,
+                    opaquePalette.toMutableList().apply { this[5] = Color.Unspecified },
+                )
+        }
+
+        // Translucent colors are rejected everywhere, including cursorText.
+        val translucent = Color(0x80112233)
+        assertThrows(IllegalArgumentException::class.java) {
+            val unused = TerminalColorScheme(translucent, Color.Black, Color.White, opaquePalette)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            val unused = TerminalColorScheme(Color.White, translucent, Color.White, opaquePalette)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            val unused = TerminalColorScheme(Color.White, Color.Black, translucent, opaquePalette)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            val unused =
+                TerminalColorScheme(
+                    Color.White,
+                    Color.Black,
+                    Color.White,
+                    opaquePalette.toMutableList().apply { this[2] = translucent },
+                )
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            val unused =
+                TerminalColorScheme(
+                    Color.White,
+                    Color.Black,
+                    Color.White,
+                    opaquePalette,
+                    cursorText = translucent,
+                )
+        }
     }
 
     @Test
     fun cursorStyleIsTheAppsUntilTheHostSetsOne() {
-        var style by
-            mutableStateOf(TerminalStyle(cursorShape = CursorShape.Bar, cursorBlinking = true))
-        composeRule.setContent { Terminal(session, Modifier.size(300.dp, 200.dp), style = style) }
+        session.cursorStyle = CursorStyle(CursorShape.Bar, blinking = true)
+        composeRule.setContent { Terminal(session, Modifier.size(300.dp, 200.dp)) }
         composeRule.waitForIdle()
         assertEquals(Pair(CursorShape.Bar, true), cursorStyle())
 
         session.feed("\u001b[4 q".toByteArray())
-        style = TerminalStyle(cursorShape = CursorShape.Block)
+        session.cursorStyle = CursorStyle(CursorShape.Block, blinking = false)
         composeRule.waitForIdle()
         assertEquals(Pair(CursorShape.Underline, false), cursorStyle())
 
@@ -214,22 +298,138 @@ class TerminalStyleTest {
     }
 
     @Test
-    fun colorQueriesReportTheColorsOfTheStyle() {
+    fun colorQueriesReportTheColorsOfTheSession() {
         val sent = StringBuilder()
-        val replying = TerminalSession({ sent.append(String(it, Charsets.UTF_8)) })
-        composeRule.setContent {
-            Terminal(
-                replying,
-                Modifier.size(300.dp, 200.dp),
-                style = TerminalStyle(colors = TerminalColors.Light),
+        val replying =
+            TerminalSession(
+                { sent.append(String(it, Charsets.UTF_8)) },
+                colors = TerminalColorScheme.Light,
             )
-        }
-        composeRule.waitForIdle()
         replying.feed("\u001b]11;?\u0007\u001b]4;9;?\u0007\u001b]4;196;?\u0007".toByteArray())
         assertEquals(
             "\u001b]11;rgb:ffff/ffff/ffff\u001b\\\u001b]4;9;rgb:ffff/0000/0000\u001b\\" +
                 "\u001b]4;196;rgb:ffff/0000/0000\u001b\\",
             sent.toString(),
+        )
+    }
+
+    @Test
+    fun changingSessionColorsRedrawsWithoutMovingPanSelectionOrSearch() {
+        val display = TerminalDisplay(session)
+        val state = TerminalState()
+        composeRule.setContent { Terminal(display, Modifier.size(300.dp, 200.dp), state = state) }
+        composeRule.waitForIdle()
+        // Populate scrollback, hide cursor so pixels are predictable, and put cursor at top-left.
+        session.feed("\u001b[?25l".toByteArray())
+        for (i in 1..40) session.feed("line $i\r\n".toByteArray())
+        session.feed("\u001b[1;1H".toByteArray())
+        composeRule.waitForIdle()
+
+        // Zoom in on top-left and arm cursor-following via user input while cursor is at (0, 0),
+        // then scroll back so the cursor is below the zoomed viewport while pan stays at (0, 0).
+        // Calling invalidate() instead of onAppearanceChanged()'s lightweight redraw would call
+        // revealCursor() and move pan away from Offset.Zero.
+        composeRule.runOnIdle { display.zoomBy(2f, Offset.Zero, Offset.Zero) }
+        session.sendText("a")
+        composeRule.waitForIdle()
+        composeRule.runOnIdle {
+            state.search("line", ignoreCase = false)
+            display.scrollBy(8)
+            display.selection =
+                TerminalSelection.onDisplay(display.displaySnapshot(), Cell(0, 0), Cell(3, 0))
+        }
+        composeRule.waitForIdle()
+
+        val panBefore = display.pan
+        val scrollBefore = display.scrollOffset
+        val selectionBefore = display.selection
+        val searchBefore = state.searchResult
+        val topBefore = display.displaySnapshot().line(0).text()
+        assertTrue(display.zoom > 1f)
+        assertEquals(Offset.Zero, panBefore)
+        assertEquals(8, scrollBefore)
+        assertTrue(selectionBefore != null)
+        assertEquals(40, searchBefore?.matchCount)
+
+        session.colors = TerminalColorScheme.Light
+        composeRule.waitForIdle()
+
+        assertEquals(panBefore, display.pan)
+        assertEquals(scrollBefore, display.scrollOffset)
+        assertEquals(selectionBefore, display.selection)
+        assertEquals(searchBefore, state.searchResult)
+        assertEquals(topBefore, display.displaySnapshot().line(0).text())
+        val bitmap = composeRule.onRoot().captureToImage().asAndroidBitmap()
+        // The bottom-right corner is blank and must have redrawn in Light's white background.
+        assertEquals(0xFFFFFFFF.toInt(), bitmap.getPixel(bitmap.width - 5, bitmap.height - 5))
+    }
+
+    @Test
+    fun changingOpacityOrHighlightColorsKeepsTerminalRenderer() {
+        var style by mutableStateOf(TerminalStyle(backgroundOpacity = 1f))
+        var renderer: TerminalRenderer? = null
+        composeRule.setContent { renderer = rememberTerminalRendering(style).renderer }
+        composeRule.waitForIdle()
+        val initial = renderer!!
+
+        style =
+            style.copy(
+                backgroundOpacity = 0.5f,
+                selectionColor = Color.Blue,
+                searchMatchColor = Color.Red,
+                searchCurrentMatchColor = Color.Green,
+            )
+        composeRule.waitForIdle()
+        assertSame(initial, renderer)
+    }
+
+    @Test
+    fun changingOpacityAndSessionColorsTogetherInSideEffectRendersBothStates() {
+        val redScheme = TerminalColorScheme.Dark.copy(background = 0xFF0000)
+        val blueScheme = TerminalColorScheme.Dark.copy(background = 0x0000FF)
+        val themed = TerminalSession({}, colors = redScheme)
+        themed.feed("\u001b[?25l".toByteArray())
+        var useBlue by mutableStateOf(false)
+
+        composeRule.mainClock.autoAdvance = false
+        composeRule.setContent {
+            val targetColors = if (useBlue) blueScheme else redScheme
+            val targetOpacity = if (useBlue) 1f else 0.5f
+            SideEffect { themed.colors = targetColors }
+            Box(Modifier.size(200.dp, 120.dp).background(Color.White)) {
+                Terminal(
+                    themed,
+                    Modifier.fillMaxSize(),
+                    style = TerminalStyle(backgroundOpacity = targetOpacity),
+                )
+            }
+        }
+        composeRule.mainClock.advanceTimeByFrame()
+
+        val initialBitmap = composeRule.onRoot().captureToImage().asAndroidBitmap()
+        val expectedInitial = Color(0x80FF0000).compositeOver(Color.White).toArgb()
+        assertColorNear(
+            expectedInitial,
+            initialBitmap.getPixel(initialBitmap.width / 2, initialBitmap.height / 2),
+        )
+
+        useBlue = true
+        composeRule.mainClock.advanceTimeByFrame()
+
+        val nextBitmap = composeRule.onRoot().captureToImage().asAndroidBitmap()
+        assertColorNear(
+            0xFF0000FF.toInt(),
+            nextBitmap.getPixel(nextBitmap.width / 2, nextBitmap.height / 2),
+        )
+    }
+
+    private fun assertColorNear(expected: Int, actual: Int) {
+        val dr = abs(((expected shr 16) and 0xFF) - ((actual shr 16) and 0xFF))
+        val dg = abs(((expected shr 8) and 0xFF) - ((actual shr 8) and 0xFF))
+        val db = abs((expected and 0xFF) - (actual and 0xFF))
+        assertTrue(
+            "expected #%08X, got #%08X".format(expected, actual),
+            dr <= 2 && dg <= 2 && db <= 2,
         )
     }
 

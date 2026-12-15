@@ -14,8 +14,6 @@
  * limitations under the License.
  */
 
-@file:OptIn(InternalVtfxApi::class)
-
 package com.google.vtfx.compose
 
 import androidx.compose.foundation.layout.PaddingValues
@@ -27,183 +25,67 @@ import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.google.vtfx.core.CursorShape
-import com.google.vtfx.core.InternalVtfxApi
 import com.google.vtfx.core.TerminalColorScheme
 
+/** Translucent blue, which shows on both dark and light backgrounds. */
+private val DefaultSelectionColor = Color(0x664D90FE)
+
+/** Translucent yellow and orange, which show on both dark and light backgrounds. */
+private val DefaultSearchMatchColor = Color(0x66FFD600)
+private val DefaultSearchCurrentMatchColor = Color(0xAAFF8F00)
+
 /**
- * The colors of a terminal. [palette][TerminalColors.palette] has the 16 ANSI colors; colors 16 to
- * 255 are the xterm color cube and gray ramp. Immutable, and equal to colors with the same values.
+ * Creates a [TerminalColorScheme] from Jetpack Compose [Color] values.
  *
- * @throws IllegalArgumentException if [palette][TerminalColors.palette] does not have 16 colors.
+ * Every color must be opaque (`alpha == 1f`) and specified; non-sRGB colors (such as Display P3)
+ * are converted to sRGB. [cursorText] may be [Color.Unspecified] (the default), which maps to
+ * `null` so text under a focused block cursor is drawn in the effective background color.
+ *
+ * @param foreground The default foreground color (opaque, specified).
+ * @param background The default background color (opaque, specified).
+ * @param cursor The cursor color (opaque, specified).
+ * @param palette The 16 ANSI colors, 0 to 15 (each opaque and specified).
+ * @param cursorText The color of text under a focused block cursor (opaque), or [Color.Unspecified]
+ *   to draw it in the effective background color.
+ * @throws IllegalArgumentException if any color is translucent, if a color other than [cursorText]
+ *   is [Color.Unspecified], or if [palette] does not have 16 colors.
  */
-@Immutable
-public class TerminalColors(
-    /** The default color of text. */
-    public val foreground: Color,
-    /** The default color behind text. */
-    public val background: Color,
-    /**
-     * The color of the cursor. Text under a block cursor is drawn in
-     * [cursorText][TerminalColors.cursorText].
-     */
-    public val cursor: Color,
+public fun TerminalColorScheme(
+    foreground: Color,
+    background: Color,
+    cursor: Color,
     palette: List<Color>,
-    /** Drawn over selected text. Translucent, so that the text shows through. */
-    public val selection: Color,
-    /**
-     * Drawn over the matches of a search ([TerminalState.search]), under the selection.
-     * Translucent, so that the text shows through.
-     */
-    public val searchMatch: Color,
-    /**
-     * Drawn over the current match of a search instead of
-     * [searchMatch][TerminalColors.searchMatch]. Translucent, so that the text shows through.
-     */
-    public val searchCurrentMatch: Color,
-    /**
-     * The color of the text under a focused block cursor. [Color.Unspecified], the default, draws
-     * it in [background][TerminalColors.background], so that the cell looks inverted.
-     */
-    public val cursorText: Color = Color.Unspecified,
-) {
-    /** The 16 ANSI colors, 0 to 15. A copy of the list given. */
-    public val palette: List<Color> = palette.toList()
+    cursorText: Color = Color.Unspecified,
+): TerminalColorScheme =
+    TerminalColorScheme(
+        foreground = opaqueSrgb("foreground", foreground),
+        background = opaqueSrgb("background", background),
+        cursor = opaqueSrgb("cursor", cursor),
+        palette = palette.mapIndexed { index, color -> opaqueSrgb("palette[$index]", color) },
+        cursorText = if (cursorText.isUnspecified) null else opaqueSrgb("cursorText", cursorText),
+    )
 
-    init {
-        require(this.palette.size == ANSI_COLORS) { "palette must have $ANSI_COLORS colors" }
-    }
-
-    /**
-     * Converts this style's colors to a core [TerminalColorScheme] for [TerminalSession.colors].
-     */
-    internal fun toColorScheme(): TerminalColorScheme =
-        TerminalColorScheme(
-            foreground = foreground.toArgb() and 0xFFFFFF,
-            background = background.toArgb() and 0xFFFFFF,
-            cursor = cursor.toArgb() and 0xFFFFFF,
-            palette = palette.map { it.toArgb() and 0xFFFFFF },
-            cursorText = if (cursorText.isUnspecified) null else cursorText.toArgb() and 0xFFFFFF,
-        )
-
-    /**
-     * Returns these colors with the given ones replaced.
-     *
-     * @throws IllegalArgumentException if [palette] does not have 16 colors.
-     */
-    public fun copy(
-        foreground: Color = this.foreground,
-        background: Color = this.background,
-        cursor: Color = this.cursor,
-        palette: List<Color> = this.palette,
-        selection: Color = this.selection,
-        searchMatch: Color = this.searchMatch,
-        searchCurrentMatch: Color = this.searchCurrentMatch,
-        cursorText: Color = this.cursorText,
-    ): TerminalColors =
-        TerminalColors(
-            foreground,
-            background,
-            cursor,
-            palette,
-            selection,
-            searchMatch,
-            searchCurrentMatch,
-            cursorText,
-        )
-
-    override fun equals(other: Any?): Boolean =
-        other is TerminalColors &&
-            other.foreground == foreground &&
-            other.background == background &&
-            other.cursor == cursor &&
-            other.palette == palette &&
-            other.selection == selection &&
-            other.searchMatch == searchMatch &&
-            other.searchCurrentMatch == searchCurrentMatch &&
-            other.cursorText == cursorText
-
-    override fun hashCode(): Int =
-        listOf(
-                foreground,
-                background,
-                cursor,
-                palette,
-                selection,
-                searchMatch,
-                searchCurrentMatch,
-                cursorText,
-            )
-            .hashCode()
-
-    override fun toString(): String =
-        "TerminalColors(foreground=$foreground, background=$background, cursor=$cursor, " +
-            "palette=$palette, selection=$selection, searchMatch=$searchMatch, " +
-            "searchCurrentMatch=$searchCurrentMatch, cursorText=$cursorText)"
-
-    /** Returns the color of [index] of the 256 colors: the palette, then xterm's colors. */
-    internal fun indexed(index: Int): Color =
-        if (index < ANSI_COLORS) palette[index]
-        else Color(0xFF000000.toInt() or TerminalColorScheme.Dark.indexed(index))
-
-    public companion object {
-        private const val ANSI_COLORS = 16
-
-        /**
-         * Translucent blue, which shows on both dark and light backgrounds. Declared before [Dark]
-         * and [Light], which read it when the companion is initialized.
-         */
-        private val SELECTION = Color(0x664D90FE)
-
-        /** Translucent yellow and orange, which show on both dark and light backgrounds. */
-        private val SEARCH_MATCH = Color(0x66FFD600)
-        private val SEARCH_CURRENT_MATCH = Color(0xAAFF8F00)
-
-        /**
-         * Light text on a dark background. The colors may change in a minor version; for colors
-         * that stay the same, give [TerminalColors] of your own.
-         */
-        public val Dark: TerminalColors =
-            TerminalColors(
-                foreground = Color(0xFFE5E5E5),
-                background = Color(0xFF000000),
-                cursor = Color(0xFFE5E5E5),
-                palette = XTERM_PALETTE,
-                selection = SELECTION,
-                searchMatch = SEARCH_MATCH,
-                searchCurrentMatch = SEARCH_CURRENT_MATCH,
-            )
-
-        /**
-         * Dark text on a light background. The colors may change in a minor version; for colors
-         * that stay the same, give [TerminalColors] of your own.
-         */
-        public val Light: TerminalColors =
-            TerminalColors(
-                foreground = Color(0xFF000000),
-                background = Color(0xFFFFFFFF),
-                cursor = Color(0xFF000000),
-                palette = XTERM_PALETTE,
-                selection = SELECTION,
-                searchMatch = SEARCH_MATCH,
-                searchCurrentMatch = SEARCH_CURRENT_MATCH,
-            )
-
-        private val XTERM_PALETTE: List<Color>
-            get() = TerminalColorScheme.Dark.palette.map { Color(0xFF000000.toInt() or it) }
-    }
+private fun opaqueSrgb(name: String, color: Color): Int {
+    require(!color.isUnspecified) { "$name must not be Color.Unspecified" }
+    require(color.alpha == 1f) { "$name must be opaque (alpha == 1f): alpha=${color.alpha}" }
+    // Color.toArgb converts non-sRGB color spaces (e.g., Display P3) to sRGB.
+    return color.toArgb() and 0xFFFFFF
 }
 
+// Not a data class, so that properties can be added without breaking binary compatibility
+// (docs/decisions/0087). Display-only settings follow docs/decisions/0114.
 /**
- * The appearance of a terminal. Immutable, and equal to a style with the same values.
+ * The display appearance of a terminal: font, size, glyph locale, padding, background opacity, and
+ * highlight overlays. Colors and default cursor style belong to
+ * [com.google.vtfx.session.TerminalSession] (`colors` and `cursorStyle`). Immutable, and equal to a
+ * style with the same values.
  *
  * @throws IllegalArgumentException if [fontSize][TerminalStyle.fontSize] is not a finite, positive
- *   size in sp.
+ *   size in sp, or if [backgroundOpacity][TerminalStyle.backgroundOpacity] is not a finite value in
+ *   `0f..1f`.
  */
 @Immutable
 public class TerminalStyle(
-    /** The colors of text, background, and cursor. */
-    public val colors: TerminalColors = TerminalColors.Dark,
     /**
      * The font, which should be monospaced: the cell size is measured from it, and a font whose
      * ASCII characters do not all have the width of a cell is drawn one cell at a time
@@ -222,57 +104,99 @@ public class TerminalStyle(
      */
     public val localeList: LocaleList? = null,
     /**
-     * The shape of the cursor until the host sets one with DECSCUSR. The host's choice wins, and
-     * DECSCUSR 0 or a reset returns to this.
-     */
-    public val cursorShape: CursorShape = CursorShape.Block,
-    /** Whether the cursor blinks until the host sets the cursor style (DECSCUSR, mode 12). */
-    public val cursorBlinking: Boolean = false,
-    /**
      * The space between the edges of the terminal and its grid, drawn in the grid's default
-     * background color. Start and end follow the layout direction. The columns and rows fit in the
-     * space inside it.
+     * background color (with [backgroundOpacity]). Start and end follow the layout direction. The
+     * columns and rows fit in the space inside it.
      */
     public val padding: PaddingValues = PaddingValues(0.dp),
+    backgroundOpacity: Float = 1f,
+    /** Drawn over selected text. Translucent, so that the text shows through. */
+    public val selectionColor: Color = DefaultSelectionColor,
+    /**
+     * Drawn over the matches of a search ([TerminalState.search]), under the selection.
+     * Translucent, so that the text shows through.
+     */
+    public val searchMatchColor: Color = DefaultSearchMatchColor,
+    /**
+     * Drawn over the current match of a search instead of [searchMatchColor]. Translucent, so that
+     * the text shows through.
+     */
+    public val searchCurrentMatchColor: Color = DefaultSearchCurrentMatchColor,
 ) {
+    // Normalize -0.0f to +0.0f so equal TerminalStyle values produce identical hashCode() and
+    // toString() (Float(-0f) == Float(0f) while Float(-0f).hashCode() != Float(0f).hashCode()).
+    /**
+     * Opacity of default-background areas (cells without an SGR background color and [padding]), in
+     * `0f..1f`. Applies to host-set OSC 11 backgrounds and DECSCNM reverse-video surfaces as well.
+     * Text, explicit SGR cell backgrounds, inverse cells, IME composing cells, and the cursor are
+     * always drawn opaque.
+     */
+    public val backgroundOpacity: Float = if (backgroundOpacity == 0f) 0f else backgroundOpacity
+
     init {
         // A size of zero would make cells of no size, and the grid as many columns and rows as
         // the session allows; a unit other than sp cannot be converted to pixels.
         require(fontSize.isSp && fontSize.value.isFinite() && fontSize.value > 0f) {
             "fontSize must be a finite, positive size in sp: $fontSize"
         }
+        require(this.backgroundOpacity.isFinite() && this.backgroundOpacity in 0f..1f) {
+            "backgroundOpacity must be a finite value in 0f..1f: $backgroundOpacity"
+        }
     }
 
     /**
      * Returns this style with the given values replaced.
      *
-     * @throws IllegalArgumentException if [fontSize] is not a finite, positive size in sp.
+     * @throws IllegalArgumentException if [fontSize] is not a finite, positive size in sp, or if
+     *   [backgroundOpacity] is not a finite value in `0f..1f`.
      */
     public fun copy(
-        colors: TerminalColors = this.colors,
         font: TerminalFont = this.font,
         fontSize: TextUnit = this.fontSize,
         localeList: LocaleList? = this.localeList,
-        cursorShape: CursorShape = this.cursorShape,
-        cursorBlinking: Boolean = this.cursorBlinking,
         padding: PaddingValues = this.padding,
+        backgroundOpacity: Float = this.backgroundOpacity,
+        selectionColor: Color = this.selectionColor,
+        searchMatchColor: Color = this.searchMatchColor,
+        searchCurrentMatchColor: Color = this.searchCurrentMatchColor,
     ): TerminalStyle =
-        TerminalStyle(colors, font, fontSize, localeList, cursorShape, cursorBlinking, padding)
+        TerminalStyle(
+            font,
+            fontSize,
+            localeList,
+            padding,
+            backgroundOpacity,
+            selectionColor,
+            searchMatchColor,
+            searchCurrentMatchColor,
+        )
 
     override fun equals(other: Any?): Boolean =
         other is TerminalStyle &&
-            other.colors == colors &&
             other.font == font &&
             other.fontSize == fontSize &&
             other.localeList == localeList &&
-            other.cursorShape == cursorShape &&
-            other.cursorBlinking == cursorBlinking &&
-            other.padding == padding
+            other.padding == padding &&
+            other.backgroundOpacity == backgroundOpacity &&
+            other.selectionColor == selectionColor &&
+            other.searchMatchColor == searchMatchColor &&
+            other.searchCurrentMatchColor == searchCurrentMatchColor
 
     override fun hashCode(): Int =
-        listOf(colors, font, fontSize, localeList, cursorShape, cursorBlinking, padding).hashCode()
+        listOf(
+                font,
+                fontSize,
+                localeList,
+                padding,
+                backgroundOpacity,
+                selectionColor,
+                searchMatchColor,
+                searchCurrentMatchColor,
+            )
+            .hashCode()
 
     override fun toString(): String =
-        "TerminalStyle(colors=$colors, font=$font, fontSize=$fontSize, localeList=$localeList, " +
-            "cursorShape=$cursorShape, cursorBlinking=$cursorBlinking, padding=$padding)"
+        "TerminalStyle(font=$font, fontSize=$fontSize, localeList=$localeList, padding=$padding, " +
+            "backgroundOpacity=$backgroundOpacity, selectionColor=$selectionColor, " +
+            "searchMatchColor=$searchMatchColor, searchCurrentMatchColor=$searchCurrentMatchColor)"
 }

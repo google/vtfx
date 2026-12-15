@@ -187,7 +187,7 @@ The underline color, the drawing of underlines and overlines, and the cursor's t
 
 ### 8.3 The cursor's text color
 
-- `TerminalColors.cursorText` is the color of the text, and its decorations, under a focused block cursor. The default `Color.Unspecified` takes the default background color.
+- `TerminalColorScheme.cursorText` is the color of the text, and its decorations, under a focused block cursor. The default `null` (or `Color.Unspecified` in the Compose factory) takes the effective background color (opaque).
 - In reverse video (DECSCNM) it is ignored: the cursor takes the default foreground and the text the default background.
 - The host cannot set it (section 12); OSC 12 sets `cursor`, and its queries report it.
 
@@ -318,5 +318,5 @@ The host may set colors that win over the app's `TerminalColorScheme` on `Termin
 - A query (`?`) reports the color the host set before it, in the same OSC too, or else the session's `TerminalColorScheme` (resolved in `vtfx-core` under the session lock, including xterm's fixed colors 16 to 255; section 3 of [gate-policy.md](gate-policy.md)). Headless sessions therefore answer color queries without a display.
 - OSC 104 resets the indexed colors listed, separated by `;`, up to the first item that is not a number; without a list, every indexed color. OSC 110, 111, and 112 reset the default foreground, background, and cursor color, ignoring their arguments.
 - DECSTR and RIS reset the indexed colors, but not the default and cursor colors, as xterm's reset does.
-- The core keeps both layers: `TerminalColorScheme` (`TerminalSnapshot.defaultColors`) and `HostColors` (`@InternalVtfxApi`, exposed by `TerminalSnapshot.hostColors` and `TerminalSession.hostColors()`). The display draws the cells and the padding with them (`DisplayColors` in `vtfx-compose`): the indexed colors, the default colors, which reverse video (DECSCNM) swaps, and the cursor. The selection, the search matches, and the text under the cursor (section 8.3) are not set by the host.
+- The core keeps both layers: `TerminalColorScheme` (`TerminalSnapshot.defaultColors`) and `HostColors` (`@InternalVtfxApi`, exposed by `TerminalSnapshot.hostColors`). The display draws the cells and the padding with them (`DisplayColors` in `vtfx-compose`): the indexed colors, the default colors, which reverse video (DECSCNM) swaps, and the cursor. The selection, the search matches, and the text under the cursor (section 8.3) are not set by the host.
 - The state is a fixed 259 colors. A change makes the display draw every line again, as a change of the size or of reverse video does.

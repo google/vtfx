@@ -37,6 +37,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.google.vtfx.core.TerminalColorScheme
 import com.google.vtfx.session.TerminalSession
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -112,11 +113,12 @@ class TerminalAttributesDrawingTest {
     fun theUnderlineOfAHyperlinkIsDrawnAgainOverTheBlockCursor() {
         // A space with a hyperlink under the cursor: only its underline can have the color of the
         // text under the cursor.
-        val style =
-            TerminalStyle(
-                colors = TerminalColors.Dark.copy(cursor = CURSOR, cursorText = CURSOR_TEXT),
-                fontSize = 40.sp,
+        session.colors =
+            TerminalColorScheme.Dark.copy(
+                cursor = CURSOR.toArgb() and 0xFFFFFF,
+                cursorText = CURSOR_TEXT.toArgb() and 0xFFFFFF,
             )
+        val style = TerminalStyle(fontSize = 40.sp)
         val pixels =
             pixels("\u001b]8;;https://example.com/\u001b\\ \u001b]8;;\u001b\\\u001b[D", style)
         assertTrue(CURSOR.toArgb() in pixels)
@@ -125,12 +127,9 @@ class TerminalAttributesDrawingTest {
 
     @Test
     fun composingColorsCompositeBackgroundsInOrderAndTakeTheLastForeground() {
+        session.colors = TerminalColorScheme.Dark.copy(cursor = CURSOR.toArgb() and 0xFFFFFF)
         val display = TerminalDisplay(session)
-        val style =
-            TerminalStyle(
-                colors = TerminalColors.Dark.copy(cursor = CURSOR),
-                fontSize = 40.sp,
-            )
+        val style = TerminalStyle(fontSize = 40.sp)
         composeRule.setContent { Terminal(display, Modifier.size(600.dp, 300.dp), style = style) }
         composeRule.onRoot().performClick()
         composeRule.waitForIdle()
@@ -158,8 +157,8 @@ class TerminalAttributesDrawingTest {
         composeRule.waitForIdle()
         val bitmap = composeRule.onRoot().captureToImage().asAndroidBitmap()
 
-        val defaultBg = style.colors.background
-        val defaultFg = style.colors.foreground
+        val defaultBg = Color(0xFF000000.toInt() or session.colors.background)
+        val defaultFg = Color(0xFF000000.toInt() or session.colors.foreground)
         val expectedCell1Bg =
             Color(bgSecond).compositeOver(Color(bgFirst).compositeOver(defaultBg)).toArgb()
         val expectedCell2Bg = Color(bgFirst).compositeOver(defaultBg).toArgb()
@@ -186,7 +185,7 @@ class TerminalAttributesDrawingTest {
         val metrics = checkNotNull(view.metrics)
         val connection = checkNotNull(view.onCreateInputConnection(EditorInfo()))
         val highlight = 0xFF00AA00.toInt()
-        val defaultBg = style.colors.background.toArgb()
+        val defaultBg = 0xFF000000.toInt() or session.colors.background
 
         fun composeFocus(start: Int, end: Int) {
             val text =

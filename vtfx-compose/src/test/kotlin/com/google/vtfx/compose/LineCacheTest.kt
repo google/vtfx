@@ -53,8 +53,10 @@ class LineCacheTest {
             }
             .also { cache.endFrame() }
 
-    private fun startFrame(hostColors: HostColors = HostColors.None) =
-        cache.startFrame(columns = 10, reverse = false, hostColors = hostColors)
+    private fun startFrame(
+        scheme: TerminalColorScheme = TerminalColorScheme.Dark,
+        hostColors: HostColors = HostColors.None,
+    ) = cache.startFrame(columns = 10, reverse = false, scheme = scheme, hostColors = hostColors)
 
     @Test
     fun unchangedLinesAreNotRecordedAgain() {
@@ -87,11 +89,29 @@ class LineCacheTest {
         startFrame()
         val node = frame(prompt).single()
 
-        startFrame(hostBackground)
+        startFrame(hostColors = hostBackground)
         val nodeInTheHostColors = frame(prompt).single()
 
         // The node is kept for reuse, and recorded again.
         assertSame(node, nodeInTheHostColors)
+        assertEquals(2, recordings)
+    }
+
+    @Test
+    fun linesAreRecordedAgainWhenTheColorSchemeChanges() {
+        startFrame(scheme = TerminalColorScheme.Dark)
+        val node = frame(prompt).single()
+        assertEquals(1, recordings)
+
+        // An equal scheme hits the cache without re-recording.
+        startFrame(scheme = TerminalColorScheme.Dark.copy())
+        assertSame(node, frame(prompt).single())
+        assertEquals(1, recordings)
+
+        // A different scheme clears the cache and re-records the reused node.
+        startFrame(scheme = TerminalColorScheme.Light)
+        val nodeInLight = frame(prompt).single()
+        assertSame(node, nodeInLight)
         assertEquals(2, recordings)
     }
 }

@@ -1,24 +1,3 @@
-public final class com.google.vtfx.compose.TerminalColors {
-    public constructor(foreground: androidx.compose.ui.graphics.Color, background: androidx.compose.ui.graphics.Color, cursor: androidx.compose.ui.graphics.Color, palette: kotlin.collections.List<androidx.compose.ui.graphics.Color>, selection: androidx.compose.ui.graphics.Color, searchMatch: androidx.compose.ui.graphics.Color, searchCurrentMatch: androidx.compose.ui.graphics.Color, cursorText: androidx.compose.ui.graphics.Color = ...)
-    public final fun copy(foreground: androidx.compose.ui.graphics.Color = ..., background: androidx.compose.ui.graphics.Color = ..., cursor: androidx.compose.ui.graphics.Color = ..., palette: kotlin.collections.List<androidx.compose.ui.graphics.Color> = ..., selection: androidx.compose.ui.graphics.Color = ..., searchMatch: androidx.compose.ui.graphics.Color = ..., searchCurrentMatch: androidx.compose.ui.graphics.Color = ..., cursorText: androidx.compose.ui.graphics.Color = ...): com.google.vtfx.compose.TerminalColors
-    public final val background: androidx.compose.ui.graphics.Color
-    public final val cursor: androidx.compose.ui.graphics.Color
-    public final val cursorText: androidx.compose.ui.graphics.Color
-    public final val foreground: androidx.compose.ui.graphics.Color
-    public final val palette: kotlin.collections.List<androidx.compose.ui.graphics.Color>
-    public final val searchCurrentMatch: androidx.compose.ui.graphics.Color
-    public final val searchMatch: androidx.compose.ui.graphics.Color
-    public final val selection: androidx.compose.ui.graphics.Color
-    public open fun hashCode(): kotlin.Int
-    public open fun toString(): kotlin.String
-    public open operator fun equals(other: kotlin.Any?): kotlin.Boolean
-}
-
-public companion object com.google.vtfx.compose.TerminalColors.Companion {
-    public final val Dark: com.google.vtfx.compose.TerminalColors
-    public final val Light: com.google.vtfx.compose.TerminalColors
-}
-
 public final class com.google.vtfx.compose.TerminalContextClick {
     public final val position: androidx.compose.ui.geometry.Offset
     public open fun hashCode(): kotlin.Int
@@ -134,17 +113,22 @@ file com.google.vtfx.compose.TerminalStateKt {
 }
 
 public final class com.google.vtfx.compose.TerminalStyle {
-    public constructor(colors: com.google.vtfx.compose.TerminalColors = ..., font: com.google.vtfx.compose.TerminalFont = ..., fontSize: androidx.compose.ui.unit.TextUnit = ..., localeList: androidx.compose.ui.text.intl.LocaleList? = ..., cursorShape: com.google.vtfx.core.CursorShape = ..., cursorBlinking: kotlin.Boolean = ..., padding: androidx.compose.foundation.layout.PaddingValues = ...)
-    public final fun copy(colors: com.google.vtfx.compose.TerminalColors = ..., font: com.google.vtfx.compose.TerminalFont = ..., fontSize: androidx.compose.ui.unit.TextUnit = ..., localeList: androidx.compose.ui.text.intl.LocaleList? = ..., cursorShape: com.google.vtfx.core.CursorShape = ..., cursorBlinking: kotlin.Boolean = ..., padding: androidx.compose.foundation.layout.PaddingValues = ...): com.google.vtfx.compose.TerminalStyle
-    public final val colors: com.google.vtfx.compose.TerminalColors
-    public final val cursorBlinking: kotlin.Boolean
-    public final val cursorShape: com.google.vtfx.core.CursorShape
+    public constructor(font: com.google.vtfx.compose.TerminalFont = ..., fontSize: androidx.compose.ui.unit.TextUnit = ..., localeList: androidx.compose.ui.text.intl.LocaleList? = ..., padding: androidx.compose.foundation.layout.PaddingValues = ..., backgroundOpacity: kotlin.Float = ..., selectionColor: androidx.compose.ui.graphics.Color = ..., searchMatchColor: androidx.compose.ui.graphics.Color = ..., searchCurrentMatchColor: androidx.compose.ui.graphics.Color = ...)
+    public final fun copy(font: com.google.vtfx.compose.TerminalFont = ..., fontSize: androidx.compose.ui.unit.TextUnit = ..., localeList: androidx.compose.ui.text.intl.LocaleList? = ..., padding: androidx.compose.foundation.layout.PaddingValues = ..., backgroundOpacity: kotlin.Float = ..., selectionColor: androidx.compose.ui.graphics.Color = ..., searchMatchColor: androidx.compose.ui.graphics.Color = ..., searchCurrentMatchColor: androidx.compose.ui.graphics.Color = ...): com.google.vtfx.compose.TerminalStyle
+    public final val backgroundOpacity: kotlin.Float
     public final val font: com.google.vtfx.compose.TerminalFont
     public final val fontSize: androidx.compose.ui.unit.TextUnit
     public final val localeList: androidx.compose.ui.text.intl.LocaleList?
     public final val padding: androidx.compose.foundation.layout.PaddingValues
+    public final val searchCurrentMatchColor: androidx.compose.ui.graphics.Color
+    public final val searchMatchColor: androidx.compose.ui.graphics.Color
+    public final val selectionColor: androidx.compose.ui.graphics.Color
     public open fun hashCode(): kotlin.Int
     public open fun toString(): kotlin.String
     public open operator fun equals(other: kotlin.Any?): kotlin.Boolean
+}
+
+file com.google.vtfx.compose.TerminalStyleKt {
+    public final fun TerminalColorScheme(foreground: androidx.compose.ui.graphics.Color, background: androidx.compose.ui.graphics.Color, cursor: androidx.compose.ui.graphics.Color, palette: kotlin.collections.List<androidx.compose.ui.graphics.Color>, cursorText: androidx.compose.ui.graphics.Color = ...): com.google.vtfx.core.TerminalColorScheme
 }
 

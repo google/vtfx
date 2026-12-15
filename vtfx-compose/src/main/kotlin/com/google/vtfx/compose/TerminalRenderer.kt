@@ -46,6 +46,7 @@ import com.google.vtfx.core.HostColors
 import com.google.vtfx.core.InternalVtfxApi
 import com.google.vtfx.core.LineSnapshot
 import com.google.vtfx.core.TerminalColor
+import com.google.vtfx.core.TerminalColorScheme
 import com.google.vtfx.core.TerminalLimits
 import com.google.vtfx.core.TerminalSnapshot
 import com.google.vtfx.core.UnderlineStyle
@@ -186,7 +187,6 @@ internal class GridFill {
  */
 internal class TerminalRenderer(
     private val paints: TextPaints,
-    style: TerminalStyle,
     private val metrics: CellMetrics,
     density: Density,
 ) {
@@ -194,10 +194,12 @@ internal class TerminalRenderer(
      * The drawing of each line, by content, so that a line that did not change is not drawn again.
      */
     private val lineCache = LineCache(metrics, density)
-    private val styleColors = style.colors
 
-    /** The colors of the last frame, made again when the host changes its colors. */
-    private var colors = DisplayColors(styleColors, HostColors.None)
+    /**
+     * The colors of the last frame, made again when the app's color scheme or the host's colors
+     * change.
+     */
+    private var colors = DisplayColors(TerminalColorScheme.Dark, HostColors.None)
 
     /** The text of a run, reused across runs, since a frame draws many. */
     private val runText = StringBuilder()
@@ -223,10 +225,28 @@ internal class TerminalRenderer(
     private val imageTarget = android.graphics.RectF()
     private val imagePaint = Paint(Paint.FILTER_BITMAP_FLAG)
 
+    private fun updateColors(scheme: TerminalColorScheme, host: HostColors) {
+        if (
+            (scheme !== colors.scheme && scheme != colors.scheme) ||
+                (host !== colors.host && host != colors.host)
+        ) {
+            colors = DisplayColors(scheme, host)
+        }
+    }
+
+    /**
+     * Returns the default background fill color (carrying [backgroundOpacity]) for [snapshot],
+     * updating the cached [DisplayColors] if needed.
+     */
+    fun backgroundFill(snapshot: TerminalSnapshot, backgroundOpacity: Float): Color {
+        updateColors(snapshot.defaultColors, snapshot.hostColors)
+        return colors.backgroundFill(snapshot.modes.reverseVideo, backgroundOpacity)
+    }
+
     /**
      * Draws the cells, images, overlays, and cursor of [snapshot]. The caller fills the terminal
-     * (including its padding) once behind the grid with [DisplayColors.backgroundFill], so a
-     * translucent default background is composited once.
+     * (including its padding) once behind the grid with [backgroundFill], so a translucent default
+     * background is composited once.
      */
     fun DrawScope.draw(
         snapshot: TerminalSnapshot,
@@ -245,19 +265,20 @@ internal class TerminalRenderer(
         searchMatches: VisibleMatches?,
         /** False during the off phase of a blinking cursor. */
         cursorOn: Boolean,
+        selectionColor: Color,
+        searchMatchColor: Color,
+        searchCurrentMatchColor: Color,
     ) {
-        if (snapshot.hostColors != colors.host) {
-            colors = DisplayColors(styleColors, snapshot.hostColors)
-        }
+        updateColors(snapshot.defaultColors, snapshot.hostColors)
         val reverse = snapshot.modes.reverseVideo
-        val defaultForeground = if (reverse) colors.backgroundInk else colors.foregroundInk
-        val defaultBackgroundInk = if (reverse) colors.foregroundInk else colors.backgroundInk
+        val defaultForeground = if (reverse) colors.background else colors.foreground
+        val defaultBackgroundInk = if (reverse) colors.foreground else colors.background
         images.startFrame()
         // Images with a negative z-index go under the text (docs/decisions/0080).
         drawImages(snapshot, images, underText = true)
         val nativeCanvas = drawContext.canvas.nativeCanvas
         if (nativeCanvas.isHardwareAccelerated) {
-            lineCache.startFrame(snapshot.columns, reverse, colors.host)
+            lineCache.startFrame(snapshot.columns, reverse, colors.scheme, colors.host)
             for (row in 0 until snapshot.rows) {
                 val line = snapshot.line(row)
                 val node =
@@ -286,8 +307,10 @@ internal class TerminalRenderer(
         images.endFrame()
         // Over the cached lines, since a match depends on the rows that autowrap joins to a line.
         drawLinkUnderlines(links, snapshot, defaultForeground, defaultBackgroundInk)
-        searchMatches?.let { drawSearchMatches(it, snapshot) }
-        selection?.let { drawSelection(it, snapshot) }
+        searchMatches?.let {
+            drawSearchMatches(it, snapshot, searchMatchColor, searchCurrentMatchColor)
+        }
+        selection?.let { drawSelection(it, snapshot, selectionColor) }
         // The cursor is in the screen's coordinates; the screen is shifted down when the display
         // shows the scrollback.
         val cursorColumn = snapshot.cursor.column
@@ -438,10 +461,14 @@ internal class TerminalRenderer(
         }
     }
 
-    private fun DrawScope.drawSearchMatches(visible: VisibleMatches, snapshot: TerminalSnapshot) {
+    private fun DrawScope.drawSearchMatches(
+        visible: VisibleMatches,
+        snapshot: TerminalSnapshot,
+        matchColor: Color,
+        currentMatchColor: Color,
+    ) {
         for (match in visible.matches) {
-            val color =
-                if (match == visible.current) colors.searchCurrentMatch else colors.searchMatch
+            val color = if (match == visible.current) currentMatchColor else matchColor
             val firstRow = match.firstLine - snapshot.firstLine
             val lastRow = match.lastLine - snapshot.firstLine
             for (row in maxOf(firstRow, 0L)..minOf(lastRow, snapshot.rows - 1L)) {
@@ -457,7 +484,11 @@ internal class TerminalRenderer(
         }
     }
 
-    private fun DrawScope.drawSelection(selection: TerminalSelection, snapshot: TerminalSnapshot) {
+    private fun DrawScope.drawSelection(
+        selection: TerminalSelection,
+        snapshot: TerminalSnapshot,
+        selectionColor: Color,
+    ) {
         // Lines numbered again since it was made, which the display drops at its next check.
         if (selection.generation != snapshot.generation) return
         for (row in 0 until snapshot.rows) {
@@ -465,7 +496,7 @@ internal class TerminalRenderer(
                 selection.columnsOf(snapshot.firstLine + row, snapshot.columns) ?: continue
             fill.rect(
                 this,
-                colors.selection,
+                selectionColor,
                 Offset(columns.first * metrics.width, row * metrics.height),
                 Size((columns.last + 1 - columns.first) * metrics.width, metrics.height),
             )
@@ -1016,15 +1047,27 @@ internal class LineCache(private val metrics: CellMetrics, private val density: 
     private var frame = 0
     private var columns = -1
     private var reverse = false
+    private var scheme = TerminalColorScheme.Dark
     private var hostColors = HostColors.None
 
-    fun startFrame(columns: Int, reverse: Boolean, hostColors: HostColors) {
+    fun startFrame(
+        columns: Int,
+        reverse: Boolean,
+        scheme: TerminalColorScheme,
+        hostColors: HostColors,
+    ) {
         frame++
         // The width and the colors of every line change with these.
-        if (columns != this.columns || reverse != this.reverse || hostColors != this.hostColors) {
+        if (
+            columns != this.columns ||
+                reverse != this.reverse ||
+                (scheme !== this.scheme && scheme != this.scheme) ||
+                (hostColors !== this.hostColors && hostColors != this.hostColors)
+        ) {
             clear()
             this.columns = columns
             this.reverse = reverse
+            this.scheme = scheme
             this.hostColors = hostColors
         }
     }

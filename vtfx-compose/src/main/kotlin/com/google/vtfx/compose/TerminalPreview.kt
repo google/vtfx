@@ -49,10 +49,9 @@ import com.google.vtfx.input.ComposingText
  * its [com.google.vtfx.session.TerminalSession.snapshot]; a live session's snapshot works too.
  *
  * The cursor follows the state carried by [snapshot] (visibility, shape, and position including
- * [TerminalSnapshot.scrollOffset]) and is always drawn in the focused look without blinking.
- * [TerminalStyle.cursorShape] and [TerminalStyle.cursorBlinking] of [style] are not applied: change
- * the cursor in the snapshot with escape sequences such as DECSCUSR (for example, `\u001b[6 q` for
- * a bar) or hide it with DECTCEM (`\u001b[?25l`).
+ * [TerminalSnapshot.scrollOffset]) and is always drawn in the focused look without blinking. To
+ * hide the cursor in a sample preview, feed DECTCEM (`\u001b[?25l`); to change its shape, pass
+ * `cursorStyle` to `TerminalSession` or feed DECSCUSR (for example, `\u001b[6 q` for a bar).
  *
  * Exposes a single semantics node whose text is the visible text of the rows (with concealed SGR 8
  * cells as spaces, trailing spaces trimmed on each row, and trailing blank rows dropped, joined by
@@ -67,8 +66,8 @@ import com.google.vtfx.input.ComposingText
  *   the preview takes [TerminalSnapshot.columns] by [TerminalSnapshot.rows] cells plus
  *   [TerminalStyle.padding], or as much of that as the constraints allow; content beyond the bounds
  *   is clipped.
- * @param style The appearance of the preview. [TerminalStyle.cursorShape] and
- *   [TerminalStyle.cursorBlinking] are ignored; the cursor follows [snapshot].
+ * @param style The display appearance of the preview (font, size, locale, padding, background
+ *   opacity). Colors and cursor follow [snapshot].
  */
 @Composable
 public fun TerminalPreview(
@@ -82,17 +81,13 @@ public fun TerminalPreview(
     // Per snapshot: image keys are unique only within a session, and a preview may receive
     // snapshots from different sessions (docs/decisions/0113).
     val images = remember(snapshot) { ImageBitmaps() }
-    val paddingColors =
-        remember(style.colors, snapshot.hostColors) {
-            DisplayColors(style.colors, snapshot.hostColors)
-        }
 
     Canvas(
         modifier
             .preferredGridSize(snapshot.columns, snapshot.rows, metrics, style.padding)
             .semantics { text = AnnotatedString(previewText(snapshot)) }
             .clipToBounds()
-            .drawBehind { drawRect(paddingColors.backgroundFill(snapshot.modes.reverseVideo)) }
+            .drawBehind { drawRect(renderer.backgroundFill(snapshot, style.backgroundOpacity)) }
             .padding(style.padding)
     ) {
         with(renderer) {
@@ -107,6 +102,9 @@ public fun TerminalPreview(
                 selection = null,
                 searchMatches = null,
                 cursorOn = true,
+                selectionColor = style.selectionColor,
+                searchMatchColor = style.searchMatchColor,
+                searchCurrentMatchColor = style.searchCurrentMatchColor,
             )
         }
     }

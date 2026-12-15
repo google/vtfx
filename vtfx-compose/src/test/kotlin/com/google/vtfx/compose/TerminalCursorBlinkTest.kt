@@ -30,6 +30,9 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.dp
+import com.google.vtfx.core.CursorShape
+import com.google.vtfx.core.CursorStyle
+import com.google.vtfx.core.TerminalColorScheme
 import com.google.vtfx.session.TerminalSession
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -49,7 +52,12 @@ class TerminalCursorBlinkTest {
     @get:Rule val composeRule = createComposeRule()
 
     private val sent = StringBuilder()
-    private val session = TerminalSession({ sent.append(String(it, Charsets.UTF_8)) })
+    private val session =
+        TerminalSession(
+            { sent.append(String(it, Charsets.UTF_8)) },
+            colors = TerminalColorScheme.Dark.copy(cursor = CURSOR.toArgb() and 0xFFFFFF),
+            cursorStyle = CursorStyle(CursorShape.Block, blinking = true),
+        )
     private lateinit var root: View
 
     /** Shows a focused terminal whose cursor blinks, with the clock advanced by the test. */
@@ -58,15 +66,7 @@ class TerminalCursorBlinkTest {
         val requester = FocusRequester()
         composeRule.setContent {
             root = LocalView.current.rootView
-            Terminal(
-                session,
-                Modifier.size(300.dp, 200.dp).focusRequester(requester),
-                style =
-                    TerminalStyle(
-                        colors = TerminalColors.Dark.copy(cursor = CURSOR),
-                        cursorBlinking = true,
-                    ),
-            )
+            Terminal(session, Modifier.size(300.dp, 200.dp).focusRequester(requester))
         }
         advance(FRAME_MILLIS)
         composeRule.runOnIdle { requester.requestFocus() }

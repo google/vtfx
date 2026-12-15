@@ -30,7 +30,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -41,6 +40,7 @@ import com.github.takahirom.roborazzi.captureScreenRoboImage
 import com.google.vtfx.core.InternalVtfxApi
 import com.google.vtfx.core.LinkPattern
 import com.google.vtfx.core.SearchQuery
+import com.google.vtfx.core.TerminalColorScheme
 import com.google.vtfx.font.gate.FontLimits
 import com.google.vtfx.font.gate.SanitizedFamily
 import com.google.vtfx.font.gate.SanitizedFont
@@ -163,14 +163,14 @@ class TerminalScreenshotTest {
      */
     @Test
     fun composingColorsGboardDark() {
-        showComposingSpans(TerminalColors.Dark, gboardConvertingSpans())
+        showComposingSpans(TerminalColorScheme.Dark, gboardConvertingSpans())
         composeRule.onRoot().captureRoboImage()
     }
 
     /** Gboard's Japanese conversion spans on light colors (docs/decisions/0103). */
     @Test
     fun composingColorsGboardLight() {
-        showComposingSpans(TerminalColors.Light, gboardConvertingSpans())
+        showComposingSpans(TerminalColorScheme.Light, gboardConvertingSpans())
         composeRule.onRoot().captureRoboImage()
     }
 
@@ -181,19 +181,20 @@ class TerminalScreenshotTest {
      */
     @Test
     fun composingColorsSimejiDark() {
-        showComposingSpans(TerminalColors.Dark, simejiConvertingSpans())
+        showComposingSpans(TerminalColorScheme.Dark, simejiConvertingSpans())
         composeRule.onRoot().captureRoboImage()
     }
 
     /** Simeji's Japanese conversion spans on light colors (docs/decisions/0103). */
     @Test
     fun composingColorsSimejiLight() {
-        showComposingSpans(TerminalColors.Light, simejiConvertingSpans())
+        showComposingSpans(TerminalColorScheme.Light, simejiConvertingSpans())
         composeRule.onRoot().captureRoboImage()
     }
 
-    private fun showComposingSpans(colors: TerminalColors, composing: CharSequence) {
-        show(style = TerminalStyle(colors = colors), output = "$ echo ")
+    private fun showComposingSpans(colors: TerminalColorScheme, composing: CharSequence) {
+        session.colors = colors
+        show(output = "$ echo ")
         composeRule.onRoot().performClick()
         composeRule.waitForIdle()
         val view = checkNotNull(display.inputHost as? View)
@@ -621,13 +622,8 @@ class TerminalScreenshotTest {
     /** The text and the underline under a focused block cursor take `cursorText`. */
     @Test
     fun cursorTextColor() {
-        show(
-            TerminalStyle(
-                colors =
-                    TerminalColors.Dark.copy(cursor = Color(0xFFFFCC00), cursorText = Color.Blue)
-            ),
-            output = "$ \u001b[4:3mtyped\u001b[0m\u001b[3D",
-        )
+        session.colors = TerminalColorScheme.Dark.copy(cursor = 0xFFCC00, cursorText = 0x0000FF)
+        show(output = "$ \u001b[4:3mtyped\u001b[0m\u001b[3D")
         composeRule.onRoot().performClick()
         composeRule.waitForIdle()
         composeRule.onRoot().captureRoboImage()
@@ -635,10 +631,8 @@ class TerminalScreenshotTest {
 
     @Test
     fun lightColors() {
-        show(
-            TerminalStyle(colors = TerminalColors.Light),
-            output = "light \u001b[31mred\u001b[0m \u001b[7minverse\u001b[0m\r\n",
-        )
+        session.colors = TerminalColorScheme.Light
+        show(output = "light \u001b[31mred\u001b[0m \u001b[7minverse\u001b[0m\r\n")
         composeRule.onRoot().captureRoboImage()
     }
 

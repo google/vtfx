@@ -36,6 +36,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.google.vtfx.core.TerminalColorScheme
 import com.google.vtfx.session.TerminalSession
 import java.util.Base64
 import kotlin.math.abs
@@ -48,9 +49,10 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * Checks that a translucent default background is composited once across the grid and padding while
- * text, inverse cells, DECSCNM text and cursor, text under the block cursor, and IME composing
- * cells remain opaque.
+ * Checks that [TerminalStyle.backgroundOpacity] composites the default background once across the
+ * grid and padding (including when the host sets OSC 11 or enables DECSCNM), while text, explicit
+ * SGR backgrounds, inverse cells, DECSCNM text and cursor, text under the block cursor, and IME
+ * composing cells remain opaque.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -62,12 +64,11 @@ class TranslucentBackgroundTest {
 
     @Test
     fun translucentDefaultBackgroundIsCompositedOnceAcrossGridAndPadding() {
-        val translucentBg = Color(0x80000000)
         val style =
             TerminalStyle(
-                colors = TerminalColors.Dark.copy(background = translucentBg),
                 fontSize = 40.sp,
                 padding = PaddingValues(20.dp),
+                backgroundOpacity = 0.5f,
             )
         composeRule.setContent {
             Box(Modifier.size(400.dp, 200.dp).background(Color.White)) {
@@ -79,7 +80,7 @@ class TranslucentBackgroundTest {
         composeRule.waitForIdle()
 
         val bitmap = composeRule.onRoot().captureToImage().asAndroidBitmap()
-        val expected = translucentBg.compositeOver(Color.White).toArgb()
+        val expected = Color.Black.copy(alpha = 0.5f).compositeOver(Color.White).toArgb()
         // Padding near the top-left corner and an empty cell well inside the grid both match a
         // single composite of the translucent default background over white.
         assertColorNear(expected, bitmap.getPixel(5, 5), "padding")
@@ -87,13 +88,39 @@ class TranslucentBackgroundTest {
     }
 
     @Test
-    fun terminalPreviewCompositesTranslucentDefaultBackgroundOnce() {
-        val translucentBg = Color(0x80000000)
+    fun backgroundOpacityAppliesWhenHostSetsOsc11() {
         val style =
             TerminalStyle(
-                colors = TerminalColors.Dark.copy(background = translucentBg),
                 fontSize = 40.sp,
                 padding = PaddingValues(20.dp),
+                backgroundOpacity = 0.5f,
+            )
+        composeRule.setContent {
+            Box(Modifier.size(400.dp, 200.dp).background(Color.White)) {
+                Terminal(session, Modifier.fillMaxSize(), style = style)
+            }
+        }
+        composeRule.waitForIdle()
+        session.feed("\u001b[?25l\u001b]11;#0000ff\u001b\\".toByteArray())
+        composeRule.waitForIdle()
+
+        val bitmap = composeRule.onRoot().captureToImage().asAndroidBitmap()
+        val expected = Color(0xFF0000FF).copy(alpha = 0.5f).compositeOver(Color.White).toArgb()
+        assertColorNear(expected, bitmap.getPixel(5, 5), "OSC 11 padding")
+        assertColorNear(
+            expected,
+            bitmap.getPixel(bitmap.width / 2, bitmap.height / 2),
+            "OSC 11 grid",
+        )
+    }
+
+    @Test
+    fun terminalPreviewCompositesTranslucentDefaultBackgroundOnce() {
+        val style =
+            TerminalStyle(
+                fontSize = 40.sp,
+                padding = PaddingValues(20.dp),
+                backgroundOpacity = 0.5f,
             )
         val previewSession = TerminalSession({}, columns = 10, rows = 3)
         previewSession.feed("\u001b[?25l".toByteArray())
@@ -104,7 +131,7 @@ class TranslucentBackgroundTest {
         composeRule.waitForIdle()
 
         val bitmap = composeRule.onRoot().captureToImage().asAndroidBitmap()
-        val expected = translucentBg.compositeOver(Color.White).toArgb()
+        val expected = Color.Black.copy(alpha = 0.5f).compositeOver(Color.White).toArgb()
         assertColorNear(expected, bitmap.getPixel(5, 5), "preview padding")
         assertColorNear(
             expected,
@@ -115,14 +142,10 @@ class TranslucentBackgroundTest {
 
     @Test
     fun explicitSgrBackgroundMatchingDefaultRgbIsStillPaintedOpaque() {
-        val translucentBg = Color(0x80102030)
+        session.colors = TerminalColorScheme.Dark.copy(background = 0x102030)
         val opaqueSameRgb = 0xFF102030.toInt()
         val display = TerminalDisplay(session)
-        val style =
-            TerminalStyle(
-                colors = TerminalColors.Dark.copy(background = translucentBg),
-                fontSize = 40.sp,
-            )
+        val style = TerminalStyle(fontSize = 40.sp, backgroundOpacity = 0.5f)
         composeRule.setContent {
             Box(Modifier.size(400.dp, 200.dp).background(Color.White)) {
                 Terminal(display, Modifier.fillMaxSize(), style = style)
@@ -135,7 +158,7 @@ class TranslucentBackgroundTest {
         val metrics = checkNotNull((display.keyboardHost as TerminalInputView).metrics)
         val bitmap = composeRule.onRoot().captureToImage().asAndroidBitmap()
         assertColorNear(
-            translucentBg.compositeOver(Color.White).toArgb(),
+            Color(opaqueSameRgb).copy(alpha = 0.5f).compositeOver(Color.White).toArgb(),
             bitmap.cellCenter(0, metrics),
             "default cell",
         )
@@ -144,14 +167,11 @@ class TranslucentBackgroundTest {
 
     @Test
     fun explicitSgrBackgroundMatchingOpaqueDefaultCoversNegativeZImage() {
-        val opaqueBg = Color(0xFF102030)
+        val opaqueBg = 0x102030
         val green = 0xFF00FF00.toInt()
+        session.colors = TerminalColorScheme.Dark.copy(background = opaqueBg)
         val display = TerminalDisplay(session)
-        val style =
-            TerminalStyle(
-                colors = TerminalColors.Dark.copy(background = opaqueBg),
-                fontSize = 40.sp,
-            )
+        val style = TerminalStyle(fontSize = 40.sp, backgroundOpacity = 1f)
         composeRule.setContent {
             Terminal(display, Modifier.size(400.dp, 200.dp), style = style)
         }
@@ -171,7 +191,7 @@ class TranslucentBackgroundTest {
         // Default cell lets the negative-z image show through; explicit SGR cell covers it.
         assertColorNear(green, bitmap.cellCenter(0, metrics), "default cell over negative-z image")
         assertColorNear(
-            opaqueBg.toArgb(),
+            0xFF000000.toInt() or opaqueBg,
             bitmap.cellCenter(1, metrics),
             "explicit SGR cell covering negative-z image",
         )
@@ -191,16 +211,9 @@ class TranslucentBackgroundTest {
 
     @Test
     fun sgr7InverseTextStaysOpaqueWithTranslucentDefaultBackground() {
+        session.colors = TerminalColorScheme.Dark.copy(foreground = 0xFFFFFF, background = 0x000000)
         val display = TerminalDisplay(session)
-        val style =
-            TerminalStyle(
-                colors =
-                    TerminalColors.Dark.copy(
-                        foreground = Color.White,
-                        background = Color(0x80000000),
-                    ),
-                fontSize = 40.sp,
-            )
+        val style = TerminalStyle(fontSize = 40.sp, backgroundOpacity = 0.5f)
         composeRule.setContent {
             Box(Modifier.size(400.dp, 200.dp).background(Color.Red)) {
                 Terminal(display, Modifier.fillMaxSize(), style = style)
@@ -218,16 +231,11 @@ class TranslucentBackgroundTest {
 
     @Test
     fun decscnmTextAndCursorStayOpaqueWhileSurfaceKeepsBackgroundAlpha() {
+        val foreground = Color(0xFF0000FF)
+        session.colors = TerminalColorScheme.Dark.copy(foreground = 0x0000FF, background = 0x000000)
         val display = TerminalDisplay(session)
         val requester = FocusRequester()
-        val foreground = Color(0xFF0000FF)
-        val translucentBg = Color(0x80000000)
-        val style =
-            TerminalStyle(
-                colors =
-                    TerminalColors.Dark.copy(foreground = foreground, background = translucentBg),
-                fontSize = 40.sp,
-            )
+        val style = TerminalStyle(fontSize = 40.sp, backgroundOpacity = 0.5f)
         composeRule.setContent {
             Box(Modifier.size(400.dp, 200.dp).background(Color.White)) {
                 Terminal(display, Modifier.fillMaxSize().focusRequester(requester), style = style)
@@ -245,7 +253,7 @@ class TranslucentBackgroundTest {
         assertColorNear(0xFF000000.toInt(), bitmap.cellCenter(0, metrics), "DECSCNM text")
         assertColorNear(0xFF000000.toInt(), bitmap.cellCenter(1, metrics), "DECSCNM cursor")
         assertColorNear(
-            foreground.copy(alpha = translucentBg.alpha).compositeOver(Color.White).toArgb(),
+            foreground.copy(alpha = 0.5f).compositeOver(Color.White).toArgb(),
             bitmap.cellCenter(5, metrics),
             "DECSCNM surface",
         )
@@ -253,18 +261,15 @@ class TranslucentBackgroundTest {
 
     @Test
     fun textUnderBlockCursorStaysOpaqueWithTranslucentDefaultBackground() {
+        session.colors =
+            TerminalColorScheme.Dark.copy(
+                background = 0x000000,
+                cursor = 0xFFFFFF,
+                cursorText = null,
+            )
         val display = TerminalDisplay(session)
         val requester = FocusRequester()
-        val style =
-            TerminalStyle(
-                colors =
-                    TerminalColors.Dark.copy(
-                        background = Color(0x80000000),
-                        cursor = Color.White,
-                        cursorText = Color.Unspecified,
-                    ),
-                fontSize = 40.sp,
-            )
+        val style = TerminalStyle(fontSize = 40.sp, backgroundOpacity = 0.5f)
         composeRule.setContent {
             Box(Modifier.size(400.dp, 200.dp).background(Color.Red)) {
                 Terminal(display, Modifier.fillMaxSize().focusRequester(requester), style = style)
@@ -283,16 +288,9 @@ class TranslucentBackgroundTest {
 
     @Test
     fun composingCellCoversUnderlyingCellTextWithOpaqueInk() {
+        session.colors = TerminalColorScheme.Dark.copy(foreground = 0xFF0000, background = 0x000000)
         val display = TerminalDisplay(session)
-        val style =
-            TerminalStyle(
-                colors =
-                    TerminalColors.Dark.copy(
-                        foreground = Color.Red,
-                        background = Color(0x40000000),
-                    ),
-                fontSize = 40.sp,
-            )
+        val style = TerminalStyle(fontSize = 40.sp, backgroundOpacity = 0.25f)
         composeRule.setContent {
             Box(Modifier.size(400.dp, 200.dp).background(Color.White)) {
                 Terminal(display, Modifier.fillMaxSize(), style = style)
