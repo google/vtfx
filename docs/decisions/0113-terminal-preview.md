@@ -1,6 +1,6 @@
 # Non-interactive terminal preview (`TerminalPreview`)
 
-- Status: Provisional
+- Status: Approved
 - Date: 2026-12-15
 - Related: Requirements 4.1, 6.3, and 6.5 of [REQUIREMENTS.md](../REQUIREMENTS.md), section 17 of [compose-input.md](../design/compose-input.md), section 3.5 of [architecture.md](../design/architecture.md), section 4 of [usage.md](../usage.md), [0080](0080-kitty-graphics.md), [0084](0084-session-and-threads.md), [0085](0085-compose-interaction.md), [0087](0087-public-api.md)
 
