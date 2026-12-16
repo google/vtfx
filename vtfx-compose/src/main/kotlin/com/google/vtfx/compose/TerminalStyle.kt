@@ -105,8 +105,8 @@ public class TerminalStyle(
     public val localeList: LocaleList? = null,
     /**
      * The space between the edges of the terminal and its grid, drawn in the grid's default
-     * background color (with [backgroundOpacity]). Start and end follow the layout direction. The
-     * columns and rows fit in the space inside it.
+     * background color (with [backgroundOpacity][TerminalStyle.backgroundOpacity]). Start and end
+     * follow the layout direction. The columns and rows fit in the space inside it.
      */
     public val padding: PaddingValues = PaddingValues(0.dp),
     backgroundOpacity: Float = 1f,
@@ -118,18 +118,19 @@ public class TerminalStyle(
      */
     public val searchMatchColor: Color = DefaultSearchMatchColor,
     /**
-     * Drawn over the current match of a search instead of [searchMatchColor]. Translucent, so that
-     * the text shows through.
+     * Drawn over the current match of a search instead of
+     * [searchMatchColor][TerminalStyle.searchMatchColor]. Translucent, so that the text shows
+     * through.
      */
     public val searchCurrentMatchColor: Color = DefaultSearchCurrentMatchColor,
 ) {
     // Normalize -0.0f to +0.0f so equal TerminalStyle values produce identical hashCode() and
     // toString() (Float(-0f) == Float(0f) while Float(-0f).hashCode() != Float(0f).hashCode()).
     /**
-     * Opacity of default-background areas (cells without an SGR background color and [padding]), in
-     * `0f..1f`. Applies to host-set OSC 11 backgrounds and DECSCNM reverse-video surfaces as well.
-     * Text, explicit SGR cell backgrounds, inverse cells, IME composing cells, and the cursor are
-     * always drawn opaque.
+     * Opacity of default-background areas (cells without an SGR background color and
+     * [padding][TerminalStyle.padding]), in `0f..1f`. Applies to host-set OSC 11 backgrounds and
+     * DECSCNM reverse-video surfaces as well. Text, explicit SGR cell backgrounds, inverse cells,
+     * IME composing cells, and the cursor are always drawn opaque.
      */
     public val backgroundOpacity: Float = if (backgroundOpacity == 0f) 0f else backgroundOpacity
 

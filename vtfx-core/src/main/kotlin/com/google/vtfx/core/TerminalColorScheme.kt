@@ -33,8 +33,8 @@ package com.google.vtfx.core
  * @param palette The 16 ANSI colors, 0 to 15, each `0xRRGGBB`.
  * @param cursorText The color of text under a focused block cursor (`0xRRGGBB`), or null to draw it
  *   in the effective background color so the cell looks inverted.
- * @throws IllegalArgumentException if any color is outside `0x000000..0xFFFFFF`, or if [palette]
- *   does not have 16 colors.
+ * @throws IllegalArgumentException if any color is outside `0x000000..0xFFFFFF`, or if
+ *   [palette][TerminalColorScheme.palette] does not have 16 colors.
  */
 public class TerminalColorScheme(
     /** The default color of text (`0xRRGGBB`). */
@@ -43,7 +43,7 @@ public class TerminalColorScheme(
     public val background: Int,
     /**
      * The color of the cursor (`0xRRGGBB`). Text under a focused block cursor is drawn in
-     * [cursorText].
+     * [cursorText][TerminalColorScheme.cursorText].
      */
     public val cursor: Int,
     palette: List<Int>,

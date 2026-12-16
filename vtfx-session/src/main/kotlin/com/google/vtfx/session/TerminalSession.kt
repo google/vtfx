@@ -107,9 +107,10 @@ public interface TerminalSessionListener {
  * without a display, to emulate a terminal: [feed] it the host's output, look at the screen with
  * [snapshot], and type with [sendKey] and [sendText]. The app gives the session its connection to
  * the host; vtfx sends everything through it, built or checked by vtfx-gate. The session owns its
- * [colors] and [cursorStyle], so color queries (OSC 4, 10, 11, and 12) and cursor queries (DECRQSS,
- * DECRQM 12) are answered even without a `Terminal` display. Holds no threads, timers, or system
- * resources besides memory, and needs no `close()`.
+ * [colors][TerminalSession.colors] and [cursorStyle][TerminalSession.cursorStyle], so color queries
+ * (OSC 4, 10, 11, and 12) and cursor queries (DECRQSS, DECRQM 12) are answered even without a
+ * `Terminal` display. Holds no threads, timers, or system resources besides memory, and needs no
+ * `close()`.
  *
  * Thread-safe: every method may be called from any thread, and the calls are serialized. The
  * session calls the app's code on the thread of the call that caused it, during that call: the
@@ -129,8 +130,9 @@ public interface TerminalSessionListener {
  * @param ambiguousWidth The width of East Asian Ambiguous characters. It must match the host's
  *   setting (for example, vim's 'ambiwidth'), or the cursor goes out of place.
  * @param colors The initial color scheme for this session, used where the host has not set colors
- *   with OSC 4, 10, 11, or 12. Pass the initial scheme here rather than setting [colors] later so
- *   that early color queries from the host and the first frame use it.
+ *   with OSC 4, 10, 11, or 12. Pass the initial scheme here rather than setting
+ *   [colors][TerminalSession.colors] later so that early color queries from the host and the first
+ *   frame use it.
  * @param cursorStyle The initial default cursor style for this session, used where the host has not
  *   set one with DECSCUSR or mode 12.
  * @param policy Which requests from the host with external effects are allowed: setting and reading
