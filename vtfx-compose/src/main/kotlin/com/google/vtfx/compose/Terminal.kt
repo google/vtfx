@@ -31,6 +31,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -71,7 +72,6 @@ import androidx.compose.ui.semantics.ScrollAxisRange
 import androidx.compose.ui.semantics.SemanticsPropertyReceiver
 import androidx.compose.ui.semantics.isSensitiveData
 import androidx.compose.ui.semantics.scrollBy
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.semantics.verticalScrollAxisRange
 import androidx.compose.ui.text.AnnotatedString
@@ -506,7 +506,7 @@ internal fun Terminal(
                 }
             }
             // Over the grid, without handling touches, so that a tap reaches the grid.
-            RowSemantics(gridRows, metrics, displayText, Modifier.matchParentSize())
+            RowSemantics(display, gridRows, metrics, displayText, Modifier.matchParentSize())
         }
         SelectionHandles(
             display,
@@ -533,7 +533,53 @@ internal fun Terminal(
  * and nothing to scroll.
  */
 private fun Modifier.scrollbackSemantics(display: TerminalDisplay, metrics: CellMetrics): Modifier =
-    semantics {
+    this then ScrollbackSemanticsElement(display, metrics)
+
+private data class ScrollbackSemanticsElement(
+    private val display: TerminalDisplay,
+    private val metrics: CellMetrics,
+) : ModifierNodeElement<ScrollbackSemanticsNode>() {
+    override fun create() = ScrollbackSemanticsNode(display, metrics)
+
+    override fun update(node: ScrollbackSemanticsNode) {
+        node.display = display
+        node.metrics = metrics
+        node.observeDisplay()
+        node.invalidateSemantics()
+    }
+
+    override fun InspectorInfo.inspectableProperties() {
+        name = "scrollbackSemantics"
+    }
+}
+
+/**
+ * The scroll range and action of the display, applied again when the display gains or loses its
+ * scrollback. Accessibility services keep the actions they were told of until the node changes:
+ * output that fills the first screen, or a switch to the alternate screen, changes no snapshot
+ * state that the range reads, and a screen reader then did not scroll a terminal that it had seen
+ * empty.
+ */
+private class ScrollbackSemanticsNode(
+    var display: TerminalDisplay,
+    var metrics: CellMetrics,
+) : Modifier.Node(), SemanticsModifierNode, ObserverModifierNode {
+    override fun onAttach() {
+        observeDisplay()
+    }
+
+    override fun onObservedReadsChanged() {
+        observeDisplay()
+        invalidateSemantics()
+    }
+
+    fun observeDisplay() {
+        observeReads { display.hasScrollbackState.value }
+    }
+
+    override fun SemanticsPropertyReceiver.applySemantics() {
+        val display = display
+        val metrics = metrics
         verticalScrollAxisRange =
             ScrollAxisRange(
                 value = {
@@ -553,6 +599,7 @@ private fun Modifier.scrollbackSemantics(display: TerminalDisplay, metrics: Cell
             display.scrollOffset != before
         }
     }
+}
 
 /**
  * Exposes the displayed text to accessibility services as one node per row, so that a screen reader
@@ -561,16 +608,30 @@ private fun Modifier.scrollbackSemantics(display: TerminalDisplay, metrics: Cell
  * The rows have no click action: Compose would extend the bounds of a clickable node to the minimum
  * touch target, and the rows, shorter than that, would be reported over each other. A screen
  * reader's double tap on a row without the action becomes a tap at the row, as on the grid.
+ *
+ * While the display is scrolled back, each row's node is keyed by the row's line, so that it moves
+ * with the line: a screen reader that scrolled past the first or last row finds the rows that came
+ * into view as new nodes, before or after the line it read. Without that, the nodes stayed in
+ * place, and a screen reader scrolled on to the end of the scrollback. While the display follows
+ * the output, the nodes stay with the rows, and output recomposes nothing.
  */
 @Composable
 private fun RowSemantics(
+    display: TerminalDisplay,
     rows: Int,
     metrics: CellMetrics,
     displayText: DisplayText,
     modifier: Modifier,
 ) {
     Layout(
-        content = { repeat(rows) { row -> Box(TerminalRowSemanticsElement(displayText, row)) } },
+        content = {
+            val firstLine = display.firstLineKey
+            repeat(rows) { row ->
+                key(firstLine != null, (firstLine ?: 0L) + row) {
+                    Box(TerminalRowSemanticsElement(displayText, row))
+                }
+            }
+        },
         modifier = modifier,
     ) { measurables, constraints ->
         // Rows do not overlap, although the cell height may be fractional.

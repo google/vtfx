@@ -153,9 +153,11 @@ Enable Settings → Accessibility → TalkBack, open the sample app, and type `u
 | 4.2 | Put a finger on a row of the terminal and trace it (explore by touch) | The touched row is read, and the focus frame overlaps that row |
 | 4.3 | Double-tap while the terminal has focus | The keyboard appears |
 | 4.4 | Type `ls` with the keyboard and press Enter | `ls` is shown in the terminal, followed by a newline |
-| 4.5 | Run `seq 200`, then scroll back with TalkBack's scroll gesture or menu (Scroll up / Scroll backward) | The display shows the lines a screenful earlier; scrolling forward returns to the screen |
-| 4.6 | Run `seq 200`, put the focus on the first row, and swipe left | The display scrolls back and the focus moves to a row of the scrollback |
-| 4.7 | Run `less` on a long file, and open TalkBack's menu with the focus on a row | There is no scroll action |
+| 4.5 | Fill the scrollback with a few screens of lines (type `help` several times, or a line of text and Enter many times), then scroll back with TalkBack's scroll action (Scroll up / Scroll backward) | The display shows the lines a screenful earlier; scrolling forward returns to the screen |
+| 4.6 | With a few screens of scrollback, put the focus on the first row, and move to the previous item (swipe left, or Action + Left arrow on a keyboard) | The display scrolls back a screenful, not to the oldest line, and the focus moves to the line just before the one it was on |
+| 4.7 | Run `replay less`, and open TalkBack's menu with the focus on a row | There is no scroll action |
+
+On a real device (API 37) with a keyboard, TalkBack's keyboard navigation (Action + Left and Right arrows) behaved as 4.6 expects in both directions, on the first move past the edge also right after the output filled the first screen, and on the alternate screen (`replay vim`) it moved on to the extra key bar without scrolling, with the node not scrollable; the scroll gestures and the menu of 4.5 and 4.7, and 4.1 to 4.4, were not run there.
 
 ## 5. Rendering performance
 

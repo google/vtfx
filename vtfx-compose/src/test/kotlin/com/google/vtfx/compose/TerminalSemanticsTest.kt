@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import com.google.vtfx.core.InternalVtfxApi
 import com.google.vtfx.session.TerminalSession
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -162,6 +163,24 @@ class TerminalSemanticsTest {
     }
 
     @Test
+    fun theScrollRangeIsAppliedAgainWhenTheScrollbackFillsAndEmpties() {
+        composeRule.setContent { Terminal(display, Modifier.size(300.dp, 200.dp)) }
+        composeRule.waitForIdle()
+        val empty = scrollableNode().config[SemanticsProperties.VerticalScrollAxisRange]
+
+        session.feed("\r\n".repeat(100).toByteArray())
+
+        composeRule.waitForIdle()
+        // A new range is a change of the node, after which accessibility services ask again for
+        // its actions: output changes no snapshot state that the range reads.
+        val filled = scrollableNode().config[SemanticsProperties.VerticalScrollAxisRange]
+        assertNotSame(empty, filled)
+        session.feed("\u001b[?1049h".toByteArray())
+        composeRule.waitForIdle()
+        assertNotSame(filled, scrollableNode().config[SemanticsProperties.VerticalScrollAxisRange])
+    }
+
+    @Test
     fun theAlternateScreenHasNothingToScroll() {
         lateinit var view: View
         composeRule.setContent {
@@ -176,6 +195,44 @@ class TerminalSemanticsTest {
 
         composeRule.waitForIdle()
         assertEquals(emptyList<Int>(), scrollActions(view, scrollableNode().id))
+    }
+
+    @Test
+    fun aRowsNodeMovesWithItsLineWhileTheDisplayIsScrolledBack() {
+        composeRule.setContent { Terminal(display, Modifier.size(300.dp, 200.dp)) }
+        composeRule.waitForIdle()
+        session.feed(((1..100).joinToString("\r\n") { "line $it" }).toByteArray())
+        val rows = session.size().second
+        composeRule.runOnIdle { display.scrollBy(rows) }
+        // In the middle of the display, so that it stays in view.
+        val line = "line ${100 - rows - rows / 2}"
+        val node = composeRule.onNode(hasText(line, substring = false)).fetchSemanticsNode()
+        val top = node.boundsInRoot.top
+
+        // The user scrolls a line further back, and a line enters the scrollback.
+        composeRule.runOnIdle { display.scrollBy(1) }
+        session.feed("\r\nline 101".toByteArray())
+
+        composeRule.waitForIdle()
+        val moved = composeRule.onNode(hasText(line, substring = false)).fetchSemanticsNode()
+        // A screen reader that scrolled finds the rows that came into view as new nodes.
+        assertEquals(node.id, moved.id)
+        assertTrue(moved.boundsInRoot.top > top)
+    }
+
+    @Test
+    fun aRowsNodeStaysWithItsRowWhileTheDisplayFollowsTheOutput() {
+        composeRule.setContent { Terminal(display, Modifier.size(300.dp, 200.dp)) }
+        composeRule.waitForIdle()
+        session.feed(((1..100).joinToString("\r\n") { "line $it" }).toByteArray())
+        val lastRow =
+            composeRule.onNode(hasText("line 100", substring = false)).fetchSemanticsNode()
+
+        session.feed("\r\nline 101".toByteArray())
+
+        composeRule.waitForIdle()
+        val node = composeRule.onNode(hasText("line 101", substring = false)).fetchSemanticsNode()
+        assertEquals(lastRow.id, node.id)
     }
 
     @Test

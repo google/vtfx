@@ -27,6 +27,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.referentialEqualityPolicy
 import androidx.compose.runtime.setValue
@@ -69,6 +70,18 @@ internal class TerminalDisplay(val session: TerminalSession) : SessionObserver {
     var scrollOffset by mutableIntStateOf(0)
         private set
 
+    /** How many lines have entered the scrollback, as [followScrollback] was told. */
+    private var linesEntered by mutableLongStateOf(0L)
+
+    /**
+     * A number for the line of the display's first row while it is scrolled back, which stays with
+     * that line as the user scrolls and as more lines enter the scrollback, or null while it
+     * follows the output. The accessibility nodes of the rows are keyed by it (section 11 of
+     * compose-input.md). Read as snapshot state, it changes on output only while scrolled back.
+     */
+    val firstLineKey: Long?
+        get() = scrollOffset.takeIf { it > 0 }?.let { linesEntered - it }
+
     /**
      * Whether the display shows lines of the scrollback. Not on the alternate screen, which has no
      * scrollback to show, whatever [scrollOffset] the main screen kept.
@@ -82,6 +95,13 @@ internal class TerminalDisplay(val session: TerminalSession) : SessionObserver {
      * every output.
      */
     val scrolledBackState = derivedStateOf { observeVersion().let { isScrolledBack } }
+
+    /**
+     * Whether the session has lines of the scrollback to show, as a snapshot state that changes
+     * when the scrollback fills, is cleared, or the screen switches to or from the alternate
+     * screen, without notifying its readers on every output.
+     */
+    val hasScrollbackState = derivedStateOf { observeVersion().let { session.scrollbackSize > 0 } }
 
     /**
      * The text the user selected, or null. It stays on its text as the text scrolls, and is dropped
@@ -854,6 +874,8 @@ internal class TerminalDisplay(val session: TerminalSession) : SessionObserver {
      * oldest ones that are, or the screen if the scrollback was cleared.
      */
     private fun followScrollback(scrolledLines: Long) {
+        // Even while following the output, so that the lines shown later are numbered on.
+        linesEntered += scrolledLines
         if (scrollOffset == 0) return
         val size = session.scrollbackSize
         scrollOffset = minOf(scrollOffset + scrolledLines, size.toLong()).toInt()
