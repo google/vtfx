@@ -48,6 +48,17 @@ internal class Line(columns: Int, style: CellStyle = CellStyle.Default) {
 
     private var clusters: Array<String?>? = null
 
+    /** Whether [clusters] may hold any non-null entry since the line was created or cleared. */
+    private var hasClusters: Boolean = false
+
+    /**
+     * Reusable UTF-16 buffer for building clusters in [combine] and [makeWide] and joining them in
+     * [compact], avoiding per-operation [Character.toChars] and [StringBuilder] allocations. Kept
+     * only on lines that have used clusters (never copied to snapshots) and capped at
+     * [MAX_SCRATCH_CHARS].
+     */
+    private var clusterScratch: CharArray? = null
+
     /** The hyperlink id of each cell (0 for none), allocated when the first link is written. */
     private var links: IntArray? = null
 
@@ -193,11 +204,11 @@ internal class Line(columns: Int, style: CellStyle = CellStyle.Default) {
         }
         codes[column] = codePoint
         styles[column] = style.bits
-        clusters?.set(column, null)
+        if (hasClusters) clusters?.set(column, null)
         if (width == 2) {
             codes[column + 1] = WIDE_TAIL
             styles[column + 1] = style.bits
-            clusters?.set(column + 1, null)
+            if (hasClusters) clusters?.set(column + 1, null)
         }
         if (link != 0 || links != null) {
             val array = links ?: IntArray(codes.size).also { links = it }
@@ -220,7 +231,7 @@ internal class Line(columns: Int, style: CellStyle = CellStyle.Default) {
             breakWide(column, CellStyle(style).erased())
         codes[column] = codePoint
         styles[column] = style
-        clusters?.set(column, null)
+        if (hasClusters) clusters?.set(column, null)
         if (link != 0 || links != null) {
             (links ?: IntArray(codes.size).also { links = it })[column] = link
         }
@@ -257,7 +268,7 @@ internal class Line(columns: Int, style: CellStyle = CellStyle.Default) {
         }
         for (i in from until to) codes[column + i - from] = bytes[i].toInt()
         styles.fill(style, column, end)
-        clusters?.fill(null, column, end)
+        if (hasClusters) clusters?.fill(null, column, end)
         if (link != 0 || links != null) {
             (links ?: IntArray(codes.size).also { links = it }).fill(link, column, end)
         }
@@ -277,11 +288,7 @@ internal class Line(columns: Int, style: CellStyle = CellStyle.Default) {
      * character or the cluster would be longer than [MAX_CLUSTER_LENGTH].
      */
     fun combine(column: Int, codePoint: Int) {
-        val current = textAt(column) ?: return
-        // A supplementary code point takes two UTF-16 units.
-        if (current.length + Character.charCount(codePoint) > MAX_CLUSTER_LENGTH) return
-        val array = clusters ?: arrayOfNulls<String>(codes.size).also { clusters = it }
-        array[column] = current + String(Character.toChars(codePoint))
+        if (!appendCluster(column, codePoint, enforceMaxLength = true)) return
         markChanged()
     }
 
@@ -292,15 +299,44 @@ internal class Line(columns: Int, style: CellStyle = CellStyle.Default) {
     fun makeWide(column: Int, codePoint: Int) {
         breakWide(column + 1, CellStyle(styles[column]).erased())
         markChanged()
-        val text = textAt(column) ?: return
-        val array = clusters ?: arrayOfNulls<String>(codes.size).also { clusters = it }
-        array[column] = text + String(Character.toChars(codePoint))
+        if (!appendCluster(column, codePoint, enforceMaxLength = false)) return
         codes[column + 1] = WIDE_TAIL
         styles[column + 1] = styles[column]
-        array[column + 1] = null
+        clusters?.set(column + 1, null)
         links?.let { it[column + 1] = it[column] }
         underlineColors?.let { it[column + 1] = it[column] }
         if (column + 2 > touchedEnd) touchedEnd = column + 2
+    }
+
+    private fun appendCluster(column: Int, codePoint: Int, enforceMaxLength: Boolean): Boolean {
+        val code = codes[column]
+        if (code == BLANK || code == WIDE_TAIL) return false
+        val existing = if (hasClusters) clusters?.get(column) else null
+        val baseLen = existing?.length ?: Character.charCount(code)
+        val newLen = baseLen + Character.charCount(codePoint)
+        if (enforceMaxLength && newLen > MAX_CLUSTER_LENGTH) return false
+        val buf = scratchBuffer(newLen)
+        val pos =
+            if (existing != null) {
+                existing.toCharArray(buf, 0, 0, baseLen)
+                baseLen
+            } else {
+                Character.toChars(code, buf, 0)
+            }
+        Character.toChars(codePoint, buf, pos)
+        val array = clusters ?: arrayOfNulls<String>(codes.size).also { clusters = it }
+        array[column] = String(buf, 0, newLen)
+        hasClusters = true
+        return true
+    }
+
+    private fun scratchBuffer(minSize: Int): CharArray {
+        val current = clusterScratch
+        if (current != null && current.size >= minSize) return current
+        val size = maxOf(MAX_CLUSTER_LENGTH, minSize)
+        val buf = CharArray(size)
+        if (size <= MAX_SCRATCH_CHARS) clusterScratch = buf
+        return buf
     }
 
     /** Whether [other] shows the same cells: characters, styles, hyperlinks, underline colors. */
@@ -366,10 +402,13 @@ internal class Line(columns: Int, style: CellStyle = CellStyle.Default) {
             linkAt(column),
             underlineColorAt(column),
         )
-        clusters?.get(column)?.let { cluster ->
-            (target.clusters
-                ?: arrayOfNulls<String>(target.codes.size).also { target.clusters = it })[
-                targetColumn] = cluster
+        if (hasClusters) {
+            clusters?.get(column)?.let { cluster ->
+                (target.clusters
+                    ?: arrayOfNulls<String>(target.codes.size).also { target.clusters = it })[
+                    targetColumn] = cluster
+                target.hasClusters = true
+            }
         }
     }
 
@@ -458,6 +497,7 @@ internal class Line(columns: Int, style: CellStyle = CellStyle.Default) {
         touchedEnd: Int,
     ) {
         this.clusters = clusters
+        this.hasClusters = clusters != null
         this.links = links?.copyOf(codes.size)
         this.underlineColors = underlineColors?.copyOf(codes.size)
         anchors = placements
@@ -467,10 +507,15 @@ internal class Line(columns: Int, style: CellStyle = CellStyle.Default) {
 
     fun clear(style: CellStyle) {
         val styleBits = style.bits
+        val prevTouched = touchedEnd
+        if (hasClusters) {
+            if (prevTouched > 0) clusters?.fill(null, 0, prevTouched)
+            hasClusters = false
+        }
         if (styleBits == clearStyleBits) {
-            if (touchedEnd > 0) {
-                codes.fill(BLANK, 0, touchedEnd)
-                styles.fill(styleBits, 0, touchedEnd)
+            if (prevTouched > 0) {
+                codes.fill(BLANK, 0, prevTouched)
+                styles.fill(styleBits, 0, prevTouched)
                 touchedEnd = 0
             }
         } else {
@@ -479,7 +524,6 @@ internal class Line(columns: Int, style: CellStyle = CellStyle.Default) {
             clearStyleBits = styleBits
             touchedEnd = 0
         }
-        clusters = null
         links = null
         underlineColors = null
         isWrapped = false
@@ -490,7 +534,10 @@ internal class Line(columns: Int, style: CellStyle = CellStyle.Default) {
         val line = Line(0)
         line.codes = codes.copyOf()
         line.styles = styles.copyOf()
-        line.clusters = clusters?.copyOf()
+        if (hasClusters) {
+            line.clusters = clusters?.copyOf()
+            line.hasClusters = line.clusters != null
+        }
         line.links = links?.copyOf()
         line.underlineColors = underlineColors?.copyOf()
         line.isWrapped = isWrapped
@@ -524,19 +571,34 @@ internal class Line(columns: Int, style: CellStyle = CellStyle.Default) {
         val uniform = sameStyles >= styleEnd
         var clusterText: String? = null
         var clusterIndex: IntArray? = null
-        clusters?.let { array ->
-            val count = (0 until end).count { array[it] != null }
-            if (count == 0) return@let
-            val text = StringBuilder()
-            val index = IntArray(count)
-            var i = 0
-            for (column in 0 until end) {
-                val cluster = array[column] ?: continue
-                text.append(cluster)
-                index[i++] = CompactLine.clusterEntry(column, text.length)
+        if (hasClusters) {
+            val array = clusters
+            if (array != null) {
+                var count = 0
+                var totalChars = 0
+                for (column in 0 until end) {
+                    val cluster = array[column]
+                    if (cluster != null) {
+                        count++
+                        totalChars += cluster.length
+                    }
+                }
+                if (count > 0) {
+                    val buf = scratchBuffer(totalChars)
+                    val index = IntArray(count)
+                    var pos = 0
+                    var i = 0
+                    for (column in 0 until end) {
+                        val cluster = array[column] ?: continue
+                        val len = cluster.length
+                        cluster.toCharArray(buf, pos, 0, len)
+                        pos += len
+                        index[i++] = CompactLine.clusterEntry(column, pos)
+                    }
+                    clusterText = String(buf, 0, pos)
+                    clusterIndex = index
+                }
             }
-            clusterText = text.toString()
-            clusterIndex = index
         }
         return CompactLine(
             columns = codes.size,
@@ -562,7 +624,12 @@ internal class Line(columns: Int, style: CellStyle = CellStyle.Default) {
         val n = minOf(newColumns, codes.size)
         codes.copyInto(line.codes, 0, 0, n)
         styles.copyInto(line.styles, 0, 0, n)
-        clusters?.let { line.clusters = it.copyOf(newColumns) }
+        if (hasClusters) {
+            clusters?.let {
+                line.clusters = it.copyOf(newColumns)
+                line.hasClusters = true
+            }
+        }
         links?.let { line.links = it.copyOf(newColumns) }
         underlineColors?.let { line.underlineColors = it.copyOf(newColumns) }
         // A wide character cut in half by the new right edge is dropped.
@@ -581,7 +648,7 @@ internal class Line(columns: Int, style: CellStyle = CellStyle.Default) {
     private fun fillBlank(from: Int, to: Int, style: CellStyle) {
         codes.fill(BLANK, from, to)
         styles.fill(style.bits, from, to)
-        clusters?.fill(null, from, to)
+        if (hasClusters) clusters?.fill(null, from, to)
         links?.fill(0, from, to)
         underlineColors?.fill(0, from, to)
     }
@@ -590,7 +657,7 @@ internal class Line(columns: Int, style: CellStyle = CellStyle.Default) {
         if (length <= 0) return
         codes.copyInto(codes, to, from, from + length)
         styles.copyInto(styles, to, from, from + length)
-        clusters?.let { it.copyInto(it, to, from, from + length) }
+        if (hasClusters) clusters?.let { it.copyInto(it, to, from, from + length) }
         links?.let { it.copyInto(it, to, from, from + length) }
         underlineColors?.let { it.copyInto(it, to, from, from + length) }
     }
@@ -614,6 +681,9 @@ internal class Line(columns: Int, style: CellStyle = CellStyle.Default) {
 
         /** The maximum number of UTF-16 units in a cell, which bounds the memory per cell. */
         const val MAX_CLUSTER_LENGTH: Int = 32
+
+        /** Cap on the per-line reusable cluster scratch buffer, in UTF-16 units (8 KiB). */
+        private const val MAX_SCRATCH_CHARS: Int = 4096
 
         /**
          * The text of each printable ASCII character, so that the display does not allocate it per

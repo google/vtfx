@@ -231,4 +231,39 @@ class CompactLineTest {
         reExpanded.write(3, "z", red)
         assertRoundTrip(reExpanded)
     }
+
+    @Test
+    fun reusedClustersAndScratchBuffersDoNotLeakAcrossClear() {
+        val line = Line(16)
+        line.write(0, "e")
+        line.combine(0, 0x0301)
+        line.combine(0, 0x0302)
+        // Regional indicator flag via makeWide (two supplementary code points = 4 UTF-16 units).
+        line.set(2, 0x1F1EF, 1, CellStyle.Default)
+        line.makeWide(2, 0x1F1F5)
+        // Supplementary base + combining mark.
+        line.write(5, "😀")
+        line.combine(5, 0xFE0F)
+        // Cap at MAX_CLUSTER_LENGTH (32 UTF-16 units).
+        line.write(8, "a")
+        repeat(40) { line.combine(8, 0x0301) }
+        assertEquals(Line.MAX_CLUSTER_LENGTH, line.textAt(8)!!.length)
+        assertRoundTrip(line)
+
+        // Clear reuses the cluster array; subsequent plain writes must not see old clusters.
+        line.clear(CellStyle.Default)
+        line.write(0, "abcdefghi")
+        assertEquals("a", line.textAt(0))
+        assertEquals("c", line.textAt(2))
+        assertEquals("f", line.textAt(5))
+        assertEquals("i", line.textAt(8))
+        assertRoundTrip(line)
+        assertTrue(line.copy().contentEquals(line))
+        assertTrue(line.resized(20).compact().expand().contentEquals(line.resized(20)))
+
+        // Reuse again with new clusters on the same Line instance.
+        line.combine(1, 0x0308)
+        assertEquals("b\u0308", line.textAt(1))
+        assertRoundTrip(line)
+    }
 }
