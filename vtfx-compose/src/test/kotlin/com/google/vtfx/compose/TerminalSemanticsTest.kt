@@ -14,22 +14,31 @@
  * limitations under the License.
  */
 
+@file:OptIn(InternalVtfxApi::class)
+
 package com.google.vtfx.compose
 
 import android.graphics.Rect
 import android.view.View
+import android.view.accessibility.AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD
+import android.view.accessibility.AccessibilityNodeInfo.ACTION_SCROLL_FORWARD
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
+import com.google.vtfx.core.InternalVtfxApi
 import com.google.vtfx.session.TerminalSession
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -90,6 +99,83 @@ class TerminalSemanticsTest {
         composeRule.onAllNodes(hasText("old")).assertCountEquals(0)
         composeRule.runOnIdle { display.scrollBy(1000) }
         composeRule.onNode(hasText("old", substring = false)).assertExists()
+    }
+
+    @Test
+    fun scrollActionsScrollThroughTheScrollbackAPageAtATime() {
+        lateinit var view: View
+        composeRule.setContent {
+            view = LocalView.current
+            Terminal(display, Modifier.size(300.dp, 200.dp))
+        }
+        composeRule.waitForIdle()
+        session.feed(((1..100).joinToString("\r\n") { "line $it" }).toByteArray())
+        val rows = session.size().second
+        val scrollable = scrollableNode()
+        // The rows' parent, which a screen reader can scroll when its focus leaves the first row.
+        val row = composeRule.onNode(hasText("line 100", substring = false)).fetchSemanticsNode()
+        assertEquals(scrollable.id, row.parent?.id)
+        val provider = view.accessibilityNodeProvider
+        // Following the output, the display can only go back.
+        assertEquals(listOf(ACTION_SCROLL_BACKWARD), scrollActions(view, scrollable.id))
+
+        composeRule.runOnIdle {
+            assertTrue(provider.performAction(scrollable.id, ACTION_SCROLL_BACKWARD, null))
+        }
+
+        composeRule.runOnIdle { assertEquals(rows, display.scrollOffset) }
+        composeRule.onNode(hasText("line ${100 - rows}", substring = false)).assertExists()
+        assertEquals(
+            listOf(ACTION_SCROLL_FORWARD, ACTION_SCROLL_BACKWARD),
+            scrollActions(view, scrollable.id),
+        )
+        composeRule.runOnIdle {
+            assertTrue(provider.performAction(scrollable.id, ACTION_SCROLL_FORWARD, null))
+        }
+        composeRule.runOnIdle { assertEquals(0, display.scrollOffset) }
+    }
+
+    @Test
+    fun aScrollActionOnTheZoomedDisplayScrollsTheRowsInView() {
+        lateinit var view: View
+        composeRule.setContent {
+            view = LocalView.current
+            Terminal(display, Modifier.size(300.dp, 200.dp))
+        }
+        composeRule.waitForIdle()
+        session.feed("\r\n".repeat(100).toByteArray())
+        composeRule.runOnIdle { display.zoomBy(2f, Offset.Zero, Offset.Zero) }
+        val scrollable = scrollableNode()
+
+        composeRule.runOnIdle {
+            assertTrue(
+                view.accessibilityNodeProvider.performAction(
+                    scrollable.id,
+                    ACTION_SCROLL_BACKWARD,
+                    null,
+                )
+            )
+        }
+
+        // Twice as tall, half as many rows fit in the 200 pixels of the display.
+        composeRule.runOnIdle { assertEquals(session.size().second / 2, display.scrollOffset) }
+    }
+
+    @Test
+    fun theAlternateScreenHasNothingToScroll() {
+        lateinit var view: View
+        composeRule.setContent {
+            view = LocalView.current
+            Terminal(display, Modifier.size(300.dp, 200.dp))
+        }
+        composeRule.waitForIdle()
+        session.feed("\r\n".repeat(100).toByteArray())
+        composeRule.runOnIdle { display.scrollBy(10) }
+
+        session.feed("\u001b[?1049h".toByteArray())
+
+        composeRule.waitForIdle()
+        assertEquals(emptyList<Int>(), scrollActions(view, scrollableNode().id))
     }
 
     @Test
@@ -179,5 +265,19 @@ class TerminalSemanticsTest {
         val view = display.inputHost as TerminalInputView
         assertTrue(view.isFocused)
         assertTrue(view.onCheckIsTextEditor())
+    }
+
+    /** The node that accessibility services scroll. */
+    private fun scrollableNode(): SemanticsNode =
+        composeRule
+            .onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
+            .fetchSemanticsNode()
+
+    /** The scroll actions that a screen reader is offered on the node [id], forward first. */
+    private fun scrollActions(view: View, id: Int): List<Int> {
+        val actions = view.accessibilityNodeProvider.createAccessibilityNodeInfo(id)!!.actionList
+        return listOf(ACTION_SCROLL_FORWARD, ACTION_SCROLL_BACKWARD).filter { action ->
+            actions.any { it.id == action }
+        }
     }
 }

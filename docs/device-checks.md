@@ -153,6 +153,9 @@ Enable Settings → Accessibility → TalkBack, open the sample app, and type `u
 | 4.2 | Put a finger on a row of the terminal and trace it (explore by touch) | The touched row is read, and the focus frame overlaps that row |
 | 4.3 | Double-tap while the terminal has focus | The keyboard appears |
 | 4.4 | Type `ls` with the keyboard and press Enter | `ls` is shown in the terminal, followed by a newline |
+| 4.5 | Run `seq 200`, then scroll back with TalkBack's scroll gesture or menu (Scroll up / Scroll backward) | The display shows the lines a screenful earlier; scrolling forward returns to the screen |
+| 4.6 | Run `seq 200`, put the focus on the first row, and swipe left | The display scrolls back and the focus moves to a row of the scrollback |
+| 4.7 | Run `less` on a long file, and open TalkBack's menu with the focus on a row | There is no scroll action |
 
 ## 5. Rendering performance
 

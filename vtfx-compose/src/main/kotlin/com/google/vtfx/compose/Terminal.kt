@@ -67,9 +67,13 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalTextToolbar
 import androidx.compose.ui.platform.TextToolbar
+import androidx.compose.ui.semantics.ScrollAxisRange
 import androidx.compose.ui.semantics.SemanticsPropertyReceiver
 import androidx.compose.ui.semantics.isSensitiveData
+import androidx.compose.ui.semantics.scrollBy
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.text
+import androidx.compose.ui.semantics.verticalScrollAxisRange
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.LayoutDirection
@@ -87,6 +91,7 @@ import com.google.vtfx.session.TerminalSession
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.roundToInt
+import kotlin.math.sign
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.drop
@@ -428,6 +433,8 @@ internal fun Terminal(
                     )
                 }
                 .onGloballyPositioned { gridOrigin = it.positionInRoot() }
+                // Outside the zoom, so that the amounts to scroll are in pixels of the display.
+                .scrollbackSemantics(display, metrics)
                 // The platform's text loupe, over the text that a touch selects.
                 .magnifier(
                     sourceCenter = {
@@ -515,6 +522,37 @@ internal fun Terminal(
         FlingRunner(display)
     }
 }
+
+/**
+ * Lets accessibility services scroll the display through the scrollback, as a swipe does (section
+ * 11 of compose-input.md, docs/decisions/0085). The rows are the children of the node, so that a
+ * screen reader that scrolls a container when its focus leaves the first child can scroll back.
+ *
+ * The position counts the lines from the screen up, as in a list laid out from its end, so that it
+ * stays put while the display follows the output; on the alternate screen, there is no scrollback,
+ * and nothing to scroll.
+ */
+private fun Modifier.scrollbackSemantics(display: TerminalDisplay, metrics: CellMetrics): Modifier =
+    semantics {
+        verticalScrollAxisRange =
+            ScrollAxisRange(
+                value = {
+                    display.scrollOffset.coerceAtMost(display.session.scrollbackSize).toFloat()
+                },
+                maxValue = { display.session.scrollbackSize.toFloat() },
+                reverseScrolling = true,
+            )
+        scrollBy { _, pixels ->
+            // A row on the display is magnified by the zoom, so that a page is the rows in view.
+            val rows = pixels / (metrics.height * display.zoom)
+            // At least a line, so that an amount smaller than a row still scrolls.
+            val lines = rows.toInt().takeIf { it != 0 } ?: rows.sign.toInt()
+            val before = display.scrollOffset
+            display.stopFling()
+            display.scrollBy(lines)
+            display.scrollOffset != before
+        }
+    }
 
 /**
  * Exposes the displayed text to accessibility services as one node per row, so that a screen reader
