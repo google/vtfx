@@ -266,4 +266,22 @@ class CompactLineTest {
         assertEquals("b\u0308", line.textAt(1))
         assertRoundTrip(line)
     }
+
+    @Test
+    fun uniformTrailingStyleAndBlankLinesShareEmptyArrays() {
+        val blank = Line(20)
+        assertRoundTrip(blank)
+        val plain = Line(20)
+        plain.write(0, "hello")
+        assertRoundTrip(plain)
+        val uniformNonDefault = Line(20, blueBackground.erased())
+        uniformNonDefault.write(0, "hello", blueBackground.erased())
+        assertRoundTrip(uniformNonDefault)
+        // Uniform text whose style differs from trailingStyle still keeps its style on round-trip.
+        val uniformDiff = Line(20)
+        uniformDiff.write(0, "hello", red)
+        assertRoundTrip(uniformDiff)
+        assertTrue(blank.compact().estimatedBytes < plain.compact().estimatedBytes)
+        assertTrue(plain.compact().estimatedBytes < uniformDiff.compact().estimatedBytes)
+    }
 }

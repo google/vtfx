@@ -600,13 +600,26 @@ internal class Line(columns: Int, style: CellStyle = CellStyle.Default) {
                 }
             }
         }
+        val compactCodes = if (end == 0) CompactLine.EMPTY_CODES else codes.copyOf(end)
+        val compactStyles: LongArray
+        val compactStyledCells: Int
+        if (uniform) {
+            if (styleEnd == 0 || firstStyle == trailingStyle) {
+                compactStyles = CompactLine.EMPTY_STYLES
+                compactStyledCells = 0
+            } else {
+                compactStyles = LongArray(1) { firstStyle }
+                compactStyledCells = styleEnd
+            }
+        } else {
+            compactStyles = styles.copyOf(styleEnd)
+            compactStyledCells = styleEnd
+        }
         return CompactLine(
             columns = codes.size,
-            codes = codes.copyOf(end),
-            styles =
-                if (uniform) LongArray(minOf(styleEnd, 1)) { firstStyle }
-                else styles.copyOf(styleEnd),
-            styledCells = styleEnd,
+            codes = compactCodes,
+            styles = compactStyles,
+            styledCells = compactStyledCells,
             trailingStyle = trailingStyle,
             clusterText = clusterText,
             clusterIndex = clusterIndex,
@@ -701,9 +714,8 @@ internal class CompactLine(
     private val columns: Int,
     private val codes: IntArray,
     /**
-     * One style for each of the first [styledCells] cells, or one for all of them. These are the
-     * cells of [codes], and the blank cells after them up to the last whose style is not
-     * [trailingStyle].
+     * One style for each of the first [styledCells] cells, one style for all of them when uniform
+     * and different from [trailingStyle], or [EMPTY_STYLES] when every cell has [trailingStyle].
      */
     private val styles: LongArray,
     /** The number of cells, from the first, whose style [styles] gives. */
@@ -753,9 +765,9 @@ internal class CompactLine(
 
     fun expand(): Line {
         val line = Line(columns, CellStyle(trailingStyle))
-        codes.copyInto(line.codes)
+        if (codes.isNotEmpty()) codes.copyInto(line.codes)
         if (styles.size == styledCells) {
-            styles.copyInto(line.styles)
+            if (styles.isNotEmpty()) styles.copyInto(line.styles)
         } else {
             line.styles.fill(styles[0], 0, styledCells)
         }
@@ -795,10 +807,8 @@ internal class CompactLine(
      */
     val estimatedBytes: Int =
         OBJECT +
-            ARRAY +
-            codes.size * 4 +
-            ARRAY +
-            styles.size * 8 +
+            (if (codes.isEmpty()) 0 else ARRAY + codes.size * 4) +
+            (if (styles.isEmpty()) 0 else ARRAY + styles.size * 8) +
             (clusterText?.let { OBJECT + ARRAY + it.length * 2 } ?: 0) +
             (clusterIndex?.let { ARRAY + it.size * 4 } ?: 0) +
             (links?.let { ARRAY + it.size * 4 } ?: 0) +
@@ -808,6 +818,10 @@ internal class CompactLine(
     companion object {
         private const val OBJECT = 16
         private const val ARRAY = 16
+
+        /** Shared empty arrays for blank lines and lines whose style matches [trailingStyle]. */
+        val EMPTY_CODES: IntArray = IntArray(0)
+        val EMPTY_STYLES: LongArray = LongArray(0)
 
         /**
          * The bits of an entry of [clusterIndex] below the column: enough for the end of the
