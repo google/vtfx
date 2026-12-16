@@ -32,6 +32,20 @@ internal class Line(columns: Int, style: CellStyle = CellStyle.Default) {
     var styles: LongArray = LongArray(columns).also { it.fill(style.bits) }
         private set
 
+    /**
+     * The style bits held by every cell from [touchedEnd] to the end of the line. Every cell in
+     * `[touchedEnd, codes.size)` has [BLANK] in [codes], [clearStyleBits] in [styles], and no
+     * cluster, hyperlink, or underline color.
+     */
+    private var clearStyleBits: Long = style.bits
+
+    /**
+     * Exclusive upper bound on columns modified since the line was created or last cleared. Every
+     * cell at or after this column is an untouched blank with [clearStyleBits], so [compact],
+     * [clear], and [contentEnd] do not scan or fill past it.
+     */
+    private var touchedEnd: Int = 0
+
     private var clusters: Array<String?>? = null
 
     /** The hyperlink id of each cell (0 for none), allocated when the first link is written. */
@@ -195,6 +209,7 @@ internal class Line(columns: Int, style: CellStyle = CellStyle.Default) {
             array[column] = underlineColor
             if (width == 2) array[column + 1] = underlineColor
         }
+        if (end > touchedEnd) touchedEnd = end
         markChanged()
     }
 
@@ -213,6 +228,7 @@ internal class Line(columns: Int, style: CellStyle = CellStyle.Default) {
             (underlineColors ?: IntArray(codes.size).also { underlineColors = it })[column] =
                 underlineColor
         }
+        if (column + 1 > touchedEnd) touchedEnd = column + 1
         markChanged()
     }
 
@@ -252,6 +268,7 @@ internal class Line(columns: Int, style: CellStyle = CellStyle.Default) {
                 end,
             )
         }
+        if (end > touchedEnd) touchedEnd = end
         markChanged()
     }
 
@@ -283,6 +300,7 @@ internal class Line(columns: Int, style: CellStyle = CellStyle.Default) {
         array[column + 1] = null
         links?.let { it[column + 1] = it[column] }
         underlineColors?.let { it[column + 1] = it[column] }
+        if (column + 2 > touchedEnd) touchedEnd = column + 2
     }
 
     /** Whether [other] shows the same cells: characters, styles, hyperlinks, underline colors. */
@@ -318,7 +336,7 @@ internal class Line(columns: Int, style: CellStyle = CellStyle.Default) {
 
     /** The column after the last cell that is not blank, or 0 if the line is blank. */
     fun contentEnd(): Int {
-        var end = codes.size
+        var end = touchedEnd
         while (end > 0 && codes[end - 1] == BLANK) end--
         return end
     }
@@ -359,9 +377,26 @@ internal class Line(columns: Int, style: CellStyle = CellStyle.Default) {
     fun erase(from: Int, to: Int, style: CellStyle) {
         val end = minOf(to, codes.size)
         if (from >= end) return
-        breakWide(from, style)
-        breakWide(end - 1, style)
-        fillBlank(from, end, style)
+        val styleBits = style.bits
+        if (styleBits == clearStyleBits) {
+            if (from < touchedEnd) {
+                val fillEnd = minOf(end, touchedEnd)
+                breakWide(from, style)
+                breakWide(fillEnd - 1, style)
+                fillBlank(from, fillEnd, style)
+                if (end >= touchedEnd) touchedEnd = from
+            }
+        } else {
+            breakWide(from, style)
+            breakWide(end - 1, style)
+            fillBlank(from, end, style)
+            if (from == 0 && end == codes.size) {
+                clearStyleBits = styleBits
+                touchedEnd = 0
+            } else if (end > touchedEnd) {
+                touchedEnd = end
+            }
+        }
         markChanged()
     }
 
@@ -384,6 +419,11 @@ internal class Line(columns: Int, style: CellStyle = CellStyle.Default) {
         // The cells to fill still hold their values from before the shift, so they are filled
         // without breakWide, which would erase half of a character that has moved.
         fillBlank(column, column + n, style)
+        if (style.bits != clearStyleBits) {
+            touchedEnd = minOf(codes.size, maxOf(touchedEnd + n, column + n))
+        } else if (column < touchedEnd) {
+            touchedEnd = minOf(codes.size, touchedEnd + n)
+        }
         markChanged()
     }
 
@@ -398,31 +438,47 @@ internal class Line(columns: Int, style: CellStyle = CellStyle.Default) {
         shift(column + n, column, codes.size - column - n)
         // As in insertBlanks: the cells to fill still hold their values from before the shift.
         fillBlank(codes.size - n, codes.size, style)
+        if (style.bits != clearStyleBits) {
+            touchedEnd = codes.size
+        }
         markChanged()
     }
 
     /**
-     * Sets the clusters, links, and underline colors of the first cells, and the anchored
-     * [placements], when expanding a [CompactLine] into this new line. [clusters], unlike the
-     * others, must be a new array of [columns] cells, which this line takes. The placements do not
-     * learn of it, so this line must only be read or laid out again, as reflow does.
+     * Sets the clusters, links, underline colors, and [touchedEnd] of the first cells, and the
+     * anchored [placements], when expanding a [CompactLine] into this new line. [clusters], unlike
+     * the others, must be a new array of [columns] cells, which this line takes. The placements do
+     * not learn of it, so this line must only be read or laid out again, as reflow does.
      */
     fun restore(
         clusters: Array<String?>?,
         links: IntArray?,
         underlineColors: IntArray?,
         placements: ArrayList<Placement>?,
+        touchedEnd: Int,
     ) {
         this.clusters = clusters
         this.links = links?.copyOf(codes.size)
         this.underlineColors = underlineColors?.copyOf(codes.size)
         anchors = placements
+        this.touchedEnd = touchedEnd
         markChanged()
     }
 
     fun clear(style: CellStyle) {
-        codes.fill(BLANK)
-        styles.fill(style.bits)
+        val styleBits = style.bits
+        if (styleBits == clearStyleBits) {
+            if (touchedEnd > 0) {
+                codes.fill(BLANK, 0, touchedEnd)
+                styles.fill(styleBits, 0, touchedEnd)
+                touchedEnd = 0
+            }
+        } else {
+            codes.fill(BLANK)
+            styles.fill(styleBits)
+            clearStyleBits = styleBits
+            touchedEnd = 0
+        }
         clusters = null
         links = null
         underlineColors = null
@@ -438,6 +494,8 @@ internal class Line(columns: Int, style: CellStyle = CellStyle.Default) {
         line.links = links?.copyOf()
         line.underlineColors = underlineColors?.copyOf()
         line.isWrapped = isWrapped
+        line.clearStyleBits = clearStyleBits
+        line.touchedEnd = touchedEnd
         return line
     }
 
@@ -452,11 +510,13 @@ internal class Line(columns: Int, style: CellStyle = CellStyle.Default) {
         val codes = codes
         val styles = styles
         val size = codes.size
-        var end = size
+        val bound = touchedEnd
+        var end = bound
         while (end > 0 && codes[end - 1] == BLANK) end--
-        val trailingStyle = if (size == 0) 0L else styles[size - 1]
+        val trailingStyle =
+            if (size == 0) 0L else if (bound < size) clearStyleBits else styles[size - 1]
         // Blank cells erased with another background than the last cell's keep their styles.
-        var styleEnd = size
+        var styleEnd = bound
         while (styleEnd > end && styles[styleEnd - 1] == trailingStyle) styleEnd--
         val firstStyle = if (size == 0) 0L else styles[0]
         var sameStyles = 1
@@ -513,6 +573,7 @@ internal class Line(columns: Int, style: CellStyle = CellStyle.Default) {
             line.underlineColors?.set(newColumns - 1, 0)
         }
         line.isWrapped = isWrapped
+        line.touchedEnd = if (clearStyleBits == line.clearStyleBits) minOf(touchedEnd, n) else n
         return line
     }
 
@@ -633,6 +694,7 @@ internal class CompactLine(
             links,
             underlineColors,
             anchors?.filterTo(ArrayList()) { it.isAlive }?.takeIf { it.isNotEmpty() },
+            maxOf(codes.size, styledCells),
         )
         line.isWrapped = isWrapped
         return line

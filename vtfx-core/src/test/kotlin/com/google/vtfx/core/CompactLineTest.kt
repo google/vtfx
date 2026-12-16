@@ -182,4 +182,53 @@ class CompactLineTest {
         long.write(0, "a".repeat(200))
         assertTrue(short.compact().estimatedBytes < long.compact().estimatedBytes / 10)
     }
+
+    @Test
+    fun highWaterMarkPreservesMutationsAndBackgroundErase() {
+        // Same-style clear followed by short ASCII write.
+        val line = Line(20)
+        line.setAscii(0, "hello world".toByteArray(), 0, 11, CellStyle.Default.bits, 0, 0)
+        line.clear(CellStyle.Default)
+        line.setNarrow(0, 'x'.code, red.bits, 0, 0)
+        assertEquals(1, line.contentEnd())
+        assertRoundTrip(line)
+
+        // Clear with a non-default background, then erase a prefix back to default.
+        line.clear(blueBackground.erased())
+        assertEquals(0, line.contentEnd())
+        assertRoundTrip(line)
+        line.erase(0, 5, CellStyle.Default)
+        assertRoundTrip(line)
+
+        // insertBlanks shifts text past the previous high-water mark and supports background erase.
+        val ins = Line(12)
+        ins.write(0, "abcd")
+        ins.insertBlanks(1, 3, blueBackground.erased())
+        assertEquals(7, ins.contentEnd())
+        assertRoundTrip(ins)
+
+        // deleteChars fills the right edge with a non-default background.
+        val del = Line(12)
+        del.write(0, "abcd")
+        del.deleteChars(1, 2, blueBackground.erased())
+        assertEquals(2, del.contentEnd())
+        assertRoundTrip(del)
+
+        // makeWide extends the high-water mark by one column past the narrow base cell.
+        val flag = Line(10)
+        flag.set(3, 0x1F1EF, 1, CellStyle.Default)
+        flag.makeWide(3, 0x1F1F5)
+        assertEquals(5, flag.contentEnd())
+        assertRoundTrip(flag)
+
+        // copy, resized (grow and shrink with non-default clear style), and expand->compact.
+        val styled = Line(8, blueBackground.erased())
+        styled.write(0, "hi")
+        assertRoundTrip(styled.copy())
+        assertRoundTrip(styled.resized(14))
+        assertRoundTrip(styled.resized(4))
+        val reExpanded = styled.compact().expand()
+        reExpanded.write(3, "z", red)
+        assertRoundTrip(reExpanded)
+    }
 }
