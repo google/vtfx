@@ -3,6 +3,19 @@
 This file lists the notable changes of each release of vtfx, newest first.
 Versions follow Semantic Versioning; before 1.0, any release may break compatibility ([topic 2 of docs/decisions/0087](docs/decisions/0087-public-api.md)).
 
+## 1.0.0-rc.6 - Unreleased
+
+This is the sixth release candidate of 1.0.0. It lets accessibility services scroll the scrollback, fixes two defects, and leaves the public API as it was in 1.0.0-rc.5 ([topic 5 of docs/decisions/0110](docs/decisions/0110-compatibility-from-1-0.md)).
+
+### Changed
+
+- `vtfx-compose`: Accessibility services can now scroll the scrollback. The rows of `Terminal` have a parent node with a vertical scroll range and scroll actions, so Switch Access and the scroll actions of screen readers scroll the scrollback a page at a time, and TalkBack, moving past the first or the last row on the screen, scrolls one page and moves to the line just before or after. On the alternate screen there is nothing to scroll, since a swipe there sends arrow keys to the host ([docs/decisions/0085](docs/decisions/0085-compose-interaction.md)). Before, nothing in the tree could be scrolled.
+
+### Fixed
+
+- `vtfx-session`: Text that the app sends with `TerminalSession.sendText` no longer takes the sticky modifiers, which stay armed, as for `paste`. Before, its first character took them as if the user had typed it, so an app that ran `ls` with `sendText` while the user had Ctrl armed sent Ctrl+L and `s`. The composing text that `sendText` commits first was typed by the user, so it still takes them.
+- `vtfx-compose`: The loupe of a long press and of a dragged selection handle now has the corners of the platform's text loupe, as in `TextView` and Compose's text fields, a pill on many devices ([docs/decisions/0100](docs/decisions/0100-zoom-fling-loupe-and-scrolling.md)). Before, it was a rectangle with almost square corners.
+
 ## 1.0.0-rc.5 - 2026-12-16
 
 This is the fifth release candidate of 1.0.0. It moves the colors and the cursor style from the style of `Terminal` to the session, adds `TerminalPreview`, and fixes three defects. Apps that set colors or the cursor style need changes ([topic 5 of docs/decisions/0110](docs/decisions/0110-compatibility-from-1-0.md)).
