@@ -291,10 +291,12 @@ public class TerminalSession(
     private var stickyModifiersState = KeyModifiers.None
 
     /**
-     * Modifiers to apply to the next key or typed character, for an auxiliary key bar with Ctrl and
-     * Alt keys. Cleared once applied. [TerminalSessionListener.onStickyModifiersChanged] reports
-     * the changes. Setting modifiers first sends the composing text, which was typed before them,
-     * without them: they apply only to what is typed after.
+     * Modifiers to apply to the next key or character that the user types, through the IME or a
+     * hardware key, or that the app sends with [sendKey], for an auxiliary key bar with Ctrl and
+     * Alt keys. Cleared once applied. Text from the app ([sendText], [paste]) does not take them,
+     * and they stay armed. [TerminalSessionListener.onStickyModifiersChanged] reports the changes.
+     * Setting modifiers first sends the composing text, which was typed before them, without them:
+     * they apply only to what is typed after.
      *
      * @throws IllegalStateException on set, if called from [HostConnection.write] or from
      *   [ClipboardAccess] during an OSC 52 request.
@@ -344,8 +346,17 @@ public class TerminalSession(
      */
     private var pastedClipboard: ClipboardText? = null
 
-    /** Whether to send keys without the sticky modifiers, during [sendScrollKey]. */
+    /**
+     * Whether to send keys without the sticky modifiers, during [sendScrollKey] and the app's text
+     * of [sendText].
+     */
     private var keepStickyModifiers = false
+
+    /**
+     * Whether to send text without the sticky modifiers, during the app's text of [sendText]. Apart
+     * from [keepStickyModifiers], since a scroll key commits the composing text with them.
+     */
+    private var sendingAppText = false
 
     /** Used only within [input], with [lock] held. */
     private val editor =
@@ -356,7 +367,7 @@ public class TerminalSession(
                     val modes = terminal.modes
                     when (input) {
                         is HostInput.Text ->
-                            if (stickyModifiersState.isEmpty)
+                            if (sendingAppText || stickyModifiersState.isEmpty)
                                 outbox += { writer.sendText(input.text) }
                             else sendTextWithModifiers(input.text, modes)
                         // The count is bounded by the history's limit and the DELs before the
@@ -783,19 +794,34 @@ public class TerminalSession(
      * even if the host enabled bracketed paste: send text from elsewhere, such as the clipboard,
      * with [paste]. HT is sent as is, and other control characters, such as ESC, are removed: send
      * Esc and keys with Ctrl with [sendKey]. The IME does not see the text afterwards, so it may be
-     * a secret, such as a saved password.
+     * a secret, such as a saved password. The text does not take [stickyModifiers], which are for
+     * the keys the user types: they stay armed. The composing text committed first was typed by the
+     * user, so it takes them if they were armed before it was typed.
      *
      * @throws IllegalStateException if called from [HostConnection.write] or from [ClipboardAccess]
      *   during an OSC 52 request.
      */
     public fun sendText(text: String) {
-        input(userAction = true) { it.typeText(text) }
+        input(userAction = true) { editor ->
+            // The user's pending input first, with the sticky modifiers; then the app's text,
+            // without them.
+            editor.sendPendingInput()
+            keepStickyModifiers = true
+            sendingAppText = true
+            try {
+                editor.typeText(text)
+            } finally {
+                keepStickyModifiers = false
+                sendingAppText = false
+            }
+        }
     }
 
     /**
      * Pastes [text], bracketed if the host enabled bracketed paste. Composing text is committed and
      * sent first. Line breaks become CR, HT is kept, and other control characters (such as ESC) are
-     * removed, so pasted text cannot end a bracketed paste early.
+     * removed, so pasted text cannot end a bracketed paste early. The text does not take
+     * [stickyModifiers], which stay armed.
      *
      * @throws IllegalStateException if called from [HostConnection.write] or from [ClipboardAccess]
      *   during an OSC 52 request.

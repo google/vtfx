@@ -365,9 +365,9 @@ class TerminalSessionTest {
         feed("\u001b[>1u")
         session.sendKey(KeyStroke.Special(TerminalKey.Escape))
         session.stickyModifiers = KeyModifiers.of(ctrl = true)
-        session.sendText("c")
+        session.edit { it.commitText("c") }
         // Typed text without modifiers stays text.
-        session.sendText("d")
+        session.edit { it.commitText("d") }
         feed("\u001b[<u")
         session.sendKey(KeyStroke.Special(TerminalKey.Escape))
         assertEquals("\u001b[27u\u001b[99;5ud\u001b", sent.toString())
@@ -438,8 +438,32 @@ class TerminalSessionTest {
     fun stickyModifiersApplyToTheTypedTextNotToTheComposingTextBeforeIt() {
         session.edit { it.setComposingText("ab") }
         session.stickyModifiers = KeyModifiers.of(ctrl = true)
-        session.sendText("c")
+        session.edit { it.commitText("c") }
         assertEquals("ab\u0003", sent.toString())
+    }
+
+    @Test
+    fun sendTextLeavesTheStickyModifiersArmed() {
+        // The app's text, such as a command it runs, is not a key the user typed: a Ctrl armed on
+        // the key bar would turn "ls" into Ctrl+L and "s".
+        session.stickyModifiers = KeyModifiers.of(ctrl = true)
+        session.sendText("ls\r")
+        assertEquals("ls\r", sent.toString())
+        assertEquals(KeyModifiers.of(ctrl = true), session.stickyModifiers)
+        assertEquals(listOf(KeyModifiers.of(ctrl = true)), stickyModifiersChanges)
+        session.sendKey(KeyStroke.Special(TerminalKey.Left))
+        assertEquals("ls\r\u001b[1;5D", sent.toString())
+    }
+
+    @Test
+    fun sendTextSendsTheTextComposedAfterArmingWithTheStickyModifiers() {
+        session.stickyModifiers = KeyModifiers.of(ctrl = true)
+        session.edit { it.setComposingText("c") }
+        session.sendText("x")
+        // The user typed the composing text after arming, so it takes them; the app's text does
+        // not.
+        assertEquals("\u0003x", sent.toString())
+        assertEquals(KeyModifiers.None, session.stickyModifiers)
     }
 
     @Test
@@ -473,12 +497,18 @@ class TerminalSessionTest {
     }
 
     @Test
-    fun stickyModifiersApplyToATypedHtAsTheTabKey() {
-        session.stickyModifiers = KeyModifiers.of(shift = true)
-        session.sendText("\t")
+    fun stickyModifiersApplyToAnHtKeyAsTheTabKey() {
         session.stickyModifiers = KeyModifiers.of(shift = true)
         session.sendKey(characterKey('\t'.code))
-        assertEquals("\u001b[Z\u001b[Z", sent.toString())
+        assertEquals("\u001b[Z", sent.toString())
+    }
+
+    @Test
+    fun anHtThatTheAppSendsAsTextLeavesTheStickyModifiersArmed() {
+        session.stickyModifiers = KeyModifiers.of(shift = true)
+        session.sendText("\t")
+        assertEquals("\t", sent.toString())
+        assertEquals(KeyModifiers.of(shift = true), session.stickyModifiers)
     }
 
     @Test
@@ -541,7 +571,7 @@ class TerminalSessionTest {
         assertEquals("teh", sent.toString())
         assertEquals(1, editorResets)
         assertEquals(0, restarts)
-        session.sendText("c")
+        session.edit { it.commitText("c") }
         assertEquals("teh\u0003", sent.toString())
     }
 
@@ -1172,7 +1202,7 @@ class TerminalSessionTest {
             other.feed("hello".toByteArray(Charsets.UTF_8))
             assertEquals("hello", other.snapshot().line(0).text().trimEnd())
             other.stickyModifiers = KeyModifiers.of(ctrl = true)
-            other.sendText("c")
+            other.edit { it.commitText("c") }
             other.directInput = true
             assertTrue(other.directInput)
             other.resize(30, 10)
