@@ -20,6 +20,7 @@ import android.widget.Magnifier
 import androidx.compose.ui.geometry.Offset
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
+import org.robolectric.annotation.RealObject
 
 /**
  * Records where the platform's loupe shows, without its window: Robolectric's surfaces cannot back
@@ -28,9 +29,12 @@ import org.robolectric.annotation.Implements
  */
 @Implements(Magnifier::class)
 class ShadowMagnifier {
+    @RealObject private lateinit var magnifier: Magnifier
+
     @Implementation
     protected fun show(sourceCenterX: Float, sourceCenterY: Float) {
         shownAt = Offset(sourceCenterX, sourceCenterY)
+        shown = magnifier
     }
 
     @Implementation
@@ -41,6 +45,7 @@ class ShadowMagnifier {
         magnifierCenterY: Float,
     ) {
         shownAt = Offset(sourceCenterX, sourceCenterY)
+        shown = magnifier
     }
 
     @Implementation protected fun update() {}
@@ -48,6 +53,7 @@ class ShadowMagnifier {
     @Implementation
     protected fun dismiss() {
         shownAt = null
+        shown = null
     }
 
     companion object {
@@ -56,5 +62,8 @@ class ShadowMagnifier {
          * it magnifies, or null if it was dismissed.
          */
         @JvmStatic var shownAt: Offset? = null
+
+        /** The loupe that was shown last, for its look, or null if it was dismissed. */
+        @JvmStatic var shown: Magnifier? = null
     }
 }

@@ -385,12 +385,20 @@ types = [
 ]
 members = [
     "android/content/Context.getSystemService(Ljava/lang/Class;)",
+    # The corner radius of the platform's text loupe, read from the device's default theme, as
+    # android.widget.Magnifier reads it for text fields (docs/decisions/0100). Styled attributes
+    # only read values of the theme.
+    "android/content/Context.obtainStyledAttributes([I)",
+    "android/content/res/TypedArray.getDimension",
+    "android/content/res/TypedArray.recycle",
     "android/graphics/Bitmap.createBitmap",
     "android/graphics/Typeface.create",
     # Typefaces are keys of a cache.
     "android/graphics/Typeface.hashCode",
     # Information leaks through the log; only warnings are written.
     "android/util/Log.w",
+    # The device's default theme, for the corner radius of the text loupe (docs/decisions/0100).
+    "android/view/ContextThemeWrapper.<init>(Landroid/content/Context;I)",
     "android/view/View.<init>",
     "android/view/View.dispatchKeyEventPreIme",
     "android/view/View.getContext",
@@ -436,6 +444,9 @@ members = [
     "android/view/inputmethod/InputMethodManager.updateSelection",
     # The color of the selection handles (docs/decisions/0097).
     "androidx/compose/foundation/text/selection/TextSelectionColorsKt.getLocalTextSelectionColors",
+    # The context whose resources hold the device's default theme, for the corner radius of the
+    # text loupe (docs/decisions/0100).
+    "androidx/compose/ui/platform/AndroidCompositionLocals_androidKt.getLocalContext",
     "androidx/compose/ui/platform/CompositionLocalsKt.getLocalDensity",
     "androidx/compose/ui/platform/CompositionLocalsKt.getLocalFontFamilyResolver",
     # The vibration of a selection handle moving a cell (docs/decisions/0097).

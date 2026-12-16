@@ -23,6 +23,7 @@ import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.inputmethod.InputMethodManager
+import android.widget.Magnifier
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
@@ -370,6 +371,28 @@ class TerminalGesturesTest {
         composeRule.waitForIdle()
         assertEquals(null, display.loupeCenter)
         assertEquals(null, ShadowMagnifier.shownAt)
+    }
+
+    @Test
+    fun theLoupeLooksLikeTheLoupeOfTextFields() {
+        show("hello world")
+        pressAndHold(Offset(10f, 10f))
+        val loupe = ShadowMagnifier.shown!!
+        // The only public way to the platform's text loupe, which Compose's text fields use too
+        // (useTextDefault): its corners come from the device's default theme. Its overlay is not
+        // reachable through Compose's public magnifier (docs/decisions/0100).
+        @Suppress("DEPRECATION") val textLoupe = Magnifier(view)
+        assertEquals(textLoupe.width, loupe.width)
+        assertEquals(textLoupe.height, loupe.height)
+        assertEquals(textLoupe.zoom, loupe.zoom, 0f)
+        assertEquals(textLoupe.elevation, loupe.elevation, 0f)
+        assertEquals(textLoupe.cornerRadius, loupe.cornerRadius, 0f)
+        assertEquals(
+            textLoupe.defaultVerticalSourceToMagnifierOffset,
+            loupe.defaultVerticalSourceToMagnifierOffset,
+        )
+        assertEquals(textLoupe.isClippingEnabled, loupe.isClippingEnabled)
+        composeRule.onRoot().performTouchInput { up() }
     }
 
     @Test

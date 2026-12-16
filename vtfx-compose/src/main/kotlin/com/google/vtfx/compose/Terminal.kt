@@ -18,7 +18,9 @@
 
 package com.google.vtfx.compose
 
+import android.content.Context
 import android.util.Log
+import android.view.ContextThemeWrapper
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -62,6 +64,7 @@ import androidx.compose.ui.node.SemanticsModifierNode
 import androidx.compose.ui.node.invalidateSemantics
 import androidx.compose.ui.node.observeReads
 import androidx.compose.ui.platform.InspectorInfo
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFontFamilyResolver
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -76,6 +79,7 @@ import androidx.compose.ui.semantics.text
 import androidx.compose.ui.semantics.verticalScrollAxisRange
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.constrainWidth
@@ -228,6 +232,7 @@ internal fun Terminal(
         onDispose { state.detach(display) }
     }
     val density = LocalDensity.current
+    val loupeCornerRadius = rememberTextLoupeCornerRadius()
     val rendering = rememberTerminalRendering(style)
     val metrics = rendering.metrics
     val renderer = rendering.renderer
@@ -439,7 +444,8 @@ internal fun Terminal(
                 .magnifier(
                     sourceCenter = {
                         display.loupeCenter?.let { display.toDisplay(it) } ?: Offset.Unspecified
-                    }
+                    },
+                    cornerRadius = loupeCornerRadius,
                 )
                 .terminalPanAndZoom(display, metrics)
                 .then(if (zoomed) Modifier.clipToBounds() else Modifier)
@@ -532,6 +538,31 @@ internal fun Terminal(
  * stays put while the display follows the output; on the alternate screen, there is no scrollback,
  * and nothing to scroll.
  */
+/**
+ * The corner radius of the platform's text loupe: that of the dialogs of the device's default
+ * theme, whatever the app's theme, as `android.widget.Magnifier` takes it for the loupe of text
+ * fields. Compose's public `Modifier.magnifier` shows the platform's generic loupe, whose corners
+ * are almost square (docs/decisions/0100).
+ */
+@Composable
+private fun rememberTextLoupeCornerRadius(): Dp {
+    val context = LocalContext.current
+    val density = LocalDensity.current
+    return remember(context, density) {
+        val deviceDefault: Context =
+            ContextThemeWrapper(context, android.R.style.Theme_DeviceDefault)
+        val attributes =
+            deviceDefault.obtainStyledAttributes(intArrayOf(android.R.attr.dialogCornerRadius))
+        val radius =
+            try {
+                attributes.getDimension(0, 0f)
+            } finally {
+                attributes.recycle()
+            }
+        with(density) { radius.toDp() }
+    }
+}
+
 private fun Modifier.scrollbackSemantics(display: TerminalDisplay, metrics: CellMetrics): Modifier =
     this then ScrollbackSemanticsElement(display, metrics)
 
