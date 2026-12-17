@@ -3,6 +3,14 @@
 This file lists the notable changes of each release of vtfx, newest first.
 Versions follow Semantic Versioning; before 1.0, any release may break compatibility ([topic 2 of docs/decisions/0087](docs/decisions/0087-public-api.md)).
 
+## 1.0.0-rc.7 - Unreleased
+
+This is the seventh release candidate of 1.0.0. It makes the terminal emulation faster and leaves the public API as it was in 1.0.0-rc.6 ([topic 5 of docs/decisions/0110](docs/decisions/0110-compatibility-from-1-0.md)).
+
+### Changed
+
+- `vtfx-core`: `Terminal` processes the host's output faster and allocates much less memory while doing so, above all when lines scroll into the scrollback, for SGR sequences, and for runs of non-ASCII text. On a Pixel 9 (Android 16), `scripts/benchmark.py` measured 3.0 times the throughput of 1.0.0-rc.6 for ASCII text, 2.4 times for output with many SGRs, 3.2 times for Japanese, and 1.7 times for recordings of terminal sessions ([docs/research/performance-art-2026-12.md](docs/research/performance-art-2026-12.md)). What the terminal shows, and the memory budget of the scrollback (section 10 of [docs/design/emulation.md](docs/design/emulation.md)), are unchanged.
+
 ## 1.0.0-rc.6 - 2026-12-16
 
 This is the sixth release candidate of 1.0.0. It lets accessibility services scroll the scrollback, fixes two defects, and leaves the public API as it was in 1.0.0-rc.5 ([topic 5 of docs/decisions/0110](docs/decisions/0110-compatibility-from-1-0.md)).
