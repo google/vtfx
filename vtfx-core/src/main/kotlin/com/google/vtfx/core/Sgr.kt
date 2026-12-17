@@ -19,42 +19,62 @@ package com.google.vtfx.core
 import com.google.vtfx.core.parser.Params
 
 /**
- * The rendition that SGR sets. The underline color is kept apart from [style], whose 64 bits have
- * no room for it, and is written to the cells' side storage only while the style underlines
- * (docs/decisions/0079).
+ * The mutable rendition that SGR sets, updated in place to avoid allocating on every SGR sequence.
+ * The underline color is kept apart from [style], whose 64 bits have no room for it, and is written
+ * to the cells' side storage only while the style underlines (docs/decisions/0079).
  */
-internal data class Rendition(val style: CellStyle, val underlineColor: TerminalColor) {
+internal class Rendition {
+    var style: CellStyle = CellStyle.Default
+        private set
+
+    var underlineColor: TerminalColor = TerminalColor.Default
+        private set
+
     /**
      * The underline color written to cells, as [TerminalColor.bits]: 0 (the default) unless the
-     * style underlines, so that a color left set after the underline ends takes no memory. Computed
-     * once, since every character printed reads it.
+     * style underlines, so that a color left set after the underline ends takes no memory. Kept in
+     * sync by [set], [reset], and [apply], since every character printed reads it.
      */
-    val cellUnderlineColor: Int = if (style.underlines) underlineColor.bits else 0
+    var cellUnderlineColor: Int = 0
+        private set
 
-    companion object {
-        val Default = Rendition(CellStyle.Default, TerminalColor.Default)
+    /** Replaces the style and underline color, keeping [cellUnderlineColor] in sync. */
+    fun set(style: CellStyle, underlineColor: TerminalColor) {
+        this.style = style
+        this.underlineColor = underlineColor
+        cellUnderlineColor = if (style.underlines) underlineColor.bits else 0
     }
-}
 
-/**
- * Applies SGR (Select Graphic Rendition) parameters.
- *
- * Extended colors accept both the ITU T.416 form with ':' (38:2::R:G:B, 38:2:R:G:B, 38:5:N) and the
- * common xterm form with ';' (38;2;R;G;B, 38;5;N), for the foreground (38), the background (48),
- * and the underline (58). Unknown parameters are ignored.
- */
-internal object Sgr {
-    /** Returns the rendition that [params] make of [rendition]. */
-    fun apply(rendition: Rendition, params: Params): Rendition {
-        if (params.size == 0) return Rendition.Default
-        var result = rendition.style
-        var underlineColor = rendition.underlineColor
+    /** Returns the rendition to default colors and no attributes. */
+    fun reset() {
+        style = CellStyle.Default
+        underlineColor = TerminalColor.Default
+        cellUnderlineColor = 0
+    }
+
+    /**
+     * Applies SGR (Select Graphic Rendition) [params] in place.
+     *
+     * Extended colors accept both the ITU T.416 form with ':' (38:2::R:G:B, 38:2:R:G:B, 38:5:N) and
+     * the common xterm form with ';' (38;2;R;G;B, 38;5;N), for the foreground (38), the background
+     * (48), and the underline (58). Unknown parameters are ignored.
+     */
+    fun apply(params: Params) {
+        val size = params.size
+        if (size == 0 || (size == 1 && params[0] == 0)) {
+            reset()
+            return
+        }
+        var result = style
+        var underlineColor = underlineColor
         var i = 0
-        while (i < params.size) {
+        while (i < size) {
             val p = params[i]
             // The number of sub-parameters that follow p.
             var subCount = 0
-            while (params.isSubParameter(i + 1 + subCount)) subCount++
+            if (i + 1 < size) {
+                while (params.isSubParameter(i + 1 + subCount)) subCount++
+            }
             when (p) {
                 0 -> {
                     result = CellStyle.Default
@@ -65,104 +85,151 @@ internal object Sgr {
                 3 -> result = result.withFlag(CellStyle.ITALIC, true)
                 4 ->
                     result =
-                        result.withUnderline(underlineStyle(if (subCount > 0) params[i + 1] else 1))
+                        result.withUnderlineOrdinal(
+                            underlineOrdinal(if (subCount > 0) params[i + 1] else 1)
+                        )
                 5,
                 6 -> result = result.withFlag(CellStyle.BLINK, true)
                 7 -> result = result.withFlag(CellStyle.INVERSE, true)
                 8 -> result = result.withFlag(CellStyle.INVISIBLE, true)
                 9 -> result = result.withFlag(CellStyle.STRIKETHROUGH, true)
                 21 -> result = result.withUnderline(UnderlineStyle.Double)
-                22 ->
-                    result = result.withFlag(CellStyle.BOLD, false).withFlag(CellStyle.FAINT, false)
+                22 -> result = result.withFlag(CellStyle.BOLD or CellStyle.FAINT, false)
                 23 -> result = result.withFlag(CellStyle.ITALIC, false)
                 24 -> result = result.withUnderline(UnderlineStyle.None)
                 25 -> result = result.withFlag(CellStyle.BLINK, false)
                 27 -> result = result.withFlag(CellStyle.INVERSE, false)
                 28 -> result = result.withFlag(CellStyle.INVISIBLE, false)
                 29 -> result = result.withFlag(CellStyle.STRIKETHROUGH, false)
-                in 30..37 -> result = result.withForeground(TerminalColor.indexed(p - 30))
+                // Listed explicitly rather than as ranges so kotlinc emits a tableswitch.
+                30,
+                31,
+                32,
+                33,
+                34,
+                35,
+                36,
+                37 -> result = result.withForeground(TerminalColor.indexedUnchecked(p - 30))
                 38 -> {
-                    val (color, consumed) = extendedColor(params, i, subCount)
-                    if (color != null) result = result.withForeground(color)
-                    i += consumed
+                    val packed = extendedColor(params, i, subCount)
+                    val colorBits = packed.toInt()
+                    if (colorBits != NO_COLOR) {
+                        result = result.withForeground(TerminalColor(colorBits))
+                    }
+                    i += (packed ushr 32).toInt()
                 }
                 39 -> result = result.withForeground(TerminalColor.Default)
-                in 40..47 -> result = result.withBackground(TerminalColor.indexed(p - 40))
+                40,
+                41,
+                42,
+                43,
+                44,
+                45,
+                46,
+                47 -> result = result.withBackground(TerminalColor.indexedUnchecked(p - 40))
                 48 -> {
-                    val (color, consumed) = extendedColor(params, i, subCount)
-                    if (color != null) result = result.withBackground(color)
-                    i += consumed
+                    val packed = extendedColor(params, i, subCount)
+                    val colorBits = packed.toInt()
+                    if (colorBits != NO_COLOR) {
+                        result = result.withBackground(TerminalColor(colorBits))
+                    }
+                    i += (packed ushr 32).toInt()
                 }
                 49 -> result = result.withBackground(TerminalColor.Default)
                 53 -> result = result.withFlag(CellStyle.OVERLINE, true)
                 55 -> result = result.withFlag(CellStyle.OVERLINE, false)
                 58 -> {
-                    val (color, consumed) = extendedColor(params, i, subCount)
-                    if (color != null) underlineColor = color
-                    i += consumed
+                    val packed = extendedColor(params, i, subCount)
+                    val colorBits = packed.toInt()
+                    if (colorBits != NO_COLOR) underlineColor = TerminalColor(colorBits)
+                    i += (packed ushr 32).toInt()
                 }
                 59 -> underlineColor = TerminalColor.Default
-                in 90..97 -> result = result.withForeground(TerminalColor.indexed(p - 90 + 8))
-                in 100..107 -> result = result.withBackground(TerminalColor.indexed(p - 100 + 8))
+                90,
+                91,
+                92,
+                93,
+                94,
+                95,
+                96,
+                97 -> result = result.withForeground(TerminalColor.indexedUnchecked(p - 90 + 8))
+                100,
+                101,
+                102,
+                103,
+                104,
+                105,
+                106,
+                107 -> result = result.withBackground(TerminalColor.indexedUnchecked(p - 100 + 8))
             }
             i += 1 + subCount
         }
-        // The renditions that SGR sets over and over, such as the default after SGR 0, are not
-        // made again.
-        return when {
-            result == rendition.style && underlineColor == rendition.underlineColor -> rendition
-            result == CellStyle.Default && underlineColor == TerminalColor.Default ->
-                Rendition.Default
-            else -> Rendition(result, underlineColor)
-        }
+        set(result, underlineColor)
     }
 
     /**
-     * The style of SGR 4:[value]. SGR numbers the styles in the order of [UnderlineStyle]; an
-     * unknown value underlines once.
+     * The ordinal of the [UnderlineStyle] for SGR 4:[value]. SGR numbers the styles in the order of
+     * [UnderlineStyle]; an unknown value underlines once.
      */
-    private fun underlineStyle(value: Int): UnderlineStyle =
-        UnderlineStyle.entries.getOrElse(value) { UnderlineStyle.Single }
+    private fun underlineOrdinal(value: Int): Int =
+        if (value in 0 until UNDERLINE_STYLE_COUNT) value else UnderlineStyle.Single.ordinal
 
     /**
-     * Parses the color after 38, 48, or 58 at [i]. Returns the color, or null if it is malformed,
-     * and the number of ';'-separated parameters consumed beyond those counted in [subCount].
+     * Parses the color after 38, 48, or 58 at [i]. Packs the number of ';'-separated parameters
+     * consumed beyond those counted in [subCount] in the high 32 bits, and [TerminalColor.bits] (or
+     * [NO_COLOR] if malformed) in the low 32 bits.
      */
-    private fun extendedColor(params: Params, i: Int, subCount: Int): Pair<TerminalColor?, Int> {
+    private fun extendedColor(params: Params, i: Int, subCount: Int): Long {
         if (subCount > 0) {
-            val color =
+            val colorBits =
                 when (params[i + 1]) {
                     // 38:5:N
-                    5 -> if (subCount >= 2) indexed(params[i + 2]) else null
+                    5 -> if (subCount >= 2) indexedBits(params[i + 2]) else NO_COLOR
                     // 38:2:CS:R:G:B, with an optional color space id, or 38:2:R:G:B.
                     2 ->
                         when {
-                            subCount >= 5 -> rgb(params[i + 3], params[i + 4], params[i + 5])
-                            subCount == 4 -> rgb(params[i + 2], params[i + 3], params[i + 4])
-                            else -> null
+                            subCount >= 5 -> rgbBits(params[i + 3], params[i + 4], params[i + 5])
+                            subCount == 4 -> rgbBits(params[i + 2], params[i + 3], params[i + 4])
+                            else -> NO_COLOR
                         }
-                    else -> null
+                    else -> NO_COLOR
                 }
-            return Pair(color, 0)
+            return packExtendedColor(colorBits, 0)
         }
+        val size = params.size
+        if (i + 1 >= size) return packExtendedColor(NO_COLOR, 0)
         return when (params[i + 1]) {
             5 ->
-                if (i + 2 < params.size) Pair(indexed(params[i + 2]), 2)
-                else Pair(null, params.size - i - 1)
+                if (i + 2 < size) packExtendedColor(indexedBits(params[i + 2]), 2)
+                else packExtendedColor(NO_COLOR, size - i - 1)
             2 ->
-                if (i + 4 < params.size) {
-                    Pair(rgb(params[i + 2], params[i + 3], params[i + 4]), 4)
+                if (i + 4 < size) {
+                    packExtendedColor(rgbBits(params[i + 2], params[i + 3], params[i + 4]), 4)
                 } else {
-                    Pair(null, params.size - i - 1)
+                    packExtendedColor(NO_COLOR, size - i - 1)
                 }
-            else -> Pair(null, if (i + 1 < params.size) 1 else 0)
+            else -> packExtendedColor(NO_COLOR, 1)
         }
     }
 
-    private fun indexed(value: Int): TerminalColor? =
-        if (value in 0..255) TerminalColor.indexed(value) else null
+    private fun packExtendedColor(colorBits: Int, consumed: Int): Long =
+        (consumed.toLong() shl 32) or (colorBits.toLong() and 0xFFFF_FFFFL)
 
-    private fun rgb(red: Int, green: Int, blue: Int): TerminalColor? =
-        if (red in 0..255 && green in 0..255 && blue in 0..255) TerminalColor.rgb(red, green, blue)
-        else null
+    private fun indexedBits(value: Int): Int =
+        if (value in 0..255) TerminalColor.indexedUnchecked(value).bits else NO_COLOR
+
+    private fun rgbBits(red: Int, green: Int, blue: Int): Int =
+        // All three components are in 0..255 iff no bit above bit 7 is set in any of them.
+        if ((red or green or blue) ushr 8 == 0) {
+            TerminalColor.rgbUnchecked(red, green, blue).bits
+        } else {
+            NO_COLOR
+        }
+
+    private companion object {
+        /** Sentinel in the low 32 bits of [extendedColor] when a color is malformed. */
+        const val NO_COLOR = -1
+
+        val UNDERLINE_STYLE_COUNT = UnderlineStyle.entries.size
+    }
 }

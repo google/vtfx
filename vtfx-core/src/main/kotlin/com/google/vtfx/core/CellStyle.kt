@@ -81,7 +81,7 @@ public value class TerminalColor internal constructor(internal val bits: Int) {
          */
         public fun indexed(index: Int): TerminalColor {
             require(index in 0..255) { "index out of range: $index" }
-            return TerminalColor((KIND_INDEXED shl 24) or index)
+            return indexedUnchecked(index)
         }
 
         /**
@@ -91,8 +91,22 @@ public value class TerminalColor internal constructor(internal val bits: Int) {
          */
         public fun rgb(red: Int, green: Int, blue: Int): TerminalColor {
             require(red in 0..255 && green in 0..255 && blue in 0..255) { "component out of range" }
-            return TerminalColor((KIND_RGB shl 24) or (red shl 16) or (green shl 8) or blue)
+            return rgbUnchecked(red, green, blue)
         }
+
+        /**
+         * Returns the indexed color [index], for hot paths within this module whose input is
+         * already guaranteed to be in 0..255.
+         */
+        internal fun indexedUnchecked(index: Int): TerminalColor =
+            TerminalColor((KIND_INDEXED shl 24) or index)
+
+        /**
+         * Returns the RGB color whose components are already guaranteed to be in 0..255, for hot
+         * paths within this module.
+         */
+        internal fun rgbUnchecked(red: Int, green: Int, blue: Int): TerminalColor =
+            TerminalColor((KIND_RGB shl 24) or (red shl 16) or (green shl 8) or blue)
     }
 }
 
@@ -175,9 +189,12 @@ public value class CellStyle internal constructor(internal val bits: Long) {
         CellStyle(if (enabled) bits or flag else bits and flag.inv())
 
     internal fun withUnderline(style: UnderlineStyle): CellStyle =
+        withUnderlineOrdinal(style.ordinal)
+
+    internal fun withUnderlineOrdinal(ordinal: Int): CellStyle =
         CellStyle(
             (bits and (UNDERLINE_MASK shl UNDERLINE_SHIFT).inv()) or
-                (style.ordinal.toLong() shl UNDERLINE_SHIFT)
+                (ordinal.toLong() shl UNDERLINE_SHIFT)
         )
 
     /** The style of cells erased with this style: only the background is kept (xterm's BCE). */

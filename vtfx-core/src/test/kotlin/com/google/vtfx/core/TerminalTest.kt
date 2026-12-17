@@ -712,6 +712,91 @@ class TerminalTest {
     }
 
     @Test
+    fun sgrResetFormsClearStyleAndUnderlineColor() {
+        val t = terminal(10, 1)
+        t.write(
+            "\u001b[1;4;58;5;9mA\u001b[0m\u001b[4mB\u001b[58;5;8m\u001b[m\u001b[4mC" +
+                "\u001b[1;31m\u001b[0;38;2;10;20;30mD"
+        )
+        val line = t.snapshot().line(0)
+        assertEquals(TerminalColor.indexed(9), line.underlineColorAt(0))
+        assertEquals(TerminalColor.Default, line.underlineColorAt(1))
+        assertFalse(line.styleAt(1).isBold)
+        assertEquals(TerminalColor.Default, line.underlineColorAt(2))
+        assertFalse(line.styleAt(3).isBold)
+        assertEquals(TerminalColor.rgb(10, 20, 30), line.styleAt(3).foreground)
+    }
+
+    @Test
+    fun sgrExtendedColorBoundsAndFollowingParametersAfterMalformedColors() {
+        val t = terminal(12, 1)
+        t.write(
+            "\u001b[38;5;0mA\u001b[38;5;255mB\u001b[38;2;0;0;0mC\u001b[38;2;255;255;255mD" +
+                "\u001b[0;38;5;256;1mE\u001b[0;38;2;256;0;0;1mF\u001b[0;38;9;31mG" +
+                "\u001b[0;38mH\u001b[0;38;5mI\u001b[0;38:5;3mJ\u001b[0;38:2:1:2;3mK"
+        )
+        val line = t.snapshot().line(0)
+        assertEquals(TerminalColor.indexed(0), line.styleAt(0).foreground)
+        assertEquals(TerminalColor.indexed(255), line.styleAt(1).foreground)
+        assertEquals(TerminalColor.rgb(0, 0, 0), line.styleAt(2).foreground)
+        assertEquals(TerminalColor.rgb(255, 255, 255), line.styleAt(3).foreground)
+        assertTrue(line.styleAt(4).foreground.isDefault)
+        assertTrue(line.styleAt(4).isBold)
+        assertTrue(line.styleAt(5).foreground.isDefault)
+        assertTrue(line.styleAt(5).isBold)
+        assertEquals(TerminalColor.indexed(1), line.styleAt(6).foreground)
+        assertTrue(line.styleAt(7).foreground.isDefault)
+        assertTrue(line.styleAt(8).foreground.isDefault)
+        assertTrue(line.styleAt(9).foreground.isDefault)
+        assertTrue(line.styleAt(9).isItalic)
+        assertTrue(line.styleAt(10).foreground.isDefault)
+        assertTrue(line.styleAt(10).isItalic)
+    }
+
+    @Test
+    fun sgrBrightPaletteAndUnknownUnderlineStyle() {
+        val t = terminal(10, 1)
+        t.write("\u001b[1;2;90;107;4:99mA\u001b[22;97;100;24mB\u001b[37;47;21mC")
+        val line = t.snapshot().line(0)
+        line.styleAt(0).let {
+            assertTrue(it.isBold)
+            assertTrue(it.isFaint)
+            assertEquals(TerminalColor.indexed(8), it.foreground)
+            assertEquals(TerminalColor.indexed(15), it.background)
+            assertEquals(UnderlineStyle.Single, it.underline)
+        }
+        line.styleAt(1).let {
+            assertFalse(it.isBold)
+            assertFalse(it.isFaint)
+            assertEquals(TerminalColor.indexed(15), it.foreground)
+            assertEquals(TerminalColor.indexed(8), it.background)
+            assertEquals(UnderlineStyle.None, it.underline)
+        }
+        line.styleAt(2).let {
+            assertEquals(TerminalColor.indexed(7), it.foreground)
+            assertEquals(TerminalColor.indexed(7), it.background)
+            assertEquals(UnderlineStyle.Double, it.underline)
+        }
+    }
+
+    @Test
+    fun saveAndRestoreCursorIsolatesMutableRenditionAndSyncsUnderlineColor() {
+        val t = terminal(10, 1)
+        t.write("\u001b[1;58;5;7m\u001b7\u001b[22;4;58;5;9mX\u001b8A\u001bP\$qm\u001b\\\u001b[4mB")
+        val line = t.snapshot().line(0)
+        assertTrue(line.styleAt(0).isBold)
+        assertEquals(UnderlineStyle.None, line.styleAt(0).underline)
+        assertEquals(TerminalColor.Default, line.underlineColorAt(0))
+        assertEquals(UnderlineStyle.Single, line.styleAt(1).underline)
+        assertEquals(TerminalColor.indexed(7), line.underlineColorAt(1))
+        val sgr =
+            events.filterIsInstance<TerminalEvent.ReplyRequested>().single().query
+                as TerminalQuery.SgrStatus
+        assertTrue(sgr.style.isBold)
+        assertEquals(TerminalColor.indexed(7), sgr.underlineColor)
+    }
+
+    @Test
     fun tabStopsCanBeSetAndCleared() {
         val t = terminal(20, 1)
         t.write("\u001b[3g\u001b[4G\u001bH\u001b[1G\tX")

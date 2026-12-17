@@ -79,12 +79,12 @@ internal class Emulator(
         private set
 
     /** The rendition that SGR set: the style and the underline color of printed characters. */
-    private var rendition = Rendition.Default
+    private val rendition = Rendition()
     private val style: CellStyle
         get() = rendition.style
 
-    private var mainSavedCursor = SavedCursor()
-    private var alternateSavedCursor = SavedCursor()
+    private var mainSavedCursor = SavedCursor.Default
+    private var alternateSavedCursor = SavedCursor.Default
 
     /** The flags of the kitty keyboard protocol, one stack per screen (docs/decisions/0083). */
     private var mainKeyboardFlags = KeyboardFlagStack.Empty
@@ -128,7 +128,7 @@ internal class Emulator(
     /** The last graphic character printed, for REP, or -1. */
     private var lastPrinted = -1
 
-    private var charsets = CharsetState()
+    private var charsets = CharsetState.Default
 
     private val hyperlinks = HyperlinkTable(MAX_HYPERLINKS)
 
@@ -341,8 +341,8 @@ internal class Emulator(
                 cursorX = 0
                 pendingWrap = false
             }
-            SO -> charsets = charsets.copy(shiftOut = true)
-            SI -> charsets = charsets.copy(shiftOut = false)
+            SO -> charsets = charsets.withShiftOut(true)
+            SI -> charsets = charsets.withShiftOut(false)
         }
     }
 
@@ -417,17 +417,19 @@ internal class Emulator(
                     'c' -> reset()
                     // DECID: an obsolete form of DA1.
                     'Z' -> reply(TerminalQuery.PrimaryDeviceAttributes)
-                    '=' -> modes = modes.copy(applicationKeypad = true)
-                    '>' -> modes = modes.copy(applicationKeypad = false)
+                    '=' ->
+                        if (!modes.applicationKeypad) modes = modes.copy(applicationKeypad = true)
+                    '>' ->
+                        if (modes.applicationKeypad) modes = modes.copy(applicationKeypad = false)
                 }
             '#'.code -> if (final == '8'.code) screenAlignment()
             '('.code,
             ')'.code,
             '*'.code,
-            '+'.code ->
-                CharacterSet.forFinal(final)?.let { set ->
-                    charsets = charsets.designate(intermediates - '('.code, set)
-                }
+            '+'.code -> {
+                val set = CharacterSet.forFinal(final)
+                if (set != null) charsets = charsets.designate(intermediates - '('.code, set)
+            }
         }
     }
 
@@ -551,7 +553,7 @@ internal class Emulator(
                 }
             'h' -> for (i in 0 until params.size) setAnsiMode(params[i], true)
             'l' -> for (i in 0 until params.size) setAnsiMode(params[i], false)
-            'm' -> rendition = Sgr.apply(rendition, params)
+            'm' -> rendition.apply(params)
             'n' ->
                 when (params[0]) {
                     5 -> reply(TerminalQuery.OperatingStatus)
@@ -652,11 +654,16 @@ internal class Emulator(
         if (ps == 0) {
             hostCursorShape = null
             hostCursorBlinking = null
-            modes =
-                modes.copy(
-                    cursorShape = defaultCursorStyle.shape,
-                    cursorBlinking = defaultCursorStyle.blinking,
-                )
+            if (
+                modes.cursorShape != defaultCursorStyle.shape ||
+                    modes.cursorBlinking != defaultCursorStyle.blinking
+            ) {
+                modes =
+                    modes.copy(
+                        cursorShape = defaultCursorStyle.shape,
+                        cursorBlinking = defaultCursorStyle.blinking,
+                    )
+            }
             return
         }
         val shape =
@@ -672,7 +679,9 @@ internal class Emulator(
         val blinking = ps % 2 == 1
         hostCursorShape = shape
         hostCursorBlinking = blinking
-        modes = modes.copy(cursorShape = shape, cursorBlinking = blinking)
+        if (modes.cursorShape != shape || modes.cursorBlinking != blinking) {
+            modes = modes.copy(cursorShape = shape, cursorBlinking = blinking)
+        }
     }
 
     /**
@@ -784,12 +793,18 @@ internal class Emulator(
     /** Puts the keyboard flags of the screen displayed into [modes]. */
     private fun applyKeyboardFlags() {
         val flags = (if (isAlternateScreen) alternateKeyboardFlags else mainKeyboardFlags).flags
-        modes =
-            modes.copy(
-                disambiguateEscapeCodes =
-                    flags and KeyboardFlagStack.DISAMBIGUATE_ESCAPE_CODES != 0,
-                reportAlternateKeys = flags and KeyboardFlagStack.REPORT_ALTERNATE_KEYS != 0,
-            )
+        val disambiguate = flags and KeyboardFlagStack.DISAMBIGUATE_ESCAPE_CODES != 0
+        val reportAlternate = flags and KeyboardFlagStack.REPORT_ALTERNATE_KEYS != 0
+        if (
+            modes.disambiguateEscapeCodes != disambiguate ||
+                modes.reportAlternateKeys != reportAlternate
+        ) {
+            modes =
+                modes.copy(
+                    disambiguateEscapeCodes = disambiguate,
+                    reportAlternateKeys = reportAlternate,
+                )
+        }
     }
 
     private fun reportKeyboardFlags() {
@@ -916,14 +931,17 @@ internal class Emulator(
     private fun setAnsiMode(mode: Int, enabled: Boolean) {
         when (mode) {
             4 -> insertMode = enabled
-            20 -> modes = modes.copy(newLine = enabled)
+            20 -> if (modes.newLine != enabled) modes = modes.copy(newLine = enabled)
         }
     }
 
     private fun setDecMode(mode: Int, enabled: Boolean) {
         when (mode) {
-            1 -> modes = modes.copy(applicationCursorKeys = enabled)
-            5 -> modes = modes.copy(reverseVideo = enabled)
+            1 ->
+                if (modes.applicationCursorKeys != enabled) {
+                    modes = modes.copy(applicationCursorKeys = enabled)
+                }
+            5 -> if (modes.reverseVideo != enabled) modes = modes.copy(reverseVideo = enabled)
             6 -> {
                 originMode = enabled
                 cursorPosition(1, 1)
@@ -937,18 +955,24 @@ internal class Emulator(
             9 -> setMouseTracking(MouseTracking.X10, enabled)
             12 -> {
                 hostCursorBlinking = enabled
-                modes = modes.copy(cursorBlinking = enabled)
+                if (modes.cursorBlinking != enabled) modes = modes.copy(cursorBlinking = enabled)
             }
-            25 -> modes = modes.copy(cursorVisible = enabled)
+            25 -> if (modes.cursorVisible != enabled) modes = modes.copy(cursorVisible = enabled)
             47 -> switchScreen(enabled, clearAlternate = false)
-            66 -> modes = modes.copy(applicationKeypad = enabled)
+            66 ->
+                if (modes.applicationKeypad != enabled) {
+                    modes = modes.copy(applicationKeypad = enabled)
+                }
             1000 -> setMouseTracking(MouseTracking.Normal, enabled)
             1002 -> setMouseTracking(MouseTracking.ButtonEvent, enabled)
             1003 -> setMouseTracking(MouseTracking.AnyEvent, enabled)
-            1004 -> modes = modes.copy(focusEvents = enabled)
+            1004 -> if (modes.focusEvents != enabled) modes = modes.copy(focusEvents = enabled)
             1005 -> setMouseEncoding(MouseEncoding.Utf8, enabled)
             1006 -> setMouseEncoding(MouseEncoding.Sgr, enabled)
-            1007 -> modes = modes.copy(alternateScroll = enabled)
+            1007 ->
+                if (modes.alternateScroll != enabled) {
+                    modes = modes.copy(alternateScroll = enabled)
+                }
             1015 -> setMouseEncoding(MouseEncoding.Urxvt, enabled)
             1047 -> {
                 if (!enabled && isAlternateScreen) alternateScreen.eraseAll(style)
@@ -963,14 +987,18 @@ internal class Emulator(
                     switchScreen(false, clearAlternate = false)
                     restoreCursor()
                 }
-            2004 -> modes = modes.copy(bracketedPaste = enabled)
-            2026 -> modes = modes.copy(synchronizedOutput = enabled)
+            2004 ->
+                if (modes.bracketedPaste != enabled) modes = modes.copy(bracketedPaste = enabled)
+            2026 ->
+                if (modes.synchronizedOutput != enabled) {
+                    modes = modes.copy(synchronizedOutput = enabled)
+                }
         }
     }
 
     private fun setMouseTracking(tracking: MouseTracking, enabled: Boolean) {
         if (enabled) {
-            modes = modes.copy(mouseTracking = tracking)
+            if (modes.mouseTracking != tracking) modes = modes.copy(mouseTracking = tracking)
         } else if (modes.mouseTracking == tracking) {
             modes = modes.copy(mouseTracking = MouseTracking.None)
         }
@@ -978,7 +1006,7 @@ internal class Emulator(
 
     private fun setMouseEncoding(encoding: MouseEncoding, enabled: Boolean) {
         if (enabled) {
-            modes = modes.copy(mouseEncoding = encoding)
+            if (modes.mouseEncoding != encoding) modes = modes.copy(mouseEncoding = encoding)
         } else if (modes.mouseEncoding == encoding) {
             modes = modes.copy(mouseEncoding = MouseEncoding.Default)
         }
@@ -1029,17 +1057,40 @@ internal class Emulator(
     // --- Saving the cursor ---
 
     private data class SavedCursor(
-        val x: Int = 0,
-        val y: Int = 0,
-        val rendition: Rendition = Rendition.Default,
-        val pendingWrap: Boolean = false,
-        val originMode: Boolean = false,
-        val charsets: CharsetState = CharsetState(),
-    )
+        val x: Int,
+        val y: Int,
+        val style: CellStyle,
+        val underlineColor: TerminalColor,
+        val pendingWrap: Boolean,
+        val originMode: Boolean,
+        val charsets: CharsetState,
+    ) {
+        companion object {
+            val Default =
+                SavedCursor(
+                    x = 0,
+                    y = 0,
+                    style = CellStyle.Default,
+                    underlineColor = TerminalColor.Default,
+                    pendingWrap = false,
+                    originMode = false,
+                    charsets = CharsetState.Default,
+                )
+        }
+    }
 
     /** DECSC. Each screen has its own saved cursor, as in xterm. */
     private fun saveCursor() {
-        val saved = SavedCursor(cursorX, cursorY, rendition, pendingWrap, originMode, charsets)
+        val saved =
+            SavedCursor(
+                cursorX,
+                cursorY,
+                rendition.style,
+                rendition.underlineColor,
+                pendingWrap,
+                originMode,
+                charsets,
+            )
         if (isAlternateScreen) alternateSavedCursor = saved else mainSavedCursor = saved
     }
 
@@ -1053,7 +1104,7 @@ internal class Emulator(
             saved.x,
             if (saved.originMode) saved.y.coerceIn(scrollTop, scrollBottom) else saved.y,
         )
-        rendition = saved.rendition
+        rendition.set(saved.style, saved.underlineColor)
         originMode = saved.originMode
         charsets = saved.charsets
         // A pending wrap holds only at the last column, which a resize since DECSC may have moved.
@@ -1259,22 +1310,24 @@ internal class Emulator(
         insertMode = false
         originMode = false
         autowrap = true
-        rendition = Rendition.Default
+        rendition.reset()
         scrollTop = 0
         scrollBottom = rows - 1
-        modes =
-            modes.copy(
-                cursorVisible = true,
-                applicationCursorKeys = false,
-                applicationKeypad = false,
-            )
-        mainSavedCursor = SavedCursor()
-        alternateSavedCursor = SavedCursor()
+        if (!modes.cursorVisible || modes.applicationCursorKeys || modes.applicationKeypad) {
+            modes =
+                modes.copy(
+                    cursorVisible = true,
+                    applicationCursorKeys = false,
+                    applicationKeypad = false,
+                )
+        }
+        mainSavedCursor = SavedCursor.Default
+        alternateSavedCursor = SavedCursor.Default
         // kitty empties the stacks of the keyboard flags on DECSTR too.
         mainKeyboardFlags = KeyboardFlagStack.Empty
         alternateKeyboardFlags = KeyboardFlagStack.Empty
         applyKeyboardFlags()
-        charsets = CharsetState()
+        charsets = CharsetState.Default
         pendingWrap = false
         editHostColors { it.resetPalette() }
     }

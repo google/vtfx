@@ -76,6 +76,19 @@ class EmulationCoverageTest {
             t.write("\u001b(0\u001b[!pq\u001b(0\u001bcq")
             assertEquals("q", t.line(0).text().trimEnd())
         }
+
+        @Test
+        fun g0ToG3DesignationsAndShiftOutStayIndependent() {
+            val t = terminal()
+            // Designate G0=UK, G1=DEC, G2=DEC, G3=UK; SO invokes G1 without losing G0, designating
+            // G1 while shifted out keeps shiftOut active, and DECSC/DECRC restores G0, G1, and
+            // shiftOut.
+            t.write(
+                "\u001b(A\u001b)0\u001b*0\u001b+A#\u000eq\u001b)A#\u001b)0\u001b7" +
+                    "\u001b(B\u001b)B\u000fX\u001b8q\u000f#"
+            )
+            assertEquals("£─£─£", t.line(0).text().trimEnd())
+        }
     }
 
     class CursorStyle : EventRecorder by TerminalEvents() {
@@ -202,6 +215,31 @@ class EmulationCoverageTest {
             assertTrue(t.modes.cursorBlinking)
             t.write("\u001b[?12l")
             assertFalse(t.modes.cursorBlinking)
+        }
+
+        @Test
+        fun redundantMode12AndDecscusrStillPinHostOverrides() {
+            val t = terminal()
+            // Default is steady block; DECRST 12 matches the current mode but still pins blinking.
+            t.write("\u001b[?12l")
+            assertTrue(t.setDefaultCursorStyle(CoreCursorStyle(CursorShape.Bar, blinking = true)))
+            assertEquals(
+                Pair(CursorShape.Bar, false),
+                Pair(t.modes.cursorShape, t.modes.cursorBlinking),
+            )
+            // DECSCUSR 2 sets steady block; repeating it when already steady block still pins both.
+            t.write("\u001b[0 q\u001b[?12l")
+            assertTrue(
+                t.setDefaultCursorStyle(CoreCursorStyle(CursorShape.Block, blinking = false))
+            )
+            t.write("\u001b[2 q")
+            assertTrue(
+                t.setDefaultCursorStyle(CoreCursorStyle(CursorShape.Underline, blinking = true))
+            )
+            assertEquals(
+                Pair(CursorShape.Block, false),
+                Pair(t.modes.cursorShape, t.modes.cursorBlinking),
+            )
         }
     }
 

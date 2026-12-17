@@ -53,16 +53,43 @@ internal enum class CharacterSet {
     }
 }
 
-/** The designated character sets and which of G0 and G1 is invoked into GL (SI and SO). */
-internal data class CharsetState(
-    val g: List<CharacterSet> = List(4) { CharacterSet.Ascii },
-    val shiftOut: Boolean = false,
-) {
-    fun map(codePoint: Int): Int = g[if (shiftOut) 1 else 0].map(codePoint)
-
+/**
+ * The designated character sets (G0 to G3, two bits each in bits 0..7) and whether G1 is invoked
+ * into GL (bit 8, set by SO and cleared by SI).
+ */
+@JvmInline
+internal value class CharsetState private constructor(private val bits: Int) {
     /** Whether the set invoked into GL is ASCII, so that printing needs no mapping. */
-    val isAscii: Boolean = g[if (shiftOut) 1 else 0] == CharacterSet.Ascii
+    val isAscii: Boolean
+        get() = activeOrdinal() == CharacterSet.Ascii.ordinal
 
-    fun designate(index: Int, set: CharacterSet): CharsetState =
-        copy(g = g.toMutableList().also { it[index] = set })
+    fun map(codePoint: Int): Int = CharacterSet.entries[activeOrdinal()].map(codePoint)
+
+    fun designate(index: Int, set: CharacterSet): CharsetState {
+        require(index in 0..3) { "index out of range: $index" }
+        val shift = index shl 1
+        return CharsetState((bits and (SLOT_MASK shl shift).inv()) or (set.ordinal shl shift))
+    }
+
+    fun withShiftOut(shiftOut: Boolean): CharsetState =
+        CharsetState(if (shiftOut) bits or SHIFT_OUT_BIT else bits and SHIFT_OUT_BIT.inv())
+
+    private fun activeOrdinal(): Int {
+        // Bit 8 selects G1 (shift 2) over G0 (shift 0).
+        val shift = (bits ushr 7) and 2
+        return (bits ushr shift) and SLOT_MASK
+    }
+
+    companion object {
+        private const val SLOT_MASK = 0x3
+        private const val SHIFT_OUT_BIT = 1 shl 8
+
+        init {
+            check(CharacterSet.Ascii.ordinal == 0)
+            check(CharacterSet.entries.size <= SLOT_MASK + 1)
+        }
+
+        /** All four sets designated to ASCII, with G0 invoked into GL. */
+        val Default: CharsetState = CharsetState(0)
+    }
 }
