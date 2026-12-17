@@ -465,7 +465,7 @@ To compare with code compiled ahead of time, run `adb -s SERIAL shell cmd packag
 
 On other devices, and compiled with `speed`, the results are for reference.
 
-Checked on a Pixel 9 (Android 16) on 2026-10-27 with `scripts/benchmark.py`: after install, ascii 100.2, sgr 72.6, cjk 76.2, and recordings 96.8 MB/s; compiled with `speed`, 99.4, 67.7, 68.8, and 93.9 MB/s. The optimizations that got there are in [research/performance-art-2026-10.md](research/performance-art-2026-10.md).
+Checked on a Pixel 9 (Android 16) on 2026-12-17 at `e456e7b329490f4651168b5ba5fa74abe39726c8` with `scripts/benchmark.py`, the median of three runs: after install, ascii 314.9, sgr 178.9, cjk 137.0, and recordings 194.7 MB/s; compiled with `speed`, 310.2, 174.8, 126.1, and 191.2 MB/s. The optimizations of 2026-12 and what the profiles on ART showed are in [research/performance-art-2026-12.md](research/performance-art-2026-12.md).
 
 ## 18. Colors set by the host
 
