@@ -29,7 +29,7 @@ internal class Line(columns: Int, style: CellStyle = CellStyle.Default) {
     var codes: IntArray = IntArray(columns)
         private set
 
-    var styles: LongArray = LongArray(columns).also { it.fill(style.bits) }
+    var styles: LongArray = LongArray(columns).also { if (style.bits != 0L) it.fill(style.bits) }
         private set
 
     /**
@@ -38,6 +38,13 @@ internal class Line(columns: Int, style: CellStyle = CellStyle.Default) {
      * cluster, hyperlink, or underline color.
      */
     private var clearStyleBits: Long = style.bits
+
+    /**
+     * Whether every cell in `[0, codes.size)` holds [clearStyleBits] in [styles]. While true,
+     * writes with [clearStyleBits] skip writing [styles], [clear] with [clearStyleBits] skips
+     * refilling [styles], and [compact] returns [CompactLine.EMPTY_STYLES] without scanning.
+     */
+    private var allClearStyle: Boolean = true
 
     /**
      * Exclusive upper bound on columns modified since the line was created or last cleared. Every
@@ -195,51 +202,61 @@ internal class Line(columns: Int, style: CellStyle = CellStyle.Default) {
         underlineColor: Int = 0,
     ) {
         val end = column + width
+        val codes = codes
+        val touched = touchedEnd
         // Only a wide character across either edge of the cells written keeps a half outside them;
         // one inside them is overwritten whole.
-        if (codes[column] == WIDE_TAIL || (end < codes.size && codes[end] == WIDE_TAIL)) {
-            val erased = style.erased()
-            breakWide(column, erased)
-            if (width == 2) breakWide(column + 1, erased)
+        if (column < touched) {
+            if (codes[column] == WIDE_TAIL || (end < touched && codes[end] == WIDE_TAIL)) {
+                val erased = style.erased()
+                breakWide(column, erased)
+                if (width == 2) breakWide(column + 1, erased)
+            }
+            if (hasClusters) {
+                clusters?.let {
+                    it[column] = null
+                    if (width == 2) it[column + 1] = null
+                }
+            }
         }
         codes[column] = codePoint
-        styles[column] = style.bits
-        if (hasClusters) clusters?.set(column, null)
-        if (width == 2) {
-            codes[column + 1] = WIDE_TAIL
-            styles[column + 1] = style.bits
-            if (hasClusters) clusters?.set(column + 1, null)
+        if (width == 2) codes[column + 1] = WIDE_TAIL
+        val styleBits = style.bits
+        if (!allClearStyle || styleBits != clearStyleBits) {
+            val styles = styles
+            styles[column] = styleBits
+            if (width == 2) styles[column + 1] = styleBits
+            allClearStyle = false
         }
-        if (link != 0 || links != null) {
-            val array = links ?: IntArray(codes.size).also { links = it }
-            array[column] = link
-            if (width == 2) array[column + 1] = link
+        if ((link or underlineColor) != 0 || links != null || underlineColors != null) {
+            setExtras(column, width, link, underlineColor)
         }
-        if (underlineColor != 0 || underlineColors != null) {
-            val array = underlineColors ?: IntArray(codes.size).also { underlineColors = it }
-            array[column] = underlineColor
-            if (width == 2) array[column + 1] = underlineColor
-        }
-        if (end > touchedEnd) touchedEnd = end
+        if (end > touched) touchedEnd = end
         markChanged()
     }
 
     /** Writes a narrow [codePoint] at [column]: the same as [set] with width 1, for plain text. */
     fun setNarrow(column: Int, codePoint: Int, style: Long, link: Int, underlineColor: Int) {
-        val code = codes[column]
-        if (code == WIDE_TAIL || (column + 1 < codes.size && codes[column + 1] == WIDE_TAIL))
-            breakWide(column, CellStyle(style).erased())
+        val codes = codes
+        val touched = touchedEnd
+        if (column < touched) {
+            if (
+                codes[column] == WIDE_TAIL ||
+                    (column + 1 < touched && codes[column + 1] == WIDE_TAIL)
+            ) {
+                breakWide(column, CellStyle(style).erased())
+            }
+            if (hasClusters) clusters?.set(column, null)
+        }
         codes[column] = codePoint
-        styles[column] = style
-        if (hasClusters) clusters?.set(column, null)
-        if (link != 0 || links != null) {
-            (links ?: IntArray(codes.size).also { links = it })[column] = link
+        if (!allClearStyle || style != clearStyleBits) {
+            styles[column] = style
+            allClearStyle = false
         }
-        if (underlineColor != 0 || underlineColors != null) {
-            (underlineColors ?: IntArray(codes.size).also { underlineColors = it })[column] =
-                underlineColor
+        if ((link or underlineColor) != 0 || links != null || underlineColors != null) {
+            setNarrowExtras(column, link, underlineColor)
         }
-        if (column + 1 > touchedEnd) touchedEnd = column + 1
+        if (column + 1 > touched) touchedEnd = column + 1
         markChanged()
     }
 
@@ -256,19 +273,65 @@ internal class Line(columns: Int, style: CellStyle = CellStyle.Default) {
         link: Int,
         underlineColor: Int,
     ) {
-        val end = column + (to - from)
-        if (end == column) return
+        val run = to - from
+        if (run <= 0) return
+        if (run == 1) {
+            setNarrow(column, bytes[from].toInt(), style, link, underlineColor)
+            return
+        }
+        val end = column + run
         val codes = codes
+        val touched = touchedEnd
         // Only a wide character across either edge of the run keeps a half outside it; one inside
         // is overwritten whole.
-        if (codes[column] == WIDE_TAIL || (end < codes.size && codes[end] == WIDE_TAIL)) {
-            val erased = CellStyle(style).erased()
-            breakWide(column, erased)
-            breakWide(end - 1, erased)
+        if (column < touched) {
+            if (codes[column] == WIDE_TAIL || (end < touched && codes[end] == WIDE_TAIL)) {
+                val erased = CellStyle(style).erased()
+                breakWide(column, erased)
+                breakWide(end - 1, erased)
+            }
+            if (hasClusters) clusters?.fill(null, column, minOf(end, touched))
         }
-        for (i in from until to) codes[column + i - from] = bytes[i].toInt()
-        styles.fill(style, column, end)
-        if (hasClusters) clusters?.fill(null, column, end)
+        var dst = column
+        var src = from
+        while (src < to) {
+            codes[dst++] = bytes[src++].toInt()
+        }
+        if (!allClearStyle || style != clearStyleBits) {
+            styles.fill(style, column, end)
+            allClearStyle = false
+        }
+        if ((link or underlineColor) != 0 || links != null || underlineColors != null) {
+            fillExtras(column, end, link, underlineColor)
+        }
+        if (end > touched) touchedEnd = end
+        markChanged()
+    }
+
+    private fun setExtras(column: Int, width: Int, link: Int, underlineColor: Int) {
+        if (link != 0 || links != null) {
+            val array = links ?: IntArray(codes.size).also { links = it }
+            array[column] = link
+            if (width == 2) array[column + 1] = link
+        }
+        if (underlineColor != 0 || underlineColors != null) {
+            val array = underlineColors ?: IntArray(codes.size).also { underlineColors = it }
+            array[column] = underlineColor
+            if (width == 2) array[column + 1] = underlineColor
+        }
+    }
+
+    private fun setNarrowExtras(column: Int, link: Int, underlineColor: Int) {
+        if (link != 0 || links != null) {
+            (links ?: IntArray(codes.size).also { links = it })[column] = link
+        }
+        if (underlineColor != 0 || underlineColors != null) {
+            (underlineColors ?: IntArray(codes.size).also { underlineColors = it })[column] =
+                underlineColor
+        }
+    }
+
+    private fun fillExtras(column: Int, end: Int, link: Int, underlineColor: Int) {
         if (link != 0 || links != null) {
             (links ?: IntArray(codes.size).also { links = it }).fill(link, column, end)
         }
@@ -279,8 +342,6 @@ internal class Line(columns: Int, style: CellStyle = CellStyle.Default) {
                 end,
             )
         }
-        if (end > touchedEnd) touchedEnd = end
-        markChanged()
     }
 
     /**
@@ -301,7 +362,7 @@ internal class Line(columns: Int, style: CellStyle = CellStyle.Default) {
         markChanged()
         if (!appendCluster(column, codePoint, enforceMaxLength = false)) return
         codes[column + 1] = WIDE_TAIL
-        styles[column + 1] = styles[column]
+        if (!allClearStyle) styles[column + 1] = styles[column]
         clusters?.set(column + 1, null)
         links?.let { it[column + 1] = it[column] }
         underlineColors?.let { it[column + 1] = it[column] }
@@ -423,7 +484,10 @@ internal class Line(columns: Int, style: CellStyle = CellStyle.Default) {
                 breakWide(from, style)
                 breakWide(fillEnd - 1, style)
                 fillBlank(from, fillEnd, style)
-                if (end >= touchedEnd) touchedEnd = from
+                if (end >= touchedEnd) {
+                    touchedEnd = from
+                    if (from == 0) allClearStyle = true
+                }
             }
         } else {
             breakWide(from, style)
@@ -432,6 +496,7 @@ internal class Line(columns: Int, style: CellStyle = CellStyle.Default) {
             if (from == 0 && end == codes.size) {
                 clearStyleBits = styleBits
                 touchedEnd = 0
+                allClearStyle = true
             } else if (end > touchedEnd) {
                 touchedEnd = end
             }
@@ -495,6 +560,7 @@ internal class Line(columns: Int, style: CellStyle = CellStyle.Default) {
         underlineColors: IntArray?,
         placements: ArrayList<Placement>?,
         touchedEnd: Int,
+        allClearStyle: Boolean,
     ) {
         this.clusters = clusters
         this.hasClusters = clusters != null
@@ -502,6 +568,7 @@ internal class Line(columns: Int, style: CellStyle = CellStyle.Default) {
         this.underlineColors = underlineColors?.copyOf(codes.size)
         anchors = placements
         this.touchedEnd = touchedEnd
+        this.allClearStyle = allClearStyle
         markChanged()
     }
 
@@ -515,13 +582,17 @@ internal class Line(columns: Int, style: CellStyle = CellStyle.Default) {
         if (styleBits == clearStyleBits) {
             if (prevTouched > 0) {
                 codes.fill(BLANK, 0, prevTouched)
-                styles.fill(styleBits, 0, prevTouched)
+                if (!allClearStyle) {
+                    styles.fill(styleBits, 0, prevTouched)
+                    allClearStyle = true
+                }
                 touchedEnd = 0
             }
         } else {
-            codes.fill(BLANK)
+            if (prevTouched > 0) codes.fill(BLANK, 0, prevTouched)
             styles.fill(styleBits)
             clearStyleBits = styleBits
+            allClearStyle = true
             touchedEnd = 0
         }
         links = null
@@ -543,6 +614,7 @@ internal class Line(columns: Int, style: CellStyle = CellStyle.Default) {
         line.isWrapped = isWrapped
         line.clearStyleBits = clearStyleBits
         line.touchedEnd = touchedEnd
+        line.allClearStyle = allClearStyle
         return line
     }
 
@@ -555,20 +627,40 @@ internal class Line(columns: Int, style: CellStyle = CellStyle.Default) {
     fun compact(anchors: Array<Placement>? = null): CompactLine {
         // The arrays in locals, so that the loops do not load the fields on every cell.
         val codes = codes
-        val styles = styles
         val size = codes.size
         val bound = touchedEnd
         var end = bound
         while (end > 0 && codes[end - 1] == BLANK) end--
-        val trailingStyle =
-            if (size == 0) 0L else if (bound < size) clearStyleBits else styles[size - 1]
-        // Blank cells erased with another background than the last cell's keep their styles.
-        var styleEnd = bound
-        while (styleEnd > end && styles[styleEnd - 1] == trailingStyle) styleEnd--
-        val firstStyle = if (size == 0) 0L else styles[0]
-        var sameStyles = 1
-        while (sameStyles < styleEnd && styles[sameStyles] == firstStyle) sameStyles++
-        val uniform = sameStyles >= styleEnd
+        val trailingStyle: Long
+        val compactStyles: LongArray
+        val compactStyledCells: Int
+        if (allClearStyle) {
+            trailingStyle = if (size == 0) 0L else clearStyleBits
+            compactStyles = CompactLine.EMPTY_STYLES
+            compactStyledCells = 0
+        } else {
+            val styles = styles
+            trailingStyle =
+                if (size == 0) 0L else if (bound < size) clearStyleBits else styles[size - 1]
+            // Blank cells erased with another background than the last cell's keep their styles.
+            var styleEnd = bound
+            while (styleEnd > end && styles[styleEnd - 1] == trailingStyle) styleEnd--
+            val firstStyle = if (size == 0) 0L else styles[0]
+            var sameStyles = 1
+            while (sameStyles < styleEnd && styles[sameStyles] == firstStyle) sameStyles++
+            if (sameStyles >= styleEnd) {
+                if (styleEnd == 0 || firstStyle == trailingStyle) {
+                    compactStyles = CompactLine.EMPTY_STYLES
+                    compactStyledCells = 0
+                } else {
+                    compactStyles = LongArray(1) { firstStyle }
+                    compactStyledCells = styleEnd
+                }
+            } else {
+                compactStyles = styles.copyOf(styleEnd)
+                compactStyledCells = styleEnd
+            }
+        }
         var clusterText: String? = null
         var clusterIndex: IntArray? = null
         if (hasClusters) {
@@ -601,20 +693,6 @@ internal class Line(columns: Int, style: CellStyle = CellStyle.Default) {
             }
         }
         val compactCodes = if (end == 0) CompactLine.EMPTY_CODES else codes.copyOf(end)
-        val compactStyles: LongArray
-        val compactStyledCells: Int
-        if (uniform) {
-            if (styleEnd == 0 || firstStyle == trailingStyle) {
-                compactStyles = CompactLine.EMPTY_STYLES
-                compactStyledCells = 0
-            } else {
-                compactStyles = LongArray(1) { firstStyle }
-                compactStyledCells = styleEnd
-            }
-        } else {
-            compactStyles = styles.copyOf(styleEnd)
-            compactStyledCells = styleEnd
-        }
         return CompactLine(
             columns = codes.size,
             codes = compactCodes,
@@ -636,7 +714,11 @@ internal class Line(columns: Int, style: CellStyle = CellStyle.Default) {
         val line = Line(newColumns)
         val n = minOf(newColumns, codes.size)
         codes.copyInto(line.codes, 0, 0, n)
-        styles.copyInto(line.styles, 0, 0, n)
+        val sameClearStyle = clearStyleBits == line.clearStyleBits
+        if (!allClearStyle || !sameClearStyle) {
+            styles.copyInto(line.styles, 0, 0, n)
+            if (n > 0) line.allClearStyle = false
+        }
         if (hasClusters) {
             clusters?.let {
                 line.clusters = it.copyOf(newColumns)
@@ -653,14 +735,19 @@ internal class Line(columns: Int, style: CellStyle = CellStyle.Default) {
             line.underlineColors?.set(newColumns - 1, 0)
         }
         line.isWrapped = isWrapped
-        line.touchedEnd = if (clearStyleBits == line.clearStyleBits) minOf(touchedEnd, n) else n
+        line.touchedEnd = if (sameClearStyle) minOf(touchedEnd, n) else n
         return line
     }
 
     /** Fills [from, to) with blanks, without looking at the characters around it. */
     private fun fillBlank(from: Int, to: Int, style: CellStyle) {
+        if (from >= to) return
         codes.fill(BLANK, from, to)
-        styles.fill(style.bits, from, to)
+        val styleBits = style.bits
+        if (!allClearStyle || styleBits != clearStyleBits) {
+            styles.fill(styleBits, from, to)
+            allClearStyle = false
+        }
         if (hasClusters) clusters?.fill(null, from, to)
         links?.fill(0, from, to)
         underlineColors?.fill(0, from, to)
@@ -669,7 +756,7 @@ internal class Line(columns: Int, style: CellStyle = CellStyle.Default) {
     private fun shift(from: Int, to: Int, length: Int) {
         if (length <= 0) return
         codes.copyInto(codes, to, from, from + length)
-        styles.copyInto(styles, to, from, from + length)
+        if (!allClearStyle) styles.copyInto(styles, to, from, from + length)
         if (hasClusters) clusters?.let { it.copyInto(it, to, from, from + length) }
         links?.let { it.copyInto(it, to, from, from + length) }
         underlineColors?.let { it.copyInto(it, to, from, from + length) }
@@ -766,6 +853,7 @@ internal class CompactLine(
     fun expand(): Line {
         val line = Line(columns, CellStyle(trailingStyle))
         if (codes.isNotEmpty()) codes.copyInto(line.codes)
+        val allClearStyle = styledCells == 0
         if (styles.size == styledCells) {
             if (styles.isNotEmpty()) styles.copyInto(line.styles)
         } else {
@@ -777,6 +865,7 @@ internal class CompactLine(
             underlineColors,
             anchors?.filterTo(ArrayList()) { it.isAlive }?.takeIf { it.isNotEmpty() },
             maxOf(codes.size, styledCells),
+            allClearStyle,
         )
         line.isWrapped = isWrapped
         return line

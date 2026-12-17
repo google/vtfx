@@ -284,4 +284,159 @@ class CompactLineTest {
         assertTrue(blank.compact().estimatedBytes < plain.compact().estimatedBytes)
         assertTrue(plain.compact().estimatedBytes < uniformDiff.compact().estimatedBytes)
     }
+
+    @Test
+    fun overwriteStyledCellsWithClearStyleAcrossWritePaths() {
+        val line = Line(16)
+        // Dirty allClearStyle via set, setNarrow, and setAscii (run == 1 and run > 1), then
+        // overwrite each cell back with clearStyleBits to ensure style writes are not skipped.
+        line.set(0, 'A'.code, 1, red)
+        line.set(1, 'あ'.code, 2, red)
+        line.setNarrow(3, 'B'.code, red.bits, 0, 0)
+        line.setAscii(4, "C".toByteArray(), 0, 1, red.bits, 0, 0)
+        line.setAscii(5, "DEF".toByteArray(), 0, 3, red.bits, 0, 0)
+        assertRoundTrip(line)
+
+        line.set(0, 'a'.code, 1, CellStyle.Default)
+        line.set(1, 'い'.code, 2, CellStyle.Default)
+        line.setNarrow(3, 'b'.code, CellStyle.Default.bits, 0, 0)
+        line.setAscii(4, "c".toByteArray(), 0, 1, CellStyle.Default.bits, 0, 0)
+        line.setAscii(5, "def".toByteArray(), 0, 3, CellStyle.Default.bits, 0, 0)
+        for (column in 0 until 8) {
+            assertEquals(CellStyle.Default.bits, line.styles[column], "column $column")
+        }
+        assertRoundTrip(line)
+    }
+
+    @Test
+    fun setAsciiSingleAndMultiByteHandleWideBreakAndClusters() {
+        val boldDefault = CellStyle.Default.withFlag(CellStyle.BOLD, true)
+        val line = Line(12, boldDefault)
+        line.set(0, 'あ'.code, 2, boldDefault)
+        line.set(2, 'い'.code, 2, boldDefault)
+        line.set(4, 'e'.code, 1, boldDefault)
+        line.combine(4, 0x0301)
+
+        // Single-byte setAscii breaks the wide char at 0..1 with erased() (non-bold), which
+        // differs from boldDefault; the written cell must still keep boldDefault.
+        line.setAscii(1, "x".toByteArray(), 0, 1, boldDefault.bits, 0, 0)
+        assertEquals(CellStyle.Default.bits, line.styles[0])
+        assertEquals(boldDefault.bits, line.styles[1])
+        assertEquals("x", line.textAt(1))
+
+        // Multi-byte setAscii crosses wide char at 2..3 and overwrites the cluster at 4.
+        line.setAscii(3, "yz!".toByteArray(), 0, 3, boldDefault.bits, 0, 0)
+        assertEquals(CellStyle.Default.bits, line.styles[2])
+        assertEquals(boldDefault.bits, line.styles[3])
+        assertEquals("z", line.textAt(4))
+        assertEquals("!", line.textAt(5))
+        assertRoundTrip(line)
+    }
+
+    @Test
+    fun clearAndEraseTransitionsPreserveAllClearStyleInvariant() {
+        val line = Line(12)
+        // Partial erase with non-clear style must drop allClearStyle.
+        line.erase(2, 5, blueBackground.erased())
+        assertRoundTrip(line)
+        line.setAscii(2, "ab".toByteArray(), 0, 2, CellStyle.Default.bits, 0, 0)
+        assertEquals(CellStyle.Default.bits, line.styles[2])
+        assertEquals(CellStyle.Default.bits, line.styles[3])
+        assertEquals(blueBackground.erased().bits, line.styles[4])
+        assertRoundTrip(line)
+
+        // Full-row erase back to clearStyle restores allClearStyle without losing prior clears.
+        line.erase(0, 12, CellStyle.Default)
+        line.setAscii(0, "ok".toByteArray(), 0, 2, CellStyle.Default.bits, 0, 0)
+        assertRoundTrip(line)
+
+        // Partial erase with clearStyle keeping styled prefix must not claim allClearStyle.
+        line.set(0, 'R'.code, 1, red)
+        line.erase(1, 12, CellStyle.Default)
+        assertEquals(red.bits, line.styles[0])
+        assertRoundTrip(line)
+        line.setNarrow(0, 'D'.code, CellStyle.Default.bits, 0, 0)
+        assertEquals(CellStyle.Default.bits, line.styles[0])
+        assertRoundTrip(line)
+
+        // Full-row erase with a new background sets new clearStyleBits and allClearStyle.
+        line.erase(0, 12, blueBackground.erased())
+        line.setAscii(0, "bg".toByteArray(), 0, 2, blueBackground.erased().bits, 0, 0)
+        assertRoundTrip(line)
+
+        // clear with same style after dirty writes restores uniform styles.
+        line.set(0, 'R'.code, 1, red)
+        line.clear(blueBackground.erased())
+        assertEquals(blueBackground.erased().bits, line.styles[0])
+        assertRoundTrip(line)
+    }
+
+    @Test
+    fun copyResizedAndExpandedLinesDoNotSkipClearStyleOverwrites() {
+        val styled = Line(10)
+        styled.write(0, "hello", red)
+
+        // copy() must preserve allClearStyle = false.
+        val copied = styled.copy()
+        copied.setAscii(0, "hi".toByteArray(), 0, 2, CellStyle.Default.bits, 0, 0)
+        assertEquals(CellStyle.Default.bits, copied.styles[0])
+        assertEquals(red.bits, copied.styles[2])
+        assertRoundTrip(copied)
+
+        // resized() from styled or non-default clearStyle must preserve allClearStyle = false.
+        val grown = styled.resized(14)
+        grown.setNarrow(0, 'x'.code, CellStyle.Default.bits, 0, 0)
+        assertEquals(CellStyle.Default.bits, grown.styles[0])
+        assertEquals(red.bits, grown.styles[1])
+        assertRoundTrip(grown)
+
+        val bgLine = Line(8, blueBackground.erased())
+        bgLine.write(0, "ab", blueBackground.erased())
+        val shrunk = bgLine.resized(4)
+        shrunk.setAscii(0, "cd".toByteArray(), 0, 2, CellStyle.Default.bits, 0, 0)
+        assertEquals(CellStyle.Default.bits, shrunk.styles[0])
+        assertEquals(blueBackground.erased().bits, shrunk.styles[2])
+        assertRoundTrip(shrunk)
+        assertRoundTrip(bgLine.resized(0))
+
+        // CompactLine.expand() must pass allClearStyle = false when styledCells > 0.
+        val expanded = styled.compact().expand()
+        expanded.setAscii(0, "ok".toByteArray(), 0, 2, CellStyle.Default.bits, 0, 0)
+        assertEquals(CellStyle.Default.bits, expanded.styles[0])
+        assertEquals(red.bits, expanded.styles[2])
+        assertRoundTrip(expanded)
+    }
+
+    @Test
+    fun insertDeleteAndMakeWideMaintainStylesWhenClearOrDirty() {
+        // insertBlanks and deleteChars with non-clear style on an initially clear line.
+        val ins = Line(10)
+        ins.write(0, "abcd")
+        ins.insertBlanks(1, 2, blueBackground.erased())
+        ins.setAscii(1, "xy".toByteArray(), 0, 2, CellStyle.Default.bits, 0, 0)
+        assertEquals(CellStyle.Default.bits, ins.styles[1])
+        assertEquals(CellStyle.Default.bits, ins.styles[2])
+        assertRoundTrip(ins)
+
+        val del = Line(10)
+        del.write(0, "abcd")
+        del.deleteChars(1, 2, blueBackground.erased())
+        del.setNarrow(8, 'z'.code, CellStyle.Default.bits, 0, 0)
+        assertEquals(CellStyle.Default.bits, del.styles[8])
+        assertEquals(blueBackground.erased().bits, del.styles[9])
+        assertRoundTrip(del)
+
+        // makeWide copies non-clear style to the trailing cell and keeps clear style when uniform.
+        val flagStyled = Line(8)
+        flagStyled.set(2, 0x1F1EF, 1, red)
+        flagStyled.makeWide(2, 0x1F1F5)
+        assertEquals(red.bits, flagStyled.styles[3])
+        assertRoundTrip(flagStyled)
+
+        val flagClear = Line(8)
+        flagClear.set(2, 0x1F1EF, 1, CellStyle.Default)
+        flagClear.makeWide(2, 0x1F1F5)
+        assertEquals(CellStyle.Default.bits, flagClear.styles[3])
+        assertRoundTrip(flagClear)
+    }
 }
