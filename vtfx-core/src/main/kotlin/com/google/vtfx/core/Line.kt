@@ -43,14 +43,14 @@ internal class Line(columns: Int, style: CellStyle = CellStyle.Default) {
     /**
      * Whether every cell in `[0, codes.size)` holds [clearStyleBits] in [styles]. While true,
      * writes with [clearStyleBits] skip writing [styles], [clear] with [clearStyleBits] skips
-     * refilling [styles], and [compact] returns [CompactLine.EMPTY_STYLES] without scanning.
+     * refilling [styles], and [Scrollback] skips scanning [styles].
      */
     var allClearStyle: Boolean = true
         private set
 
     /**
      * Exclusive upper bound on columns modified since the line was created or last cleared. Every
-     * cell at or after this column is an untouched blank with [clearStyleBits], so [compact],
+     * cell at or after this column is an untouched blank with [clearStyleBits], so [Scrollback],
      * [clear], and [contentEnd] do not scan or fill past it.
      */
     var touchedEnd: Int = 0
@@ -65,8 +65,8 @@ internal class Line(columns: Int, style: CellStyle = CellStyle.Default) {
 
     /**
      * Reusable UTF-16 buffer for building clusters in [combine] and [makeWide] and joining them in
-     * [compact], avoiding per-operation [Character.toChars] and [StringBuilder] allocations. Kept
-     * only on lines that have used clusters (never copied to snapshots) and capped at
+     * [Scrollback], avoiding per-operation [Character.toChars] and [StringBuilder] allocations.
+     * Kept only on lines that have used clusters (never copied to snapshots) and capped at
      * [MAX_SCRATCH_CHARS].
      */
     private var clusterScratch: CharArray? = null
@@ -557,9 +557,10 @@ internal class Line(columns: Int, style: CellStyle = CellStyle.Default) {
 
     /**
      * Sets the clusters, links, underline colors, and [touchedEnd] of the first cells, and the
-     * anchored [placements], when expanding a [CompactLine] into this new line. [clusters], unlike
-     * the others, must be a new array of [columns] cells, which this line takes. The placements do
-     * not learn of it, so this line must only be read or laid out again, as reflow does.
+     * anchored [placements], when expanding a line from [Scrollback] into this new line.
+     * [clusters], unlike the others, must be a new array of [columns] cells, which this line takes.
+     * The placements do not learn of it, so this line must only be read or laid out again, as
+     * reflow does.
      */
     fun restore(
         clusters: Array<String?>?,
@@ -623,97 +624,6 @@ internal class Line(columns: Int, style: CellStyle = CellStyle.Default) {
         line.touchedEnd = touchedEnd
         line.allClearStyle = allClearStyle
         return line
-    }
-
-    /**
-     * Returns a compact, immutable copy for the scrollback: without the blank cells at the end,
-     * except for the styles of those that differ from the last cell's, with one style if all cells
-     * have the same, and with the clusters joined into one string (docs/decisions/0089). It keeps
-     * [anchors], which the caller took from this line.
-     */
-    fun compact(anchors: Array<Placement>? = null): CompactLine {
-        // The arrays in locals, so that the loops do not load the fields on every cell.
-        val codes = codes
-        val size = codes.size
-        val bound = touchedEnd
-        var end = bound
-        while (end > 0 && codes[end - 1] == BLANK) end--
-        val trailingStyle: Long
-        val compactStyles: LongArray
-        val compactStyledCells: Int
-        if (allClearStyle) {
-            trailingStyle = if (size == 0) 0L else clearStyleBits
-            compactStyles = CompactLine.EMPTY_STYLES
-            compactStyledCells = 0
-        } else {
-            val styles = styles
-            trailingStyle =
-                if (size == 0) 0L else if (bound < size) clearStyleBits else styles[size - 1]
-            // Blank cells erased with another background than the last cell's keep their styles.
-            var styleEnd = bound
-            while (styleEnd > end && styles[styleEnd - 1] == trailingStyle) styleEnd--
-            val firstStyle = if (size == 0) 0L else styles[0]
-            var sameStyles = 1
-            while (sameStyles < styleEnd && styles[sameStyles] == firstStyle) sameStyles++
-            if (sameStyles >= styleEnd) {
-                if (styleEnd == 0 || firstStyle == trailingStyle) {
-                    compactStyles = CompactLine.EMPTY_STYLES
-                    compactStyledCells = 0
-                } else {
-                    compactStyles = LongArray(1) { firstStyle }
-                    compactStyledCells = styleEnd
-                }
-            } else {
-                compactStyles = styles.copyOf(styleEnd)
-                compactStyledCells = styleEnd
-            }
-        }
-        var clusterText: String? = null
-        var clusterIndex: IntArray? = null
-        if (hasClusters) {
-            val array = clusters
-            if (array != null) {
-                var count = 0
-                var totalChars = 0
-                for (column in 0 until end) {
-                    val cluster = array[column]
-                    if (cluster != null) {
-                        count++
-                        totalChars += cluster.length
-                    }
-                }
-                if (count > 0) {
-                    val buf = scratchBuffer(totalChars)
-                    val index = IntArray(count)
-                    var pos = 0
-                    var i = 0
-                    for (column in 0 until end) {
-                        val cluster = array[column] ?: continue
-                        val len = cluster.length
-                        cluster.toCharArray(buf, pos, 0, len)
-                        pos += len
-                        index[i++] = CompactLine.clusterEntry(column, pos)
-                    }
-                    clusterText = String(buf, 0, pos)
-                    clusterIndex = index
-                }
-            }
-        }
-        val compactCodes = if (end == 0) CompactLine.EMPTY_CODES else codes.copyOf(end)
-        return CompactLine(
-            columns = codes.size,
-            codes = compactCodes,
-            styles = compactStyles,
-            styledCells = compactStyledCells,
-            trailingStyle = trailingStyle,
-            clusterText = clusterText,
-            clusterIndex = clusterIndex,
-            links = links?.copyOf(end)?.takeIf { array -> array.any { it != 0 } },
-            underlineColors =
-                underlineColors?.copyOf(end)?.takeIf { array -> array.any { it != 0 } },
-            isWrapped = isWrapped,
-            anchors = anchors,
-        )
     }
 
     /** Returns a copy with [newColumns] cells, truncating or padding with blanks. */
@@ -797,142 +707,5 @@ internal class Line(columns: Int, style: CellStyle = CellStyle.Default) {
          * cell.
          */
         private val ASCII_TEXT = Array('~' - ' ' + 1) { (' ' + it).toString() }
-    }
-}
-
-/**
- * A line in the scrollback, stored compactly, since there may be many thousands of them. Expanded
- * to a [Line] of its original width when read.
- */
-internal class CompactLine(
-    private val columns: Int,
-    private val codes: IntArray,
-    /**
-     * One style for each of the first [styledCells] cells, one style for all of them when uniform
-     * and different from [trailingStyle], or [EMPTY_STYLES] when every cell has [trailingStyle].
-     */
-    private val styles: LongArray,
-    /** The number of cells, from the first, whose style [styles] gives. */
-    private val styledCells: Int,
-    /** The style of the blank cells after [styledCells]: the background they were erased with. */
-    private val trailingStyle: Long,
-    /**
-     * The clusters of the cells that have one, joined in column order, or null if none: one string
-     * for the line rather than one per cell, whose overhead would exceed the text.
-     */
-    private val clusterText: String?,
-    /** For each cluster in [clusterText], its column and its end there, as [clusterEntry] packs. */
-    private val clusterIndex: IntArray?,
-    private val links: IntArray?,
-    /** The underline colors of the cells of [codes], or null if all are 0. */
-    private val underlineColors: IntArray?,
-    val isWrapped: Boolean,
-    anchors: Array<Placement>?,
-) {
-    /**
-     * The image placements anchored to this line, which moved here with it from the screen or from
-     * the line before it as that line left the scrollback ([addAnchors]), or null. The scrollback
-     * removes those deleted since ([unanchor]), so that deleted placements do not pile up beyond
-     * the limit on placements.
-     */
-    var anchors: Array<Placement>? = anchors
-        private set
-
-    /** Forgets [placement], which was deleted, if it is anchored to this line. */
-    fun unanchor(placement: Placement) {
-        val placements = anchors ?: return
-        val index = placements.indexOfFirst { it === placement }
-        if (index < 0) return
-        anchors =
-            if (placements.size == 1) null
-            else Array(placements.size - 1) { placements[if (it < index) it else it + 1] }
-    }
-
-    /**
-     * Anchors [placements] to this line too, which moved down to it from a line that left the
-     * scrollback. [estimatedBytes] does not count them: the limit on placements bounds them.
-     */
-    fun addAnchors(placements: List<Placement>) {
-        if (placements.isEmpty()) return
-        anchors = anchors?.plus(placements) ?: placements.toTypedArray()
-    }
-
-    fun expand(): Line {
-        val line = Line(columns, CellStyle(trailingStyle))
-        if (codes.isNotEmpty()) codes.copyInto(line.codes)
-        val allClearStyle = styledCells == 0
-        if (styles.size == styledCells) {
-            if (styles.isNotEmpty()) styles.copyInto(line.styles)
-        } else {
-            line.styles.fill(styles[0], 0, styledCells)
-        }
-        line.restore(
-            expandClusters(),
-            links,
-            underlineColors,
-            anchors?.filterTo(ArrayList()) { it.isAlive }?.takeIf { it.isNotEmpty() },
-            maxOf(codes.size, styledCells),
-            allClearStyle,
-        )
-        line.isWrapped = isWrapped
-        return line
-    }
-
-    private fun expandClusters(): Array<String?>? {
-        val text = clusterText ?: return null
-        val index = clusterIndex ?: return null
-        return expandClusters(columns, text, index)
-    }
-
-    /** Calls [action] with every hyperlink id that a cell refers to. */
-    fun forEachLink(action: (Int) -> Unit) {
-        links?.forEach { if (it != 0) action(it) }
-    }
-
-    /**
-     * An estimate of the memory this line takes, for the scrollback's budget and benchmarks. It is
-     * fixed when the line is made, so that the scrollback's sum stays right as [unanchor] removes
-     * placements.
-     */
-    val estimatedBytes: Int =
-        OBJECT +
-            (if (codes.isEmpty()) 0 else ARRAY + codes.size * 4) +
-            (if (styles.isEmpty()) 0 else ARRAY + styles.size * 8) +
-            (clusterText?.let { OBJECT + ARRAY + it.length * 2 } ?: 0) +
-            (clusterIndex?.let { ARRAY + it.size * 4 } ?: 0) +
-            (links?.let { ARRAY + it.size * 4 } ?: 0) +
-            (underlineColors?.let { ARRAY + it.size * 4 } ?: 0) +
-            (anchors?.let { ARRAY + it.size * 4 } ?: 0)
-
-    companion object {
-        const val OBJECT = 16
-        const val ARRAY = 16
-
-        /** Shared empty arrays for blank lines and lines whose style matches [trailingStyle]. */
-        val EMPTY_CODES: IntArray = IntArray(0)
-        val EMPTY_STYLES: LongArray = LongArray(0)
-
-        /**
-         * The bits of an entry of [clusterIndex] below the column: enough for the end of the
-         * clusters of a whole line, at most [TerminalLimits.MAX_DIMENSION] ×
-         * [Line.MAX_CLUSTER_LENGTH] = 65536 units.
-         */
-        const val COLUMN_SHIFT = 17
-        const val END_MASK = (1 shl COLUMN_SHIFT) - 1
-
-        /** Packs the [column] of a cluster and its [end] in the joined text into one int. */
-        fun clusterEntry(column: Int, end: Int): Int = (column shl COLUMN_SHIFT) or end
-
-        /** Unpacks joined clusters into a per-column array of length [columns]. */
-        fun expandClusters(columns: Int, text: String, index: IntArray): Array<String?> {
-            val clusters = arrayOfNulls<String>(columns)
-            var start = 0
-            for (entry in index) {
-                val end = entry and END_MASK
-                clusters[entry ushr COLUMN_SHIFT] = text.substring(start, end)
-                start = end
-            }
-            return clusters
-        }
     }
 }

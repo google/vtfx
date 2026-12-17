@@ -20,7 +20,7 @@ The protocol is implemented in `vtfx-core`, enabled by default and bounded by `T
 - **Sixel first**: many programs support it, but it has no ids and no deletion, needs a palette, and draws at pixel positions that do not follow the cells, which fits the terminal model worse. It may come later.
 - **Only Unicode placeholders**: simpler, but programs that do not see tmux use ordinary placements, and placeholders work only where the program knows of them.
 
-**Impact of reversing.** To turn the protocol off by default: set the default of `TerminalLimits.maxImageBytes` to 0. To remove it: drop the APC dispatch in `Emulator`, the `graphics` package of vtfx-core, `TerminalQuery.GraphicsReply` and its encoding in vtfx-gate's `Replies`, the anchors in `Line` and `CompactLine`, and the image layer of `TerminalRenderer`; remove section 9 of [emulation.md](../design/emulation.md) and move images back among the unsupported features in its section 4.
+**Impact of reversing.** To turn the protocol off by default: set the default of `TerminalLimits.maxImageBytes` to 0. To remove it: drop the APC dispatch in `Emulator`, the `graphics` package of vtfx-core, `TerminalQuery.GraphicsReply` and its encoding in vtfx-gate's `Replies`, the anchors in `Line` and `Scrollback`, and the image layer of `TerminalRenderer`; remove section 9 of [emulation.md](../design/emulation.md) and move images back among the unsupported features in its section 4.
 
 ## 2. Following kitty, and the replies
 
@@ -81,7 +81,7 @@ PNG is decoded in Kotlin by vtfx-core, not by Android's decoders, and its colors
 
 1. When the line of a placement's top row scrolls off the top of the screen without going to the scrollback, or leaves the scrollback, also by a change of size, the placement moves down to the line that takes that line's place (the new top row, or the new oldest line of the scrollback) and remembers how many of its rows are above that line (`Placement.rowsAbove`). It goes once none of its rows are left. Its position, size, and source rectangle do not change: the rows above the top of the grid are cut when it is drawn, as for an image that starts in the scrollback (section 9.5 of [emulation.md](../design/emulation.md)).
 2. Lines deleted (DL) and lines scrolled off the top margin of a region below the top of the screen still take their placements.
-3. The memory estimate of a scrollback line (`CompactLine.estimatedBytes`) does not count placements moved to it. The limit on placements bounds them, as it bounds the placements in the scrollback.
+3. The memory estimate of a scrollback line (`Scrollback.estimatedBytes`) does not count placements moved to it. The limit on placements bounds them, as it bounds the placements in the scrollback.
 
 **Why.** A line goes away without going to the scrollback on the alternate screen and with `scrollbackLines = 0`, and the oldest line goes when it leaves the scrollback. A placement that went with the line of its top row would be deleted while its other rows are still on the screen: a full-screen program on the alternate screen that places an image as large as the screen at the top left would lose it at once, since the cursor moves past the bottom right of the image, which scrolls the screen by one line ([kitty-graphics-programs.md](../research/kitty-graphics-programs.md)). kitty keeps such an image while a row of it is still shown. In a region below the top, images are drawn from their anchor and not cut at the margins, so an image moved down to the region's new top row would be drawn over the rows above the region, which do not scroll, and would appear to move up over them on each scroll. Deleting lines does not scroll text off the screen.
 
@@ -90,7 +90,7 @@ PNG is decoded in Kotlin by vtfx-core, not by Android's decoders, and its colors
 - **Keep placements also in regions below the top, drawn over the rows above**: draws scrolled-out images over the fixed lines of a program, such as a status line.
 - **Anchor placements to their bottom row instead**: the top row would then decide nothing, but erasing, deletion by position, and reflow all start from the top-left cell, and placements below the bottom of the screen would need another rule.
 
-**Impact of reversing.** Reversing brings back the deletion of an image as soon as its top row goes. It removes `Placement.rowsAbove` and its use in `GraphicsLayer.forEachAnchored`, the moving of anchors in `ScreenBuffer.scrollUp`, `Scrollback.add`, and `Scrollback.replaceAll`, and `CompactLine.addAnchors`, and restores section 9.5 of emulation.md.
+**Impact of reversing.** Reversing brings back the deletion of an image as soon as its top row goes. It removes `Placement.rowsAbove` and its use in `GraphicsLayer.forEachAnchored`, the moving of anchors in `ScreenBuffer.scrollUp`, `Scrollback.dropOldest`, and `Scrollback.replaceAll`, and restores section 9.5 of emulation.md.
 
 ## 8. Drawing and the bitmaps of a display
 

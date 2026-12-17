@@ -275,7 +275,7 @@ Host output is untrusted (requirement 6.1). The policy and the reasons for each 
 |---|---|---|---|
 | Columns, rows | 2048 | Not configurable (`TerminalLimits.MAX_DIMENSION`) | `resize` and the like throw (an error of the app) |
 | Scrollback lines | 10,000 by default (at most 1,000,000) | `TerminalLimits.scrollbackLines` | The oldest lines are dropped |
-| Scrollback memory | 96 bytes per line and 13 bytes per cell, for `scrollbackLines` lines of the current width, by the estimate of `CompactLine` (15.8 MiB for 10,000 lines of 120 columns) | Follows `scrollbackLines` and the width (`Scrollback.BYTES_PER_LINE`, `BYTES_PER_CELL`) | The oldest lines are dropped, even before there are `scrollbackLines` of them. The newest line is kept even if it alone is over the budget |
+| Scrollback memory | 96 bytes per line and 13 bytes per cell, for `scrollbackLines` lines of the current width, by the estimate of `Scrollback` (15.8 MiB for 10,000 lines of 120 columns) | Follows `scrollbackLines` and the width (`Scrollback.BYTES_PER_LINE`, `BYTES_PER_CELL`) | The oldest lines are dropped, even before there are `scrollbackLines` of them. The newest line is kept even if it alone is over the budget |
 | Length of OSC, DCS, and APC strings | 256 Ki UTF-16 units by default (at most 16 Mi) | `TerminalLimits.maxStringLength` | The whole string is dropped (not truncated and executed) |
 | Number of parameters | 32 | Not configurable (`Params.MAX_COUNT`) | The 33rd and later are dropped |
 | Parameter values | 65535 | Not configurable (`ProtocolLimits.MAX_PARAMETER`) | Set to 65535 |

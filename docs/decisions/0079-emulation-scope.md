@@ -132,12 +132,12 @@ The resulting behavior is in section 8 of [emulation.md](../design/emulation.md)
 **Alternatives considered.**
 - **Pack the underline color into `CellStyle`**: no room. Widening `CellStyle` to two `Long`s would double the style memory of every cell, against the targets of [0089](0089-performance.md), for a feature most output does not use.
 - **Intern colors and keep an index in the free bit of `CellStyle`**: one bit is not an index. Taking bits from the colors would break 24-bit color.
-- **A side table keyed by an index in the style (as `CompactLine` keys clusters)**: more code than a per-cell array for little gain, since lines with underline colors are rare and the scrollback budget bounds the worst case.
+- **A side table keyed by an index in the style (as `Scrollback` keys clusters)**: more code than a per-cell array for little gain, since lines with underline colors are rare and the scrollback budget bounds the worst case.
 - **Store the color in cells whether or not they are underlined**: simpler, but allocates arrays for apps that set SGR 58 once and then underline only sometimes, and makes `underlineColorAt` report colors that are not shown.
 - **Keep `Paint.isUnderlineText` for single underlines**: it draws only under glyphs, so underlined spaces would show nothing, and a run of single and curly underlines would not line up.
 
 **Impact of reversing.**
-- To drop the underline color: remove `Rendition.underlineColor`, the side array in `Line` and `CompactLine`, and `LineSnapshot.underlineColorAt` (a public API change), and make SGR 58 skip its parameters again.
+- To drop the underline color: remove `Rendition.underlineColor`, the side array in `Line` and `Scrollback`, and `LineSnapshot.underlineColorAt` (a public API change), and make SGR 58 skip its parameters again.
 - To return to glyph-only underlines: replace `drawDecorations` in `TerminalRenderer` with `Paint.isUnderlineText`, and re-record the screenshot goldens.
 - To drop `cursorText`: remove the property, which is a public API change.
 - In each case, update section 8 of emulation.md.

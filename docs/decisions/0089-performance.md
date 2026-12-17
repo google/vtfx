@@ -13,7 +13,7 @@ Requirement 6.2 asks for being more efficient than WebView with xterm.js, and fo
 `scripts/benchmark.py` measures the following and reports them against the targets, which are its constants; it is not a gate.
 
 1. **Throughput**: `TerminalBenchmark` in `vtfx-core` (`./gradlew :vtfx-core:benchmark`) writes ASCII text, colored output with many SGRs, Japanese, and recordings of real apps (`recordings/`) in 4 KiB chunks into a 120 × 40 terminal, and measures MB/s of host output. The same loads run through `@xterm/headless` (6.0.0, Node 24) on the same machine (`tools/benchmark/xterm-headless.mjs`). On devices, topic 4.
-2. **Scrollback memory**: an estimate of the size of the array of scrollback lines when the default 10,000 lines are filled with each load, and, as the worst case, with lines in which every one of 120 cells has a different color.
+2. **Scrollback memory**: an estimate of the memory used by the scrollback when the default 10,000 lines are filled with each load, and, as the worst case, with lines in which every one of 120 cells has a different color.
 3. **Rendering**: the sample app's `RenderBenchmark` on the emulator, in two scenes with updates every 16 ms (`full`: the whole screen, equivalent to 120 × 50, changes every time; `scroll`: colored log lines flow one at a time), measures the p50 of the UI thread's drawing time in `FrameMetrics` (`DRAW_DURATION`). The time of the whole frame is not a target. The steps are in section 5 of [device-checks.md](../device-checks.md).
 
 | Item | Target |

@@ -29,7 +29,7 @@ internal class Scrollback(val capacity: Int) {
     // Structure-of-arrays ring of scrollback lines (head..head+size mod ringCap). Core metadata
     // lives in primitive arrays; rare per-line fields are allocated lazily on first use. Code
     // points and styles are packed into rings of fixed-size primitive chunks so pushing a line
-    // never allocates a CompactLine object or a per-line IntArray/LongArray.
+    // never allocates a per-line wrapper object or a per-line IntArray/LongArray.
     private var ringCap = 0
     private var head = 0
 
@@ -45,7 +45,10 @@ internal class Scrollback(val capacity: Int) {
     /** Packed `(chunkId shl CODE_CHUNK_SHIFT) or offset` for slots with `codeLen > 0`. */
     private var codeLoc: IntArray = EMPTY_INTS
 
-    /** Exact [CompactLine.estimatedBytes] equivalent for each ring slot. */
+    /**
+     * Conservative per-line memory estimate for each ring slot, fixed on insertion so [bytes] stays
+     * exact as [unanchor] removes placements.
+     */
     private var lineBytes: IntArray = EMPTY_INTS
 
     /** Per-slot bitmask of [FLAG_WRAPPED] and presence flags for lazy side arrays. */
@@ -126,7 +129,7 @@ internal class Scrollback(val capacity: Int) {
         }
         val expandedClusters =
             if ((f and FLAG_CLUSTERS) != 0) {
-                CompactLine.expandClusters(cols, clusterText!![slot]!!, clusterIndex!![slot]!!)
+                expandClusters(cols, clusterText!![slot]!!, clusterIndex!![slot]!!)
             } else {
                 null
             }
@@ -273,8 +276,7 @@ internal class Scrollback(val capacity: Int) {
         isWrapped: Boolean,
         incrementPushes: Boolean,
     ) {
-        val estBytes =
-            if (end == 0) CompactLine.OBJECT else CompactLine.OBJECT + CompactLine.ARRAY + end * 4
+        val estBytes = if (end == 0) OBJECT else OBJECT + ARRAY + end * 4
         val slotFlags = if (isWrapped) FLAG_WRAPPED.toByte() else 0
         if (size == capacity) {
             val h = head
@@ -378,10 +380,10 @@ internal class Scrollback(val capacity: Int) {
 
         val tail = physical(size)
         colAndLen[tail] = (cols shl 16) or end
-        var estBytes = CompactLine.OBJECT
+        var estBytes = OBJECT
         if (end > 0) {
             codeLoc[tail] = appendCodes(codes, end)
-            estBytes += CompactLine.ARRAY + end * 4
+            estBytes += ARRAY + end * 4
         }
 
         var slotFlags = if (line.isWrapped) FLAG_WRAPPED else 0
@@ -394,11 +396,11 @@ internal class Scrollback(val capacity: Int) {
             val sLoc =
                 if (uniform) {
                     slotFlags = slotFlags or FLAG_STYLES or FLAG_STYLES_UNIFORM
-                    estBytes += CompactLine.ARRAY + 8
+                    estBytes += ARRAY + 8
                     appendUniformStyle(firstStyle)
                 } else {
                     slotFlags = slotFlags or FLAG_STYLES
-                    estBytes += CompactLine.ARRAY + styleEnd * 8
+                    estBytes += ARRAY + styleEnd * 8
                     appendStyles(lineStyles, styleEnd)
                 }
             val locs = styleLoc ?: IntArray(ringCap).also { styleLoc = it }
@@ -417,17 +419,17 @@ internal class Scrollback(val capacity: Int) {
             slotFlags = slotFlags or FLAG_LINKS
             val arr = links ?: arrayOfNulls<IntArray>(ringCap).also { links = it }
             arr[tail] = compactLinks
-            estBytes += CompactLine.ARRAY + compactLinks.size * 4
+            estBytes += ARRAY + compactLinks.size * 4
         }
         if (compactUnderlineColors != null) {
             slotFlags = slotFlags or FLAG_UNDERLINE_COLORS
             val arr =
                 underlineColors ?: arrayOfNulls<IntArray>(ringCap).also { underlineColors = it }
             arr[tail] = compactUnderlineColors
-            estBytes += CompactLine.ARRAY + compactUnderlineColors.size * 4
+            estBytes += ARRAY + compactUnderlineColors.size * 4
         }
         if (lineAnchors != null) {
-            estBytes += CompactLine.ARRAY + lineAnchors.size * 4
+            estBytes += ARRAY + lineAnchors.size * 4
         }
         val slotAnchors =
             if (carriedAnchors == null) {
@@ -474,14 +476,14 @@ internal class Scrollback(val capacity: Int) {
             val len = cluster.length
             cluster.toCharArray(buf, pos, 0, len)
             pos += len
-            index[i++] = CompactLine.clusterEntry(column, pos)
+            index[i++] = clusterEntry(column, pos)
         }
         val text = String(buf, 0, pos)
         val texts = clusterText ?: arrayOfNulls<String>(ringCap).also { clusterText = it }
         val indices = clusterIndex ?: arrayOfNulls<IntArray>(ringCap).also { clusterIndex = it }
         texts[slot] = text
         indices[slot] = index
-        return CompactLine.OBJECT + CompactLine.ARRAY + pos * 2 + CompactLine.ARRAY + count * 4
+        return OBJECT + ARRAY + pos * 2 + ARRAY + count * 4
     }
 
     private fun evictToBudget(budget: Long) {
@@ -953,8 +955,8 @@ internal class Scrollback(val capacity: Int) {
 
     companion object {
         /**
-         * The memory budget per line and per cell, by [CompactLine.estimatedBytes]: 15.8 MiB for
-         * the default 10,000 lines of 120 columns, within the worst-case target of 16 MiB of
+         * The memory budget per line and per cell, by [estimatedBytes]: 15.8 MiB for the default
+         * 10,000 lines of 120 columns, within the worst-case target of 16 MiB of
          * docs/decisions/0089. Lines with a different color in every cell take about 1490 bytes at
          * 120 columns, and text with a two-unit cluster in every cell about 1540, within the 1656
          * of the budget, so only lines with more (long clusters, or hyperlinks and colors in every
@@ -962,6 +964,34 @@ internal class Scrollback(val capacity: Int) {
          */
         const val BYTES_PER_LINE = 96L
         const val BYTES_PER_CELL = 13L
+
+        // Per-object and per-array overhead used in the conservative per-line memory estimate.
+        private const val OBJECT = 16
+        private const val ARRAY = 16
+
+        /**
+         * The bits of an entry of [clusterIndex] below the column: enough for the end of the
+         * clusters of a whole line, at most [TerminalLimits.MAX_DIMENSION] ×
+         * [Line.MAX_CLUSTER_LENGTH] = 65536 units.
+         */
+        private const val CLUSTER_COLUMN_SHIFT = 17
+        private const val CLUSTER_END_MASK = (1 shl CLUSTER_COLUMN_SHIFT) - 1
+
+        /** Packs the [column] of a cluster and its [end] in the joined text into one int. */
+        private fun clusterEntry(column: Int, end: Int): Int =
+            (column shl CLUSTER_COLUMN_SHIFT) or end
+
+        /** Unpacks joined clusters into a per-column array of length [columns]. */
+        private fun expandClusters(columns: Int, text: String, index: IntArray): Array<String?> {
+            val clusters = arrayOfNulls<String>(columns)
+            var start = 0
+            for (entry in index) {
+                val end = entry and CLUSTER_END_MASK
+                clusters[entry ushr CLUSTER_COLUMN_SHIFT] = text.substring(start, end)
+                start = end
+            }
+            return clusters
+        }
 
         private const val INITIAL_RING_CAPACITY = 16
         private const val MAX_PACKED_COLUMNS = 0xFFFF
