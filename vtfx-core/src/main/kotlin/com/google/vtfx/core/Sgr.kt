@@ -65,6 +65,7 @@ internal class Rendition {
             reset()
             return
         }
+        val hasSubParameters = params.hasSubParameters
         var result = style
         var underlineColor = underlineColor
         var i = 0
@@ -72,7 +73,7 @@ internal class Rendition {
             val p = params[i]
             // The number of sub-parameters that follow p.
             var subCount = 0
-            if (i + 1 < size) {
+            if (hasSubParameters && i + 1 < size) {
                 while (params.isSubParameter(i + 1 + subCount)) subCount++
             }
             when (p) {

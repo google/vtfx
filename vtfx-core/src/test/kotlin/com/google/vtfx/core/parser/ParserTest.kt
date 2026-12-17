@@ -414,4 +414,167 @@ class ParserTest {
             assertEquals(oneByteAtATime, whole, "iteration $iteration: $input")
         }
     }
+
+    @Test
+    fun csiSplitAtEveryChunkBoundaryMatchesWholeAndOneByteAtATime() {
+        val inputs =
+            listOf(
+                "\u001b[m".toByteArray(),
+                "\u001b[12;34H".toByteArray(),
+                "\u001b[;5H".toByteArray(),
+                "\u001b[1;m".toByteArray(),
+                "\u001b[:2m".toByteArray(),
+                "\u001b[?1049h".toByteArray(),
+                "\u001b[?u".toByteArray(),
+                "\u001b[>4;2m".toByteArray(),
+                "\u001b[=1;2u".toByteArray(),
+                "\u001b[<1u".toByteArray(),
+                "\u001b[38:2:0:1:2:3m".toByteArray(),
+                "\u001b[1;4:3;38:5:196m".toByteArray(),
+                "\u001b[2 q".toByteArray(),
+                "\u001b[!p".toByteArray(),
+                "\u001b[?2026\$p".toByteArray(),
+                "\u001b[1\bC".toByteArray(),
+                "\u001b[\r?1h".toByteArray(),
+                "\u001b[1\r2H".toByteArray(),
+                "\u001b[1\u007f2m".toByteArray(),
+                "\u001b[\u007fm".toByteArray(),
+                "\u001b[??あいう".toByteArray(),
+                "\u001b[1?hx".toByteArray(),
+                "\u001b[2\u001b[3C".toByteArray(),
+                "\u001b[2\u0018Cx".toByteArray(),
+                "\u001b[1;2\u00e9x".toByteArray(),
+                "X\u001b[12;34H\u001b[38;2;0;255;0mY\u001b[m".toByteArray(),
+                "あ\u001b[31mい\u001b(B\r\n\u0018\u001a\u007fZ".toByteArray(),
+                "\u001b[38:2:0:1:2:3m\u001b[m\u001b[1;4;31m\u001b[1;4:3m".toByteArray(),
+                byteArrayOf(0xC3.toByte()) + "\u001b[31m".toByteArray(),
+                byteArrayOf(0x1B, '['.code.toByte(), 0xC3.toByte()) + "31m".toByteArray(),
+            )
+        for ((index, bytes) in inputs.withIndex()) {
+            val whole = Recorder().also { Parser(it, 100).parse(bytes) }.result()
+            val oneByteAtATime =
+                Recorder()
+                    .also { recorder ->
+                        val parser = Parser(recorder, 100)
+                        for (k in bytes.indices) parser.parse(bytes, k, 1)
+                    }
+                    .result()
+            assertEquals(oneByteAtATime, whole, "input $index: whole vs 1-byte")
+            for (cut in 1 until bytes.size) {
+                val split =
+                    Recorder()
+                        .also { recorder ->
+                            val parser = Parser(recorder, 100)
+                            parser.parse(bytes, 0, cut)
+                            parser.parse(bytes, cut, bytes.size - cut)
+                        }
+                        .result()
+                assertEquals(oneByteAtATime, split, "input $index split at $cut")
+            }
+        }
+    }
+
+    @Test
+    fun subParameterStateResetsAcrossSequencesAndDoesNotWrapAtMaxCount() {
+        data class Snapshot(
+            val hasSub: Boolean,
+            val size: Int,
+            val subFlags: List<Boolean>,
+            val negativeFlag: Boolean,
+            val pastEndFlag: Boolean,
+        )
+        val snapshots = mutableListOf<Snapshot>()
+        val handler =
+            object : ParserHandler {
+                override fun print(codePoint: Int) {}
+
+                override fun execute(control: Int) {}
+
+                override fun escDispatch(intermediates: Int, final: Int) {}
+
+                override fun csiDispatch(
+                    params: Params,
+                    prefix: Int,
+                    intermediates: Int,
+                    final: Int,
+                ) {
+                    snapshots +=
+                        Snapshot(
+                            hasSub = params.hasSubParameters,
+                            size = params.size,
+                            subFlags = (0 until params.size).map { params.isSubParameter(it) },
+                            negativeFlag = params.isSubParameter(-1),
+                            pastEndFlag = params.isSubParameter(params.size),
+                        )
+                }
+
+                override fun oscDispatch(data: CharSequence) {}
+
+                override fun dcsDispatch(
+                    params: Params,
+                    prefix: Int,
+                    intermediates: Int,
+                    final: Int,
+                    data: CharSequence,
+                ) {}
+
+                override fun apcDispatch(data: CharSequence) {}
+            }
+        val lastSlotSub = (1 until Params.MAX_COUNT).joinToString(";") + ":${Params.MAX_COUNT}"
+        val thirtyTwoThenSub = (1..Params.MAX_COUNT).joinToString(";") + ":33"
+        val input =
+            "\u001b[38:2:0:1:2:3m\u001b[m\u001b[1;31m\u001b[1;4:3m" +
+                "\u001b[${lastSlotSub}m\u001b[${thirtyTwoThenSub}m"
+        val bytes = input.toByteArray()
+
+        Parser(handler, 100).parse(bytes)
+
+        assertEquals(
+            listOf(
+                Snapshot(
+                    hasSub = true,
+                    size = 6,
+                    subFlags = listOf(false, true, true, true, true, true),
+                    negativeFlag = false,
+                    pastEndFlag = false,
+                ),
+                Snapshot(
+                    hasSub = false,
+                    size = 0,
+                    subFlags = emptyList(),
+                    negativeFlag = false,
+                    pastEndFlag = false,
+                ),
+                Snapshot(
+                    hasSub = false,
+                    size = 2,
+                    subFlags = listOf(false, false),
+                    negativeFlag = false,
+                    pastEndFlag = false,
+                ),
+                Snapshot(
+                    hasSub = true,
+                    size = 3,
+                    subFlags = listOf(false, false, true),
+                    negativeFlag = false,
+                    pastEndFlag = false,
+                ),
+                Snapshot(
+                    hasSub = true,
+                    size = Params.MAX_COUNT,
+                    subFlags = List(Params.MAX_COUNT) { it == Params.MAX_COUNT - 1 },
+                    negativeFlag = false,
+                    pastEndFlag = false,
+                ),
+                Snapshot(
+                    hasSub = false,
+                    size = Params.MAX_COUNT,
+                    subFlags = List(Params.MAX_COUNT) { false },
+                    negativeFlag = false,
+                    pastEndFlag = false,
+                ),
+            ),
+            snapshots,
+        )
+    }
 }

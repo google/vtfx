@@ -92,60 +92,122 @@ internal class Parser(
         var i = offset
         while (i < end) {
             if (state == GROUND && decoder.isIdle) {
-                // A run of printable ASCII in the ground state goes to the handler at once.
-                var j = i
-                while (j < end && bytes[j] in PRINTABLE_ASCII_FIRST..PRINTABLE_ASCII_LAST) j++
-                if (j > i) {
+                var byte = bytes[i].toInt()
+                if (byte >= PRINTABLE_ASCII_FIRST && byte <= PRINTABLE_ASCII_LAST) {
+                    // A run of printable ASCII in the ground state goes to the handler at once.
+                    var j = i + 1
+                    while (
+                        j < end &&
+                            bytes[j] >= PRINTABLE_ASCII_FIRST &&
+                            bytes[j] <= PRINTABLE_ASCII_LAST
+                    ) {
+                        j++
+                    }
                     handler.printAscii(bytes, i, j)
+                    i = j
+                    if (i >= end) break
+                    byte = bytes[i].toInt()
+                }
+                if (byte == ESC) {
+                    if (i + 1 < end && bytes[i + 1] == CSI_INTRODUCER) {
+                        // Fast path for the common CSI form (optional private prefix, parameters,
+                        // ASCII final byte): stays in GROUND and dispatches in one pass.
+                        var k = i + 2
+                        var csiPrefix = 0
+                        if (k < end) {
+                            var b = bytes[k].toInt()
+                            if (b >= 0x3C && b <= 0x3F) {
+                                csiPrefix = b
+                                k++
+                                b = if (k < end) bytes[k].toInt() else -1
+                            }
+                            if (b >= '0'.code && b <= ';'.code) {
+                                k = params.accept(bytes, k, end, fresh = true)
+                                if (k < end) {
+                                    val final = bytes[k].toInt()
+                                    if (final >= 0x40 && final <= 0x7E) {
+                                        handler.csiDispatch(params, csiPrefix, 0, final)
+                                        i = k + 1
+                                        continue
+                                    }
+                                }
+                                enterPartialCsi(
+                                    csiPrefix,
+                                    clearParams = false,
+                                    nextState = CSI_PARAM,
+                                )
+                                i = k
+                                continue
+                            }
+                            if (b >= 0x40 && b <= 0x7E) {
+                                params.clearEmpty()
+                                handler.csiDispatch(params, csiPrefix, 0, b)
+                                i = k + 1
+                                continue
+                            }
+                        }
+                        enterPartialCsi(
+                            csiPrefix,
+                            clearParams = true,
+                            nextState = if (csiPrefix != 0) CSI_PARAM else CSI_ENTRY,
+                        )
+                        i = k
+                    } else {
+                        // In GROUND, string is empty and not overflowed, so exitState() is a no-op.
+                        enterEscape()
+                        i++
+                    }
+                    continue
+                }
+                if (byte < 0) {
+                    // Decode the UTF-8 run up to the next ASCII byte so a trailing ESC or control
+                    // still takes the fast paths above.
+                    var j = i + 1
+                    while (j < end && bytes[j] < 0) j++
+                    decoder.decode(bytes, i, j - i, this)
                     i = j
                     continue
                 }
-                val byte = bytes[i].toInt()
-                if (byte == ESC && i + 1 < end && bytes[i + 1] == CSI_INTRODUCER) {
-                    // ESC [, which starts most of the sequences, goes to CSI_ENTRY at once, as
-                    // the two transitions do.
-                    exitState()
-                    enterCsi()
-                    i += 2
-                    continue
-                }
-                if (byte in 0 until 0x20 && byte != ESC && byte != CAN && byte != SUB) {
-                    // A C0 control, such as CR and LF, as advance executes it in this state.
+                if (byte < 0x20) {
+                    // A C0 control (including CAN and SUB, since string is empty in GROUND), as
+                    // advance executes it in this state.
                     handler.execute(byte)
-                    i++
-                    continue
                 }
-                // Decode up to the next printable ASCII byte, which may start another run.
-                j = i + 1
-                while (j < end && bytes[j] !in PRINTABLE_ASCII_FIRST..PRINTABLE_ASCII_LAST) j++
-                decoder.decode(bytes, i, j - i, this)
-                i = j
+                // Otherwise byte is DEL (0x7F), ignored in GROUND.
+                i++
             } else if (
                 state == APC_STRING &&
                     decoder.isIdle &&
-                    bytes[i] in PRINTABLE_ASCII_FIRST..PRINTABLE_ASCII_LAST
+                    bytes[i] >= PRINTABLE_ASCII_FIRST &&
+                    bytes[i] <= PRINTABLE_ASCII_LAST
             ) {
                 // The base64 payload of graphics commands, which can be megabytes, goes in runs.
                 var j = i + 1
-                while (j < end && bytes[j] in PRINTABLE_ASCII_FIRST..PRINTABLE_ASCII_LAST) j++
+                while (
+                    j < end && bytes[j] >= PRINTABLE_ASCII_FIRST && bytes[j] <= PRINTABLE_ASCII_LAST
+                ) {
+                    j++
+                }
                 putAscii(bytes, i, j)
                 i = j
             } else {
                 val byte = bytes[i].toInt()
                 if (
                     (state == CSI_ENTRY || state == CSI_PARAM) &&
-                        byte in '0'.code..';'.code &&
+                        byte >= '0'.code &&
+                        byte <= ';'.code &&
                         decoder.isIdle
                 ) {
                     // Parameters, the bulk of control sequences such as SGR, taken up to the
                     // first other byte. A pending UTF-8 sequence goes first, which the byte ends
                     // as U+FFFD.
-                    i = params.accept(bytes, i, end)
+                    i = params.accept(bytes, i, end, fresh = false)
                     state = CSI_PARAM
                     continue
                 } else if (
                     (state == CSI_ENTRY || state == CSI_PARAM) &&
-                        byte in 0x40..0x7E &&
+                        byte >= 0x40 &&
+                        byte <= 0x7E &&
                         decoder.isIdle
                 ) {
                     // The final byte, as advance dispatches it in these states.
@@ -362,6 +424,14 @@ internal class Parser(
         state = CSI_ENTRY
     }
 
+    private fun enterPartialCsi(csiPrefix: Int, clearParams: Boolean, nextState: Int) {
+        if (clearParams) params.clear()
+        prefix = csiPrefix
+        intermediates = 0
+        intermediatesOverflowed = false
+        state = nextState
+    }
+
     private fun enterDcs() {
         clear()
         state = DCS_ENTRY
@@ -438,8 +508,8 @@ internal class Parser(
     }
 
     companion object {
-        private const val PRINTABLE_ASCII_FIRST: Byte = 0x20
-        private const val PRINTABLE_ASCII_LAST: Byte = 0x7E
+        private const val PRINTABLE_ASCII_FIRST = 0x20
+        private const val PRINTABLE_ASCII_LAST = 0x7E
         private const val CSI_INTRODUCER: Byte = 0x5B
         private const val BEL = 0x07
         private const val CAN = 0x18

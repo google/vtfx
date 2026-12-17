@@ -595,6 +595,32 @@ class TerminalTest {
     }
 
     @Test
+    fun sgrTransitionsBetweenSubParametersAndPlainParameters() {
+        val sequence =
+            "\u001b[38:2::10:20:30;4:3mA\u001b[0m\u001b[4;38;2;40;50;60mB\u001b[1;4:2mC\u001b[mD"
+                .toByteArray()
+        val whole = terminal(10, 1)
+        val byteByByte = terminal(10, 1)
+
+        whole.write(sequence)
+        for (i in sequence.indices) byteByByte.write(sequence, i, 1)
+
+        val line = whole.snapshot().line(0)
+        val expected = byteByByte.snapshot().line(0)
+        for (col in 0..3) {
+            assertEquals(expected.styleAt(col), line.styleAt(col))
+            assertEquals(expected.textAt(col), line.textAt(col))
+        }
+        assertEquals(TerminalColor.rgb(10, 20, 30), line.styleAt(0).foreground)
+        assertEquals(UnderlineStyle.Curly, line.styleAt(0).underline)
+        assertEquals(TerminalColor.rgb(40, 50, 60), line.styleAt(1).foreground)
+        assertEquals(UnderlineStyle.Single, line.styleAt(1).underline)
+        assertEquals(UnderlineStyle.Double, line.styleAt(2).underline)
+        assertTrue(line.styleAt(2).isBold)
+        assertEquals(CellStyle.Default, line.styleAt(3))
+    }
+
+    @Test
     fun sgrSetsTheUnderlineColor() {
         val t = terminal(10, 1)
         // 2 and 3 are color components, not faint and italic.
