@@ -43,8 +43,9 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 ADB = os.path.join(os.environ.get("ANDROID_HOME", os.path.expanduser("~/Android/Sdk")), "platform-tools", "adb")
 XTERM_VERSION = "6.0.0"
 
-# Targets of docs/decisions/0089.
-THROUGHPUT_TARGETS = {"ascii": 120.0, "sgr": 40.0, "cjk": 70.0, "recordings": 30.0}  # MB/s
+THROUGHPUT_WORKLOADS = ["ascii", "sgr", "cjk", "recordings"]
+# Targets of docs/decisions/0089. The JVM's rates depend on the machine, so only their ratio to xterm.js on the
+# same machine has a target; the rates themselves have targets on the reference device.
 THROUGHPUT_RATIO_TARGET = 2.0  # times xterm.js on the same machine
 SCROLLBACK_TYPICAL_TARGET = 5.0  # MiB, for the ascii, sgr, and cjk workloads
 SCROLLBACK_WORST_TARGET = 16.0  # MiB
@@ -178,7 +179,7 @@ def parse_throughput(log):
 def check_throughput(compilation, rates):
     """Fails unless ThroughputBenchmark measured every workload: without the workloads on the device, it measures
     none."""
-    missing = [name for name in THROUGHPUT_TARGETS if name not in rates]
+    missing = [name for name in THROUGHPUT_WORKLOADS if name not in rates]
     if missing:
         sys.exit(f"ThroughputBenchmark ({compilation}) reported no result for {', '.join(missing)}")
 
@@ -192,6 +193,12 @@ def check_renders(results):
     empty = [scenario for scenario in RENDER_SCENARIOS if results[scenario]["frames"] == 0]
     if empty:
         sys.exit(f"RenderBenchmark drew no frames in {', '.join(empty)}: is the screen on and unlocked?")
+
+
+def jvm_throughput_result(ratio):
+    """Returns the result of the JVM's throughput of a workload, given its ratio to xterm.js on the same machine,
+    which is None without the comparison."""
+    return "Not measured" if ratio is None else mark(ratio >= THROUGHPUT_RATIO_TARGET)
 
 
 def device_throughput_result(model, workload, rate):
@@ -231,16 +238,18 @@ def main():
         "",
         "## Throughput (JVM, 120 × 40, writes of 4 KiB)",
         "",
+        "The rates depend on this machine; only the ratio to xterm.js has a target.",
+        "",
         "| Load | vtfx (MB/s) | xterm.js headless (MB/s) | Ratio | Target | Result |",
         "|---|---|---|---|---|---|",
     ]
-    for name, target in THROUGHPUT_TARGETS.items():
+    for name in THROUGHPUT_WORKLOADS:
         rate = float(vtfx[name][0])
         other = float(xterm[name][0]) if name in xterm else None
         ratio = rate / other if other else None
-        ok = rate >= target and (ratio is None or ratio >= THROUGHPUT_RATIO_TARGET)
         lines.append(f"| {name} | {rate:.1f} | {other if other is not None else '-'} | "
-                     f"{f'{ratio:.1f}' if ratio else '-'} | ≥ {target:.0f} MB/s, at least {THROUGHPUT_RATIO_TARGET:.0f} times xterm.js | {mark(ok)} |")
+                     f"{f'{ratio:.1f}' if ratio else '-'} | at least {THROUGHPUT_RATIO_TARGET:.0f} times xterm.js | "
+                     f"{jvm_throughput_result(ratio)} |")
     lines += ["", "## Scrollback memory (the default 10,000 lines, 120 columns, estimated)", "", "| Load | MiB | Target | Result |", "|---|---|---|---|"]
     for name in ["ascii", "sgr", "cjk"]:
         mib = float(vtfx[name][1])
@@ -300,7 +309,7 @@ def main():
             " | JVM on this machine (MB/s) | Target | Result |",
             "|---|" + "---|" * len(COMPILATIONS) + "---|---|---|",
         ]
-        for name in THROUGHPUT_TARGETS:
+        for name in THROUGHPUT_WORKLOADS:
             rates = " | ".join(f"{throughputs[compilation][name]:.1f}" for compilation in COMPILATIONS)
             target, result = device_throughput_result(model, name, throughputs["jit"][name])
             lines.append(f"| {name} | {rates} | {float(vtfx[name][0]):.1f} | {target} | {result} |")

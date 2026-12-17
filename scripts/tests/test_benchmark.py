@@ -80,6 +80,15 @@ class ThroughputTest(unittest.TestCase):
         benchmark.check_throughput("jit", {"ascii": 1.0, "sgr": 1.0, "cjk": 1.0, "recordings": 1.0})
 
 
+class JvmThroughputResultTest(unittest.TestCase):
+    def test_the_ratio_to_xterm_js_is_marked_against_the_target(self):
+        self.assertEqual("Met", benchmark.jvm_throughput_result(2.0))
+        self.assertEqual("Not met", benchmark.jvm_throughput_result(1.9))
+
+    def test_a_run_without_xterm_js_is_not_measured(self):
+        self.assertEqual("Not measured", benchmark.jvm_throughput_result(None))
+
+
 class DeviceThroughputResultTest(unittest.TestCase):
     def test_the_reference_device_is_marked_against_the_target(self):
         self.assertEqual(("≥ 90 MB/s on a Pixel 9", "Met"), benchmark.device_throughput_result("Pixel 9", "ascii", 100.2))

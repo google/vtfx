@@ -1,7 +1,7 @@
 # Performance targets and benchmarks
 
 - Status: Approved
-- Date: 2026-10-27
+- Date: 2026-12-17
 - Related: Requirements 6.1 and 6.2, section 1 of [testing.md](../design/testing.md), section 10.2 of [emulation.md](../design/emulation.md), sections 1, 5, and 17 of [device-checks.md](../device-checks.md), [research/performance-art-2026-12.md](../research/performance-art-2026-12.md), [0081](0081-resource-limits.md), [0084](0084-session-and-threads.md), `scripts/benchmark.py`
 
 ## Background
@@ -12,25 +12,26 @@ Requirement 6.2 asks for being more efficient than WebView with xterm.js, and fo
 
 `scripts/benchmark.py` measures the following and reports them against the targets, which are its constants; it is not a gate.
 
-1. **Throughput**: `TerminalBenchmark` in `vtfx-core` (`./gradlew :vtfx-core:benchmark`) writes ASCII text, colored output with many SGRs, Japanese, and recordings of real apps (`recordings/`) in 4 KiB chunks into a 120 × 40 terminal, and measures MB/s of host output. The same loads run through `@xterm/headless` (6.0.0, Node 24) on the same machine (`tools/benchmark/xterm-headless.mjs`). On devices, topic 4.
+1. **Throughput**: `TerminalBenchmark` in `vtfx-core` (`./gradlew :vtfx-core:benchmark`) writes ASCII text, colored output with many SGRs, Japanese, and recordings of real apps (`recordings/`) in 4 KiB chunks into a 120 × 40 terminal, and measures MB/s of host output. The same loads run through `@xterm/headless` (6.0.0, Node 24) on the same machine (`tools/benchmark/xterm-headless.mjs`). The rates are reported for reference, and their ratio is the target. On devices, topic 4.
 2. **Scrollback memory**: an estimate of the memory used by the scrollback when the default 10,000 lines are filled with each load, and, as the worst case, with lines in which every one of 120 cells has a different color.
 3. **Rendering**: the sample app's `RenderBenchmark` on the emulator, in two scenes with updates every 16 ms (`full`: the whole screen, equivalent to 120 × 50, changes every time; `scroll`: colored log lines flow one at a time), measures the p50 of the UI thread's drawing time in `FrameMetrics` (`DRAW_DURATION`). The time of the whole frame is not a target. The steps are in section 5 of [device-checks.md](../device-checks.md).
 
 | Item | Target |
 |---|---|
-| Throughput | ASCII ≥ 120 MB/s, SGR ≥ 40 MB/s, Japanese ≥ 70 MB/s, recordings of real apps ≥ 30 MB/s. And each at least 2 times xterm.js (headless) |
+| Throughput | Each load at least 2 times xterm.js (headless) on the same machine. The rates themselves have targets on the reference device of topic 4 |
 | Scrollback memory | 10,000 lines ≤ 5 MiB for typical output, and ≤ 16 MiB even in the worst case: any output, kept within it by the memory budget of the scrollback (section 10.2 of [emulation.md](../design/emulation.md), [0081](0081-resource-limits.md)); with a different color in every one of 120 cells, all 10,000 lines are kept |
 | Rendering (UI thread, p50) | ≤ 25 ms in `full`, ≤ 10 ms in `scroll` |
 
-The targets were set from measurements on the development machine's JVM and on the emulator; the rendering targets were then met on the reference device of topic 2 (section 5 of [device-checks.md](../device-checks.md)).
+The rendering targets were set from measurements on the emulator and then met on the reference device of topic 2 (section 5 of [device-checks.md](../device-checks.md)).
 
-**Why.** xterm.js in a WebView uses the same parsing code as `@xterm/headless`, so the headless comparison is a lower bound that excludes the WebView's share, and it is enough to confirm that vtfx is not slower. The emulator's GPU is software, so only the UI thread's drawing time is a target there.
+**Why.** xterm.js in a WebView uses the same parsing code as `@xterm/headless`, so the headless comparison is a lower bound that excludes the WebView's share, and it is enough to confirm that vtfx is not slower. The JVM's rates in MB/s depend on the machine and change with each development machine, so targets on them would mark the machine rather than the code; the ratio to xterm.js on the same machine cancels most of the machine, and the rates have targets on a Pixel 9 (topic 4), the reference device for throughput. The emulator's GPU is software, so only the UI thread's drawing time is a target there.
 
 **Alternatives considered.**
 - **Put performance checks in the gate (check)**: Timing depends on the machine and the load, and the gate would no longer be deterministic. It is for reports.
+- **Targets in MB/s on the JVM**, set on one development machine: a target that holds on one machine says nothing on another, and development machines change.
 - **Measure xterm.js in a WebView on the emulator**: It could include the differences in WebView initialization and rendering, but the measurement setup would become large.
 
-**Impact of reversing.** To change the targets, change this decision and the constants in `scripts/benchmark.py`.
+**Impact of reversing.** To change the targets, change this decision and the constants in `scripts/benchmark.py`. Targets in MB/s on the JVM would go back into `scripts/benchmark.py` as constants by load, checked with the ratio.
 
 ## 2. A rendering scene of output without a break
 
@@ -75,7 +76,7 @@ The values are in section 5 of [device-checks.md](../device-checks.md); the scen
 4. **Targets on a Pixel 9 (Android 16)**, for the throughput after install: ASCII ≥ 90 MB/s, SGR ≥ 65 MB/s, Japanese ≥ 70 MB/s, recordings of real apps ≥ 85 MB/s. `scripts/benchmark.py` marks the results of a Pixel 9 against them; on other devices, and for the code compiled ahead of time, the results are for reference.
 5. **No Baseline Profiles in the libraries**: compiled with `speed`, the app interpreted output no faster than after install ([research/performance-art-2026-12.md](../research/performance-art-2026-12.md)).
 
-**Why.** The JVM on the development machine and ART on a phone differ in their compilers, so the throughput that apps see is not the JVM's: on a Pixel 9 (Android 16), ASCII ran at about 61 MB/s against about 125 on the JVM of the development machine, and alacritty_terminal 0.26.0, fed the same bytes through JNI, at 109. A measurement on the device is what tells whether an optimization helps there. The session, rather than the `Terminal` that `TerminalBenchmark` writes to, is what an app feeds and the public API that the sample uses; its locks and the gate cost little per write of 4 KiB. Generating the workloads in the sample would duplicate `TerminalBenchmark`'s generators, which live in vtfx-core's tests, and the sample may depend only on vtfx-compose (`config/boundaries.toml`); pushing files keeps one generator and sends data to the device only through adb ([0092](0092-device-checks-by-agents.md) topic 3). The two compilations tell whether code compiled ahead of time, as Baseline Profiles would give apps at install, makes the interpretation faster than the JIT does; it did not, so the libraries do not ship profiles for it, and the targets are for the code as ART runs it after install. Targets on a device catch what the JVM's targets of topic 1 miss, a change that slows ART while HotSpot does not notice, as several did before the optimizations in the research note. A Pixel 9 is a current phone of the kind apps run on, and agents can reach one in a device lab ([0092](0092-device-checks-by-agents.md)); throughput depends on the device, so targets hold for one model only. As for the flood scene of topic 2, the targets are a little below what the device measured when they were set, after those optimizations, so that they report a regression rather than ask for more; runs one after another vary by about 5 to 10 %.
+**Why.** The JVM on the development machine and ART on a phone differ in their compilers, so the throughput that apps see is not the JVM's: on a Pixel 9 (Android 16), ASCII ran at about 61 MB/s against about 125 on the JVM of the development machine, and alacritty_terminal 0.26.0, fed the same bytes through JNI, at 109. A measurement on the device is what tells whether an optimization helps there. The session, rather than the `Terminal` that `TerminalBenchmark` writes to, is what an app feeds and the public API that the sample uses; its locks and the gate cost little per write of 4 KiB. Generating the workloads in the sample would duplicate `TerminalBenchmark`'s generators, which live in vtfx-core's tests, and the sample may depend only on vtfx-compose (`config/boundaries.toml`); pushing files keeps one generator and sends data to the device only through adb ([0092](0092-device-checks-by-agents.md) topic 3). The two compilations tell whether code compiled ahead of time, as Baseline Profiles would give apps at install, makes the interpretation faster than the JIT does; it did not, so the libraries do not ship profiles for it, and the targets are for the code as ART runs it after install. The rates have targets only on the device (topic 1), and they also catch a change that slows ART while HotSpot does not notice, as several did before the optimizations of 2026-10. A Pixel 9 is a current phone of the kind apps run on, and agents can reach one in a device lab ([0092](0092-device-checks-by-agents.md)); throughput depends on the device, so targets hold for one model only. As for the flood scene of topic 2, the targets are a little below what the device measured when they were set, after those optimizations, so that they report a regression rather than ask for more; runs one after another vary by about 5 to 10 %.
 
 **Alternatives considered.**
 - **Bundle the workloads in the APK**: the build of the sample would need the output of a task of vtfx-core's tests, a dependency between projects that the boundaries do not allow, for data that only the benchmark reads.
