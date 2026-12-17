@@ -458,10 +458,10 @@ To compare with code compiled ahead of time, run `adb -s SERIAL shell cmd packag
 
 | Value (after install) | Target on a Pixel 9 |
 |---|---|
-| ascii | ≥ 90 MB/s |
-| sgr | ≥ 65 MB/s |
-| cjk | ≥ 70 MB/s |
-| recordings | ≥ 85 MB/s |
+| ascii | ≥ 280 MB/s |
+| sgr | ≥ 160 MB/s |
+| cjk | ≥ 120 MB/s |
+| recordings | ≥ 175 MB/s |
 
 On other devices, and compiled with `speed`, the results are for reference.
 
