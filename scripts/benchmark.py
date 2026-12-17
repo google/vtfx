@@ -64,7 +64,7 @@ DEVICE_WORKLOADS = f"/sdcard/Android/data/{PACKAGE}/files/workloads"
 COMPILATIONS = {"jit": "After install (JIT)", "speed": "Compiled with speed (AOT)"}
 # Targets of the throughput on the reference device, after install (docs/decisions/0089).
 DEVICE_THROUGHPUT_REFERENCE = "Pixel 9"
-DEVICE_THROUGHPUT_TARGETS = {"ascii": 280.0, "sgr": 160.0, "cjk": 120.0, "recordings": 175.0}  # MB/s
+DEVICE_THROUGHPUT_TARGETS = {"ascii": 280.0, "sgr": 160.0, "cjk": 230.0, "recordings": 175.0}  # MB/s
 
 
 def parse_table(text):

@@ -460,7 +460,7 @@ To compare with code compiled ahead of time, run `adb -s SERIAL shell cmd packag
 |---|---|
 | ascii | ≥ 280 MB/s |
 | sgr | ≥ 160 MB/s |
-| cjk | ≥ 120 MB/s |
+| cjk | ≥ 230 MB/s |
 | recordings | ≥ 175 MB/s |
 
 On other devices, and compiled with `speed`, the results are for reference.
