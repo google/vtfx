@@ -29,6 +29,15 @@ internal interface ParserHandler {
         for (i in from until to) print(bytes[i].toInt())
     }
 
+    /**
+     * Displays a run of characters starting with a non-ASCII byte at [from] in `[from, to)` of
+     * [bytes], when the parser is in the ground state with no UTF-8 sequence in progress. Returns
+     * the index after the bytes consumed, or [from] to let the parser decode them itself. The
+     * result must match decoding `[from, result)` as UTF-8 and calling [print] for each graphic
+     * character (ignoring C1 controls U+0080 to U+009F).
+     */
+    fun printUtf8(bytes: ByteArray, from: Int, to: Int): Int = from
+
     /** Executes a C0 control function. */
     fun execute(control: Int)
 
@@ -160,6 +169,14 @@ internal class Parser(
                     continue
                 }
                 if (byte < 0) {
+                    // A UTF-8 run in the ground state goes to the handler at once, skipping the
+                    // pre-scan and per-character callbacks. Invalid or incomplete sequences return
+                    // unchanged and fall through to the streaming decoder below.
+                    val next = handler.printUtf8(bytes, i, end)
+                    if (next > i) {
+                        i = next
+                        continue
+                    }
                     // Decode the UTF-8 run up to the next ASCII byte so a trailing ESC or control
                     // still takes the fast paths above.
                     var j = i + 1

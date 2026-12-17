@@ -207,6 +207,216 @@ internal class Emulator(
         lastPrinted = bytes[to - 1].toInt()
     }
 
+    override fun printUtf8(bytes: ByteArray, from: Int, to: Int): Int {
+        if (insertMode || columns < 2 || activeLink != 0 || rendition.cellUnderlineColor != 0) {
+            return from
+        }
+        val cols = columns
+        val lastCol = cols - 1
+        val autoWrap = autowrap
+        val ambig = ambiguousWidth
+        val curStyle = style
+        val styleBits = curStyle.bits
+        val allowAscii = charsets.isAscii
+
+        var line = screen[cursorY]
+        var codes = line.codes
+        var styles = line.styles
+        var cleanFrom = line.touchedEnd
+        var sameClearStyle = styleBits == line.clearStyleBits
+        var hasMeta = line.hasCellMetadata
+        var lineDirty = false
+
+        var x = cursorX
+        var pWrap = pendingWrap
+        var lastCp = -1
+        var i = from
+
+        while (i < to) {
+            val b0 = bytes[i].toInt()
+            val cp: Int
+            val seqLen: Int
+            if (b0 in UTF8_3B_FIRST..UTF8_3B_LAST) {
+                if (i + 2 >= to) break
+                val b1 = bytes[i + 1].toInt()
+                val b2 = bytes[i + 2].toInt()
+                if (((b1 xor 0x80) or (b2 xor 0x80)) and 0xC0 != 0) break
+                cp = ((b0 and 0x0F) shl 12) or ((b1 and 0x3F) shl 6) or (b2 and 0x3F)
+                if (cp < 0x0800 || (cp and 0xF800) == 0xD800) break
+                seqLen = 3
+            } else if (b0 in PRINTABLE_ASCII_FIRST..PRINTABLE_ASCII_LAST) {
+                if (!allowAscii) break
+                if (x < lastCol) {
+                    val startX = x
+                    if (startX < cleanFrom && codes[startX] == Line.WIDE_TAIL) {
+                        line.breakWideRange(startX, 1, curStyle.erased())
+                    }
+                    var lastAscii = b0
+                    if (startX >= cleanFrom && sameClearStyle) {
+                        while (i < to && x < lastCol) {
+                            val c = bytes[i].toInt()
+                            if (c !in PRINTABLE_ASCII_FIRST..PRINTABLE_ASCII_LAST) break
+                            codes[x] = c
+                            lastAscii = c
+                            x++
+                            i++
+                        }
+                        cleanFrom = x
+                    } else {
+                        while (i < to && x < lastCol) {
+                            val c = bytes[i].toInt()
+                            if (c !in PRINTABLE_ASCII_FIRST..PRINTABLE_ASCII_LAST) break
+                            codes[x] = c
+                            styles[x] = styleBits
+                            lastAscii = c
+                            x++
+                            i++
+                        }
+                        if (x < cleanFrom && codes[x] == Line.WIDE_TAIL) {
+                            line.breakWideRange(x - 1, 1, curStyle.erased())
+                        }
+                        if (hasMeta && startX < cleanFrom) {
+                            line.clearCellMetadataRange(startX, minOf(x, cleanFrom))
+                        }
+                        if (x > cleanFrom) cleanFrom = x
+                    }
+                    lineDirty = true
+                    lastCp = lastAscii
+                    continue
+                }
+                cp = b0
+                seqLen = 1
+            } else if (b0 in UTF8_4B_FIRST..UTF8_4B_LAST) {
+                if (i + 3 >= to) break
+                val b1 = bytes[i + 1].toInt()
+                val b2 = bytes[i + 2].toInt()
+                val b3 = bytes[i + 3].toInt()
+                if (((b1 xor 0x80) or (b2 xor 0x80) or (b3 xor 0x80)) and 0xC0 != 0) break
+                cp =
+                    ((b0 and 0x07) shl 18) or
+                        ((b1 and 0x3F) shl 12) or
+                        ((b2 and 0x3F) shl 6) or
+                        (b3 and 0x3F)
+                if (cp !in 0x10000..0x10FFFF || cp == Placeholders.CODE_POINT) break
+                if (
+                    isRegionalIndicator(cp) &&
+                        !pWrap &&
+                        x > 0 &&
+                        isRegionalIndicator(codes[x - 1]) &&
+                        (!line.hasClusters || line.clusters?.get(x - 1) == null)
+                ) {
+                    if (lineDirty) {
+                        line.finishBatchWrite(cleanFrom, sameClearStyle)
+                        lineDirty = false
+                    }
+                    cursorX = x
+                    pendingWrap = pWrap
+                    if (pairRegionalIndicator(cp)) {
+                        x = cursorX
+                        pWrap = pendingWrap
+                        cleanFrom = line.touchedEnd
+                        hasMeta = true
+                        lastCp = cp
+                        i += 4
+                        continue
+                    }
+                }
+                seqLen = 4
+            } else if (b0 in UTF8_2B_FIRST..UTF8_2B_LAST) {
+                if (i + 1 >= to) break
+                val b1 = bytes[i + 1].toInt()
+                if (b1 and 0xC0 != 0x80) break
+                cp = ((b0 and 0x1F) shl 6) or (b1 and 0x3F)
+                if (cp < 0xA0) {
+                    // C1 controls (U+0080 to U+009F) are ignored in the ground state.
+                    i += 2
+                    continue
+                }
+                seqLen = 2
+            } else {
+                break
+            }
+
+            val width = if (seqLen == 1) 1 else CharWidth.ofUnchecked(cp, ambig)
+            if (width == 0) {
+                var col = if (pWrap) x else x - 1
+                if (col >= 0) {
+                    if (codes[col] == Line.WIDE_TAIL) col--
+                    if (col >= 0) {
+                        line.combine(col, cp)
+                        if (!hasMeta) hasMeta = line.hasCellMetadata
+                    }
+                }
+            } else {
+                // Pending wrap only occurs at lastCol, so a single comparison handles both cases.
+                if (x == lastCol && (pWrap || width == 2)) {
+                    if (!autoWrap) {
+                        if (width == 2) {
+                            lastCp = cp
+                            i += seqLen
+                            continue
+                        }
+                    } else {
+                        if (lineDirty) {
+                            line.finishBatchWrite(cleanFrom, sameClearStyle)
+                            lineDirty = false
+                        }
+                        if (!pWrap) line.erase(x, cols, curStyle.erased())
+                        wrap()
+                        x = cursorX
+                        pWrap = pendingWrap
+                        line = screen[cursorY]
+                        codes = line.codes
+                        styles = line.styles
+                        cleanFrom = line.touchedEnd
+                        sameClearStyle = styleBits == line.clearStyleBits
+                        hasMeta = line.hasCellMetadata
+                    }
+                }
+                val endCol = x + width
+                if (x >= cleanFrom) {
+                    codes[x] = cp
+                    if (width == 2) codes[x + 1] = Line.WIDE_TAIL
+                    if (!sameClearStyle) {
+                        styles[x] = styleBits
+                        if (width == 2) styles[x + 1] = styleBits
+                    }
+                    cleanFrom = endCol
+                } else {
+                    if (
+                        codes[x] == Line.WIDE_TAIL ||
+                            (endCol < cols && codes[endCol] == Line.WIDE_TAIL)
+                    ) {
+                        line.breakWideRange(x, width, curStyle.erased())
+                    }
+                    codes[x] = cp
+                    styles[x] = styleBits
+                    if (width == 2) {
+                        codes[x + 1] = Line.WIDE_TAIL
+                        styles[x + 1] = styleBits
+                    }
+                    if (hasMeta) line.clearCellMetadata(x, width)
+                    if (endCol > cleanFrom) cleanFrom = endCol
+                }
+                lineDirty = true
+                if (endCol >= cols) {
+                    x = lastCol
+                    pWrap = true
+                } else {
+                    x = endCol
+                }
+            }
+            lastCp = cp
+            i += seqLen
+        }
+
+        if (lineDirty) line.finishBatchWrite(cleanFrom, sameClearStyle)
+        cursorX = x
+        pendingWrap = pWrap
+        if (lastCp >= 0) lastPrinted = lastCp
+        return i
+    }
+
     /**
      * Prints [codePoint], after the character set. With [insert], it first inserts the cells it
      * takes, shifting the rest of the line (IRM).
@@ -1435,6 +1645,17 @@ internal class Emulator(
         private const val SO = 0x0E
         private const val SI = 0x0F
         private const val TAB_WIDTH = 8
+        private const val PRINTABLE_ASCII_FIRST = 0x20
+        private const val PRINTABLE_ASCII_LAST = 0x7E
+
+        // Signed Byte.toInt() ranges for valid UTF-8 leading bytes (0xC2..0xDF, 0xE0..0xEF,
+        // 0xF0..0xF4).
+        private const val UTF8_2B_FIRST = -62 // 0xC2
+        private const val UTF8_2B_LAST = -33 // 0xDF
+        private const val UTF8_3B_FIRST = -32 // 0xE0
+        private const val UTF8_3B_LAST = -17 // 0xEF
+        private const val UTF8_4B_FIRST = -16 // 0xF0
+        private const val UTF8_4B_LAST = -12 // 0xF4
 
         /** The dynamic colors in the order of OSC 10, 11, and 12. */
         private val DYNAMIC_COLORS =

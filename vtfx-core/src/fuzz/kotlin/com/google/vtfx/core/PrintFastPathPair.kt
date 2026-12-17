@@ -35,7 +35,7 @@ internal class PrintFastPathPair(
     limits: TerminalLimits,
     ambiguousWidth: AmbiguousWidth,
 ) {
-    private val fast: Emulator =
+    val fast: Emulator =
         Emulator(
             columns,
             rows,
@@ -44,7 +44,7 @@ internal class PrintFastPathPair(
             TerminalColorScheme.Dark,
             CursorStyle.Default,
         ) {}
-    private val reference: Emulator =
+    val reference: Emulator =
         Emulator(
             columns,
             rows,
@@ -61,6 +61,15 @@ internal class PrintFastPathPair(
         referenceParser.parse(bytes, 0, bytes.size)
     }
 
+    fun write(bytes: ByteArray, offset: Int, length: Int) {
+        fastParser.parse(bytes, offset, length)
+        referenceParser.parse(bytes, offset, length)
+    }
+
+    fun write(text: String) {
+        write(text.toByteArray(Charsets.UTF_8))
+    }
+
     fun resize(columns: Int, rows: Int) {
         fast.resize(columns, rows)
         reference.resize(columns, rows)
@@ -70,11 +79,13 @@ internal class PrintFastPathPair(
         checkSameEmulatorState(fast, reference, context)
     }
 
-    /** Passes everything to [emulator], but prints ASCII one character at a time. */
+    /** Passes everything to [emulator], but prints ASCII and UTF-8 one character at a time. */
     private class CharacterByCharacter(private val emulator: Emulator) : ParserHandler by emulator {
         override fun printAscii(bytes: ByteArray, from: Int, to: Int) {
             for (i in from until to) emulator.print(bytes[i].toInt())
         }
+
+        override fun printUtf8(bytes: ByteArray, from: Int, to: Int): Int = from
     }
 
     companion object {

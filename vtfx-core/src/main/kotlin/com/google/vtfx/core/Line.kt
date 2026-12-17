@@ -130,6 +130,51 @@ internal class Line(columns: Int, style: CellStyle = CellStyle.Default) {
         if (cachedSnapshot != null) cachedSnapshot = null
     }
 
+    /** Whether any cell on this line may carry a cluster, hyperlink, or underline color. */
+    val hasCellMetadata: Boolean
+        get() = hasClusters || links != null || underlineColors != null
+
+    /**
+     * Commits direct writes into [codes] and [styles] by updating [touchedEnd], [allClearStyle],
+     * and invalidating any cached snapshot once for the batch.
+     */
+    fun finishBatchWrite(newTouchedEnd: Int, sameClearStyle: Boolean) {
+        if (newTouchedEnd > touchedEnd) touchedEnd = newTouchedEnd
+        if (!sameClearStyle) allClearStyle = false
+        markChanged()
+    }
+
+    /** Breaks any wide character straddling the edges of `[column, column + width)`. */
+    fun breakWideRange(column: Int, width: Int, erased: CellStyle) {
+        breakWide(column, erased)
+        if (width == 2) breakWide(column + 1, erased)
+    }
+
+    /** Clears cluster, hyperlink, and underline color on `[column, column + width)`. */
+    fun clearCellMetadata(column: Int, width: Int) {
+        if (hasClusters) {
+            clusters?.let {
+                it[column] = null
+                if (width == 2) it[column + 1] = null
+            }
+        }
+        links?.let {
+            it[column] = 0
+            if (width == 2) it[column + 1] = 0
+        }
+        underlineColors?.let {
+            it[column] = 0
+            if (width == 2) it[column + 1] = 0
+        }
+    }
+
+    /** Clears cluster, hyperlink, and underline color on `[from, to)`. */
+    fun clearCellMetadataRange(from: Int, to: Int) {
+        if (hasClusters) clusters?.fill(null, from, to)
+        links?.fill(0, from, to)
+        underlineColors?.fill(0, from, to)
+    }
+
     fun isWideHead(column: Int): Boolean = column + 1 < codes.size && codes[column + 1] == WIDE_TAIL
 
     /** Returns the text of the cell at [column], or null if it is blank or a wide tail. */
