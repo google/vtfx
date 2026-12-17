@@ -37,26 +37,31 @@ internal class Line(columns: Int, style: CellStyle = CellStyle.Default) {
      * `[touchedEnd, codes.size)` has [BLANK] in [codes], [clearStyleBits] in [styles], and no
      * cluster, hyperlink, or underline color.
      */
-    private var clearStyleBits: Long = style.bits
+    var clearStyleBits: Long = style.bits
+        private set
 
     /**
      * Whether every cell in `[0, codes.size)` holds [clearStyleBits] in [styles]. While true,
      * writes with [clearStyleBits] skip writing [styles], [clear] with [clearStyleBits] skips
      * refilling [styles], and [compact] returns [CompactLine.EMPTY_STYLES] without scanning.
      */
-    private var allClearStyle: Boolean = true
+    var allClearStyle: Boolean = true
+        private set
 
     /**
      * Exclusive upper bound on columns modified since the line was created or last cleared. Every
      * cell at or after this column is an untouched blank with [clearStyleBits], so [compact],
      * [clear], and [contentEnd] do not scan or fill past it.
      */
-    private var touchedEnd: Int = 0
+    var touchedEnd: Int = 0
+        private set
 
-    private var clusters: Array<String?>? = null
+    var clusters: Array<String?>? = null
+        private set
 
     /** Whether [clusters] may hold any non-null entry since the line was created or cleared. */
-    private var hasClusters: Boolean = false
+    var hasClusters: Boolean = false
+        private set
 
     /**
      * Reusable UTF-16 buffer for building clusters in [combine] and [makeWide] and joining them in
@@ -67,13 +72,15 @@ internal class Line(columns: Int, style: CellStyle = CellStyle.Default) {
     private var clusterScratch: CharArray? = null
 
     /** The hyperlink id of each cell (0 for none), allocated when the first link is written. */
-    private var links: IntArray? = null
+    var links: IntArray? = null
+        private set
 
     /**
      * The underline color of each cell (SGR 58) as [TerminalColor.bits], 0 for the text's color,
      * allocated when the first color is written (docs/decisions/0079).
      */
-    private var underlineColors: IntArray? = null
+    var underlineColors: IntArray? = null
+        private set
 
     /**
      * The image placements whose top left cell is on this line (docs/decisions/0080), or whose top
@@ -391,7 +398,7 @@ internal class Line(columns: Int, style: CellStyle = CellStyle.Default) {
         return true
     }
 
-    private fun scratchBuffer(minSize: Int): CharArray {
+    fun scratchBuffer(minSize: Int): CharArray {
         val current = clusterScratch
         if (current != null && current.size >= minSize) return current
         val size = maxOf(MAX_CLUSTER_LENGTH, minSize)
@@ -874,14 +881,7 @@ internal class CompactLine(
     private fun expandClusters(): Array<String?>? {
         val text = clusterText ?: return null
         val index = clusterIndex ?: return null
-        val clusters = arrayOfNulls<String>(columns)
-        var start = 0
-        for (entry in index) {
-            val end = entry and END_MASK
-            clusters[entry ushr COLUMN_SHIFT] = text.substring(start, end)
-            start = end
-        }
-        return clusters
+        return expandClusters(columns, text, index)
     }
 
     /** Calls [action] with every hyperlink id that a cell refers to. */
@@ -905,8 +905,8 @@ internal class CompactLine(
             (anchors?.let { ARRAY + it.size * 4 } ?: 0)
 
     companion object {
-        private const val OBJECT = 16
-        private const val ARRAY = 16
+        const val OBJECT = 16
+        const val ARRAY = 16
 
         /** Shared empty arrays for blank lines and lines whose style matches [trailingStyle]. */
         val EMPTY_CODES: IntArray = IntArray(0)
@@ -917,10 +917,22 @@ internal class CompactLine(
          * clusters of a whole line, at most [TerminalLimits.MAX_DIMENSION] ×
          * [Line.MAX_CLUSTER_LENGTH] = 65536 units.
          */
-        private const val COLUMN_SHIFT = 17
-        private const val END_MASK = (1 shl COLUMN_SHIFT) - 1
+        const val COLUMN_SHIFT = 17
+        const val END_MASK = (1 shl COLUMN_SHIFT) - 1
 
         /** Packs the [column] of a cluster and its [end] in the joined text into one int. */
         fun clusterEntry(column: Int, end: Int): Int = (column shl COLUMN_SHIFT) or end
+
+        /** Unpacks joined clusters into a per-column array of length [columns]. */
+        fun expandClusters(columns: Int, text: String, index: IntArray): Array<String?> {
+            val clusters = arrayOfNulls<String>(columns)
+            var start = 0
+            for (entry in index) {
+                val end = entry and END_MASK
+                clusters[entry ushr COLUMN_SHIFT] = text.substring(start, end)
+                start = end
+            }
+            return clusters
+        }
     }
 }
