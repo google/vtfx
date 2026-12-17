@@ -18,11 +18,13 @@
 
 package com.google.vtfx.core.fuzz
 
+import com.google.vtfx.core.AmbiguousWidth
 import com.google.vtfx.core.CharWidth
 import com.google.vtfx.core.CursorStyle
 import com.google.vtfx.core.InternalVtfxApi
 import com.google.vtfx.core.LinkFinder
 import com.google.vtfx.core.LinkPattern
+import com.google.vtfx.core.PrintFastPathPair
 import com.google.vtfx.core.Terminal
 import com.google.vtfx.core.TerminalColorScheme
 import com.google.vtfx.core.TerminalLimits
@@ -50,12 +52,27 @@ object TerminalFuzzer {
                 colors = TerminalColorScheme.Dark,
                 cursorStyle = CursorStyle.Default,
             )
-        for (operation in decoded.operations) {
+        val fastPathPair =
+            PrintFastPathPair(
+                decoded.columns,
+                decoded.rows,
+                decoded.limits,
+                AmbiguousWidth.Narrow,
+            )
+        for ((index, operation) in decoded.operations.withIndex()) {
             when (operation) {
-                is TerminalFuzzInput.Operation.Write -> terminal.write(operation.bytes)
+                is TerminalFuzzInput.Operation.Write -> {
+                    terminal.write(operation.bytes)
+                    fastPathPair.write(operation.bytes)
+                    fastPathPair.checkSameState("op $index (write)")
+                }
                 is TerminalFuzzInput.Operation.Resize -> {
                     terminal.resize(operation.columns, operation.rows)
                     checkInvariants(terminal)
+                    fastPathPair.resize(operation.columns, operation.rows)
+                    fastPathPair.checkSameState(
+                        "op $index (resize ${operation.columns}x${operation.rows})"
+                    )
                 }
             }
         }

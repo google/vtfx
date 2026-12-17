@@ -126,7 +126,8 @@ internal class Emulator(
         private set
 
     /** The last graphic character printed, for REP, or -1. */
-    private var lastPrinted = -1
+    var lastPrinted: Int = -1
+        private set
 
     private var charsets = CharsetState.Default
 

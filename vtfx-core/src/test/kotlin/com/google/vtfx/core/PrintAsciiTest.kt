@@ -14,15 +14,9 @@
  * limitations under the License.
  */
 
-@file:OptIn(InternalVtfxApi::class)
-
 package com.google.vtfx.core
 
-import com.google.vtfx.core.parser.Parser
-import com.google.vtfx.core.parser.ParserHandler
 import java.util.Random
-import kotlin.test.assertEquals
-import kotlin.test.assertTrue
 import org.junit.Test
 
 /**
@@ -30,42 +24,23 @@ import org.junit.Test
  * (docs/decisions/0089), leaves the same state as printing each character with [Emulator.print].
  */
 class PrintAsciiTest {
-    /** Passes everything to [emulator], but prints ASCII one character at a time. */
-    private class CharacterByCharacter(private val emulator: Emulator) : ParserHandler by emulator {
-        override fun printAscii(bytes: ByteArray, from: Int, to: Int) {
-            for (i in from until to) emulator.print(bytes[i].toInt())
-        }
-    }
-
-    private class Model(columns: Int, rows: Int, bulk: Boolean) {
-        val emulator =
-            Emulator(
-                columns,
-                rows,
-                TerminalLimits(scrollbackLines = 8),
-                AmbiguousWidth.Narrow,
-                TerminalColorScheme.Dark,
-                CursorStyle.Default,
-            ) {}
-        private val parser = Parser(if (bulk) emulator else CharacterByCharacter(emulator), 4096)
-
-        fun write(bytes: ByteArray) = parser.parse(bytes)
-    }
-
     @Test
     fun bulkPrintingMatchesPrintingEachCharacter() {
         val random = Random(SEED)
         repeat(ITERATIONS) { iteration ->
             val columns = 1 + random.nextInt(12)
             val rows = 1 + random.nextInt(4)
-            val bulk = Model(columns, rows, bulk = true)
-            val single = Model(columns, rows, bulk = false)
-            repeat(8) {
-                val chunk = chunk(random)
-                bulk.write(chunk)
-                single.write(chunk)
-            }
-            assertSameState(bulk.emulator, single.emulator, "iteration $iteration")
+            val pair =
+                PrintFastPathPair(
+                    columns,
+                    rows,
+                    TerminalLimits(scrollbackLines = 8),
+                    AmbiguousWidth.Narrow,
+                )
+
+            repeat(8) { pair.write(chunk(random)) }
+
+            pair.checkSameState("iteration $iteration")
         }
     }
 
@@ -78,32 +53,6 @@ class PrintAsciiTest {
             }
         }
         return text.toString().toByteArray(Charsets.UTF_8)
-    }
-
-    private fun assertSameState(actual: Emulator, expected: Emulator, message: String) {
-        assertEquals(expected.cursorX, actual.cursorX, "$message: cursor column")
-        assertEquals(expected.cursorY, actual.cursorY, "$message: cursor row")
-        assertEquals(expected.pendingWrap, actual.pendingWrap, "$message: pending wrap")
-        for (row in 0 until expected.rows) {
-            val line = actual.screen[row]
-            assertTrue(line.contentEquals(expected.screen[row]), "$message: row $row")
-            assertEquals(
-                expected.screen[row].isWrapped,
-                line.isWrapped,
-                "$message: row $row wrapped",
-            )
-        }
-        assertEquals(
-            expected.scrollback.size,
-            actual.scrollback.size,
-            "$message: scrollback size",
-        )
-        for (i in 0 until expected.scrollback.size) {
-            assertTrue(
-                actual.scrollback[i].contentEquals(expected.scrollback[i]),
-                "$message: scrollback $i",
-            )
-        }
     }
 
     private companion object {
