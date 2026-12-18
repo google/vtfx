@@ -169,8 +169,10 @@ internal class TerminalInputView(context: Context) : View(context), InputHost, K
      *
      * After the app's [onPreImeKeyEvent], a key that the session gets with Alt goes to the session
      * here, so that the IME cannot take it for a shortcut of its own, as Gboard takes Alt+V for its
-     * clipboard (docs/decisions/0106). The auto-repeats of a character key follow its press here,
-     * since Gboard drops them (docs/decisions/0111).
+     * clipboard (docs/decisions/0106), and so does a key that it gets with Ctrl while the IME does
+     * not compose, as Gboard takes Ctrl+Space to switch its language (docs/decisions/0115). The
+     * auto-repeats of a character key follow its press here, since Gboard drops them
+     * (docs/decisions/0111).
      */
     override fun dispatchKeyEventPreIme(event: KeyEvent): Boolean {
         if (onPreImeKeyEvent(event)) {
@@ -185,7 +187,13 @@ internal class TerminalInputView(context: Context) : View(context), InputHost, K
         // Before the Alt chords, so that their presses forget the held key too; it never has Alt.
         if (handleRepeat(event)) return true
         if (KeyEventHandler.sendsAlt(event) && handleKey(event)) return true
+        if (sendsCtrlBeforeIme(event) && handleKey(event)) return true
         return super.dispatchKeyEventPreIme(event)
+    }
+
+    private fun sendsCtrlBeforeIme(event: KeyEvent): Boolean {
+        val display = display ?: return false
+        return keyHandler.sendsCtrlBeforeIme(display.session, event)
     }
 
     /** Hardware keys that the IME did not consume (docs/design/ime-contract.md section 6.3). */

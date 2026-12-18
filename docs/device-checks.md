@@ -421,6 +421,7 @@ What to tell us: the Gboard version, the device and Android version, and each ro
 | 20: zoom, fling, and the loupe | Agents, with touches from `adb shell input` and a multitouch screen made with `uinput` | Whether the fling and the zoom feel like other apps' (20.1, 20.4), judged from a recording |
 | 21: the candidate window when the terminal moves | Agents, with keys from `adb shell input` and window moves from `adb shell input swipe` | — |
 | 22: auto-repeat of hardware keys | Agents, with a virtual keyboard made through `uhid` | — |
+| 23: Ctrl chords that the IME uses | Agents, with a virtual keyboard made through `uhid` | — |
 
 ## 17. Throughput
 
@@ -550,3 +551,18 @@ Section 7.1 of [compose-input.md](design/compose-input.md), [decisions/0111](dec
 | 22.8 | With a German layout for the hardware keyboard, hold the key of `z`, `AltGr+Q`, and `AltGr+E` | `z`, `@`, and `€` repeat |
 
 Run on a real desktop device (API 37, Gboard) on 2026-12-11, with a virtual USB keyboard made through `uhid`: 22.1 to 22.8 as expected, each repeated key sending 33 characters in two seconds (13 in one). The build before 0111 sent one `a` and one `A` for 22.1 and 22.2 (22.4 was not run with it); with direct input, Gboard passed the press of `a` on and dropped its repeats. For 22.5, Gboard added `あ` to the composing text for each repeat in one run and nothing in a later one, with the build before 0111 too; the repeats went to Gboard in both. Holding `e` after the German dead acute sent one `é` with both builds: Gboard keeps the dead accent as composing text, so the press of `e` is made with composing text, and its repeats stay with Gboard, which drops them. On a Pixel Tablet (API 36, Gboard 16.2.4) on 2026-12-11, a prototype of the replay sent 22.1, 22.2, 22.3, 22.5 (with Gboard repeating `あ`), 22.6, and 22.7 as expected.
+
+## 23. Ctrl chords that the IME uses
+
+Section 7.1 of [compose-input.md](design/compose-input.md), [decisions/0115](decisions/0115-ctrl-chords-before-the-ime.md). Gboard takes some Ctrl chords of a physical keyboard while it has no composing text: Ctrl+Space and Ctrl+Shift+Space switch its language, and Ctrl+Shift+U starts Unicode input. `TerminalInputView` sends keys held with Ctrl to the host before the IME while it has no composing text, and leaves them to the IME while it composes.
+
+| # | Action | Expected |
+|---|---|---|
+| 23.1 | With Gboard's English, press `Ctrl+Space` | `00`, and Gboard's language stays English |
+| 23.2 | Press `Ctrl+Shift+Space` | `00`, and Gboard's language stays English |
+| 23.3 | Press `Ctrl+Shift+U`, then type `3042` and Enter | `15 33303432 0d`: Ctrl+U, then the digits; Gboard's Unicode input does not start |
+| 23.4 | With Gboard's Japanese (romaji input) and no composing text, press `Ctrl+Space` | `00`, and Gboard's language stays Japanese |
+| 23.5 | With Gboard's Japanese, type `aiu` (composing `あいう`), press `Ctrl+I`, then Enter | `e382a2e382a4e382a6` (`アイウ`): Gboard converts the composing text with the Ctrl chord |
+| 23.6 | With Gboard's Japanese, type `ai`, then press `Ctrl+Space` | `e38182e38184` (`あい`), and Gboard switches its language: it takes the chord while it composes |
+
+Run on a real desktop device (API 37, Gboard 18.6) on 2026-12-18, with a virtual USB keyboard made through `uhid`: 23.1 to 23.6 as expected. Gboard's language was switched in the sample app's search field, where Gboard still takes Ctrl+Shift+Space. The build before 0115 sent nothing for 23.1 to 23.4, switching Gboard's language for 23.1, 23.2, and 23.4, and with Gboard's Japanese, `Ctrl+Shift+U`, `3042`, and Enter typed `あ`. With that build, every other Ctrl and Ctrl+Shift chord of the US layout's letters, digits, and punctuation, Space, Enter, Tab, Escape, Backspace, the arrows, Insert, Delete, Home, End, Page Up, Page Down, and F1 to F12 (but the sample app's Ctrl+Shift shortcuts), and Space and the keys from Enter on, alone and with Shift, reached the host, with Gboard's English and with its Japanese without composing text; no system key gesture ran for the chords that sent nothing. With Gboard's Japanese, the keyboard has the layout Japanese 109A, where `Shift+0` and the key of `` ` `` (Hankaku/Zenkaku) produce no character, so they are not terminal keys and did not reach the host, as before. Meta+Space launched the assistant, so with the fix no key of the US keyboard switches Gboard's language while the terminal has the focus and no composing text. With composing text, Gboard's Japanese took `Ctrl+H`, which deleted the last character of the composing text, and `Ctrl+C`, which left it as it was.

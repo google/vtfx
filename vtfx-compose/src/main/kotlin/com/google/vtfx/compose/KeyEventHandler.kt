@@ -31,8 +31,9 @@ import com.google.vtfx.session.TerminalSession
  * (docs/design/ime-contract.md section 6.3, docs/design/compose-input.md section 7.1).
  *
  * One instance belongs to each [TerminalInputView] and keeps the pending accent of dead-key
- * composition (docs/decisions/0104, docs/decisions/0105) and the character key held down, whose
- * auto-repeats follow its press (docs/decisions/0111).
+ * composition (docs/decisions/0104, docs/decisions/0105), the character key held down, whose
+ * auto-repeats follow its press (docs/decisions/0111), and the Ctrl chord sent before the IME,
+ * whose auto-repeats and release follow its press (docs/decisions/0115).
  */
 internal class KeyEventHandler {
     /**
@@ -47,10 +48,48 @@ internal class KeyEventHandler {
      */
     private var heldKey: HeldKey? = null
 
-    /** Drops any pending dead-key accent and forgets the held key. */
+    /**
+     * The press of the Ctrl chord last sent before the IME, whose auto-repeats and release follow
+     * it there, or null (docs/decisions/0115).
+     */
+    private var ctrlChordBeforeIme: KeyPress? = null
+
+    /** Drops any pending dead-key accent and forgets the held key and the Ctrl chord. */
     fun reset() {
         pendingAccent = 0
         heldKey = null
+        ctrlChordBeforeIme = null
+    }
+
+    /**
+     * Returns whether a hardware key event that the window dispatches before the IME is a Ctrl
+     * chord that goes to [handle] there instead of to the IME (docs/decisions/0115): the press of a
+     * key that the session gets with Ctrl, while there is no composing text, and the auto-repeats
+     * and the release of such a press, even if Ctrl is released first. While the IME composes, its
+     * Ctrl chords edit the composing text, as Gboard's Japanese converts it to katakana with
+     * Ctrl+I, so the press and everything that follows it go to the IME. Without composing text,
+     * the IME has nothing to edit, and Gboard would take Ctrl+Space and Ctrl+Shift+Space to switch
+     * its language and Ctrl+Shift+U to start Unicode input.
+     */
+    fun sendsCtrlBeforeIme(session: TerminalSession, event: KeyEvent): Boolean {
+        if (isModifierKey(event.keyCode)) return false
+        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+            val beforeIme =
+                toKeyStroke(event)?.modifiers?.ctrl == true &&
+                    session.edit { it.composing.text.isEmpty() }
+            ctrlChordBeforeIme = if (beforeIme) KeyPress(event.downTime, event.keyCode) else null
+            return beforeIme
+        }
+        val press = ctrlChordBeforeIme
+        if (press == null || !press.isPressOf(event)) return false
+        if (event.action == KeyEvent.ACTION_UP) ctrlChordBeforeIme = null
+        return true
+    }
+
+    /** A press of a key, known by its down time and key code. */
+    private data class KeyPress(val downTime: Long, val keyCode: Int) {
+        fun isPressOf(event: KeyEvent): Boolean =
+            event.downTime == downTime && event.keyCode == keyCode
     }
 
     /**

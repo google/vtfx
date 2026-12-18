@@ -327,9 +327,42 @@ class TerminalKeyInterceptionTest {
     }
 
     @Test
-    fun aCtrlChordStillGoesToTheIme() {
+    fun aCtrlChordReachesTheSessionBeforeTheIme() {
         show(takesShortcut = false)
-        pressThroughIme(KeyEvent.KEYCODE_C, CTRL, imeTakesKeys = true)
+        // Gboard takes Ctrl+Space to switch its language (docs/decisions/0115).
+        pressThroughIme(KeyEvent.KEYCODE_SPACE, CTRL, imeTakesKeys = true)
+        assertEquals("\u0000", sent.toString())
+    }
+
+    @Test
+    fun aCtrlShiftChordReachesTheSessionBeforeTheIme() {
+        show(takesShortcut = false)
+        // Gboard takes Ctrl+Shift+U to start Unicode input (docs/decisions/0115).
+        pressThroughIme(KeyEvent.KEYCODE_U, CTRL_SHIFT, imeTakesKeys = true)
+        assertEquals("\u0015", sent.toString())
+    }
+
+    @Test
+    fun aCtrlChordIsSentOnceWhenTheImePassesKeysOn() {
+        show(takesShortcut = false)
+        pressThroughIme(KeyEvent.KEYCODE_SPACE, CTRL, imeTakesKeys = false)
+        assertEquals("\u0000", sent.toString())
+    }
+
+    @Test
+    fun thePreImeHookTakesACtrlChordBeforeTheSession() {
+        composeRule.setContent {
+            root = LocalView.current.rootView
+            Terminal(
+                session,
+                Modifier.size(300.dp, 200.dp),
+                onPreImeKeyEvent = { event -> event.isCtrlPressed && event.key == Key.Spacebar },
+            )
+        }
+        composeRule.onRoot().performTouchInput { click(center) }
+        composeRule.waitForIdle()
+        sent.setLength(0)
+        pressThroughIme(KeyEvent.KEYCODE_SPACE, CTRL, imeTakesKeys = false)
         assertEquals("", sent.toString())
     }
 

@@ -164,12 +164,15 @@ class TerminalKeyRepeatTest {
     }
 
     @Test
-    fun aCtrlChordIsNotReplayed() {
+    fun aCtrlChordRepeatsBeforeTheImeInsteadOfBeingReplayed() {
+        // Without composing text, the press goes to the session before the IME
+        // (docs/decisions/0115),
+        // and its repeats follow it, instead of replaying what an IME would commit.
         dispatchToImeThatTakesKeys(press(KeyEvent.KEYCODE_N, CTRL)) { it.commitText("n", 1) }
 
         dispatchToImeThatTakesKeys(repeat(KeyEvent.KEYCODE_N, 1, CTRL)) {}
 
-        assertEquals("n", sent.toString())
+        assertEquals("\u000e\u000e", sent.toString())
     }
 
     @Test

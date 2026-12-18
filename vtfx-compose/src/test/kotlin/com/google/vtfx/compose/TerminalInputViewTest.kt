@@ -357,6 +357,57 @@ class TerminalInputViewTest {
     }
 
     /**
+     * While the IME composes, a Ctrl chord goes to the IME, which edits the composing text with it,
+     * as Gboard's Japanese converts it to katakana with Ctrl+I (docs/decisions/0115).
+     */
+    @Test
+    fun aCtrlChordGoesToTheImeWhileItComposes() {
+        val input = focusAndType(first)
+        input.setComposingText("か", 1)
+        for (action in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) {
+            assertFalse(view.dispatchKeyEventPreIme(key(action, KeyEvent.KEYCODE_I, CTRL)))
+        }
+        assertEquals("", first.take())
+    }
+
+    /**
+     * The auto-repeats and the release of a Ctrl chord sent before the IME follow its press there,
+     * also when Ctrl is released first, so that the IME does not see a release without its press
+     * (docs/decisions/0115).
+     */
+    @Test
+    fun theRepeatsAndTheReleaseOfACtrlChordFollowItsPress() {
+        val unused = focusAndType(first)
+        val down =
+            KeyEvent(DOWN_TIME, DOWN_TIME, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_SPACE, 0, CTRL)
+        assertTrue(view.dispatchKeyEventPreIme(down))
+        assertTrue(view.dispatchKeyEventPreIme(KeyEvent.changeTimeRepeat(down, DOWN_TIME, 1)))
+        assertEquals("\u0000\u0000", first.take())
+        val upWithoutCtrl =
+            KeyEvent(DOWN_TIME, DOWN_TIME, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_SPACE, 0, 0)
+        assertTrue(view.dispatchKeyEventPreIme(upWithoutCtrl))
+        assertEquals("", first.take())
+    }
+
+    /**
+     * A Ctrl chord pressed while the IME composes stays with the IME up to its release, even if the
+     * IME ends the composition on the press (docs/decisions/0115).
+     */
+    @Test
+    fun theReleaseOfACtrlChordPressedWhileComposingGoesToTheIme() {
+        val input = focusAndType(first)
+        input.setComposingText("か", 1)
+        val down =
+            KeyEvent(DOWN_TIME, DOWN_TIME, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_SPACE, 0, CTRL)
+        assertFalse(view.dispatchKeyEventPreIme(down))
+        // Gboard commits the composing text when Ctrl+Space switches its language.
+        input.finishComposingText()
+        assertEquals("か", first.take())
+        assertFalse(view.dispatchKeyEventPreIme(KeyEvent.changeAction(down, KeyEvent.ACTION_UP)))
+        assertEquals("", first.take())
+    }
+
+    /**
      * An AltGr character is sent without Alt, so it goes to the IME, which types it, instead of
      * reaching the session before the IME as Alt chords do (docs/decisions/0106).
      */
@@ -424,5 +475,12 @@ class TerminalInputViewTest {
 
         tapKey(view, KeyEvent.KEYCODE_E)
         assertEquals("e", second.take())
+    }
+
+    private companion object {
+        const val CTRL = KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON
+
+        /** The down time of a key press that a test follows to its repeats and release. */
+        const val DOWN_TIME = 1000L
     }
 }
