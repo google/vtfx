@@ -144,8 +144,13 @@ internal class Line(columns: Int, style: CellStyle = CellStyle.Default) {
         markChanged()
     }
 
-    /** Breaks any wide character straddling the edges of `[column, column + width)`. */
-    fun breakWideRange(column: Int, width: Int, erased: CellStyle) {
+    /**
+     * Breaks any wide character straddling the edges of `[column, column + width)`. Callers that
+     * wrote non-clear styles directly into [styles] before [finishBatchWrite] pass false for
+     * [sameClearStyle] so [fillBlank] does not skip resetting the orphaned half's style.
+     */
+    fun breakWideRange(column: Int, width: Int, erased: CellStyle, sameClearStyle: Boolean) {
+        if (!sameClearStyle) allClearStyle = false
         breakWide(column, erased)
         if (width == 2) breakWide(column + 1, erased)
     }

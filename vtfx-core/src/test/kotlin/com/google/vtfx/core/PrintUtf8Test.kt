@@ -152,6 +152,22 @@ class PrintUtf8Test {
     }
 
     @Test
+    fun printUtf8_overwriteStyledWideTailWithAutowrapOff_erasesOrphanedHeadStyle() {
+        val pair = narrowPair(columns = 2, rows = 2)
+
+        // Row 0 has default clearStyleBits and row 1 is erased with blue background; in both cases
+        // curStyle differs from clearStyleBits while curStyle.erased() matches it.
+        pair.write("\u001b[?7l\u001b[31mあb\u001b[2;1H\u001b[31;44m\u001b[2Kあé")
+
+        pair.checkSameState("overwrite styled wide tail on allClearStyle line")
+        assertEquals(CellStyle.Default, CellStyle(pair.fast.screen[0].styles[0]))
+        assertEquals(
+            CellStyle.Default.withBackground(TerminalColor.indexed(4)),
+            CellStyle(pair.fast.screen[1].styles[0]),
+        )
+    }
+
+    @Test
     fun printUtf8_regionalIndicatorsAtWrapCombiningAndLinkBoundaries_matchesReference() {
         val pair = narrowPair(columns = 5, rows = 4)
 

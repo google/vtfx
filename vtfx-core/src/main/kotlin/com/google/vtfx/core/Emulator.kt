@@ -249,7 +249,7 @@ internal class Emulator(
                 if (x < lastCol) {
                     val startX = x
                     if (startX < cleanFrom && codes[startX] == Line.WIDE_TAIL) {
-                        line.breakWideRange(startX, 1, curStyle.erased())
+                        line.breakWideRange(startX, 1, curStyle.erased(), sameClearStyle)
                     }
                     var lastAscii = b0
                     if (startX >= cleanFrom && sameClearStyle) {
@@ -273,7 +273,7 @@ internal class Emulator(
                             i++
                         }
                         if (x < cleanFrom && codes[x] == Line.WIDE_TAIL) {
-                            line.breakWideRange(x - 1, 1, curStyle.erased())
+                            line.breakWideRange(x - 1, 1, curStyle.erased(), sameClearStyle)
                         }
                         if (hasMeta && startX < cleanFrom) {
                             line.clearCellMetadataRange(startX, minOf(x, cleanFrom))
@@ -387,7 +387,7 @@ internal class Emulator(
                         codes[x] == Line.WIDE_TAIL ||
                             (endCol < cols && codes[endCol] == Line.WIDE_TAIL)
                     ) {
-                        line.breakWideRange(x, width, curStyle.erased())
+                        line.breakWideRange(x, width, curStyle.erased(), sameClearStyle)
                     }
                     codes[x] = cp
                     styles[x] = styleBits
