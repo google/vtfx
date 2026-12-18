@@ -249,7 +249,7 @@ Terminal(
 )
 ```
 
-`Modifier.onPreviewKeyEvent` on an ancestor of `Terminal` does not work for this: it sees only the keys the IME passed on, and IMEs such as Gboard take the keys of a physical keyboard and send them through the IME connection. Keys held with Alt that `onPreImeKeyEvent` does not consume go straight to the session, without the IME, so that IME shortcuts such as Gboard's Alt+V do not take them from programs that read Alt as Meta, and so do keys held with Ctrl while the IME has no composing text, so that Gboard's Ctrl+Space does not take NUL from programs such as Emacs and tmux. Keys from a software keyboard and keys sent with `session.sendKey` do not go through `onPreImeKeyEvent` either (section 7.2 of [compose-input.md](design/compose-input.md)).
+`Modifier.onPreviewKeyEvent` on an ancestor of `Terminal` does not work for this: it sees only the keys the IME passed on, and IMEs such as Gboard take the keys of a physical keyboard and send them through the IME connection. Keys held with Alt that `onPreImeKeyEvent` does not consume go straight to the session, without the IME, so that IME shortcuts such as Gboard's Alt+V do not take them from programs that read Alt as Meta, and so do keys held with Ctrl while the IME has no composing text, so that Gboard's Ctrl+Space does not take NUL from programs such as Emacs and tmux. To keep Ctrl+Space and Ctrl+Shift+Space for switching the IME's language instead, pass `passCtrlSpaceToIme = true` to `Terminal`. Keys from a software keyboard and keys sent with `session.sendKey` do not go through `onPreImeKeyEvent` either (section 7.2 of [compose-input.md](design/compose-input.md)).
 
 ### Previews
 

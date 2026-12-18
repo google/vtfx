@@ -74,6 +74,12 @@ internal class TerminalInputView(context: Context) : View(context), InputHost, K
      */
     var onPreImeKeyEvent: (KeyEvent) -> Boolean = { false }
 
+    /**
+     * Whether Ctrl+Space and Ctrl+Shift+Space go to the IME, for it to switch its language, instead
+     * of to the session before the IME (docs/decisions/0115).
+     */
+    var passCtrlSpaceToIme: Boolean = false
+
     init {
         isFocusable = true
         isFocusableInTouchMode = true
@@ -170,9 +176,9 @@ internal class TerminalInputView(context: Context) : View(context), InputHost, K
      * After the app's [onPreImeKeyEvent], a key that the session gets with Alt goes to the session
      * here, so that the IME cannot take it for a shortcut of its own, as Gboard takes Alt+V for its
      * clipboard (docs/decisions/0106), and so does a key that it gets with Ctrl while the IME does
-     * not compose, as Gboard takes Ctrl+Space to switch its language (docs/decisions/0115). The
-     * auto-repeats of a character key follow its press here, since Gboard drops them
-     * (docs/decisions/0111).
+     * not compose, as Gboard takes Ctrl+Space to switch its language (docs/decisions/0115), unless
+     * [passCtrlSpaceToIme] leaves Ctrl+Space and Ctrl+Shift+Space to the IME. The auto-repeats of a
+     * character key follow its press here, since Gboard drops them (docs/decisions/0111).
      */
     override fun dispatchKeyEventPreIme(event: KeyEvent): Boolean {
         if (onPreImeKeyEvent(event)) {
@@ -193,7 +199,7 @@ internal class TerminalInputView(context: Context) : View(context), InputHost, K
 
     private fun sendsCtrlBeforeIme(event: KeyEvent): Boolean {
         val display = display ?: return false
-        return keyHandler.sendsCtrlBeforeIme(display.session, event)
+        return keyHandler.sendsCtrlBeforeIme(display.session, event, passCtrlSpaceToIme)
     }
 
     /** Hardware keys that the IME did not consume (docs/design/ime-contract.md section 6.3). */

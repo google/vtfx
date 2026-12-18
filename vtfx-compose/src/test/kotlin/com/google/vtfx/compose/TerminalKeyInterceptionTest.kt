@@ -366,6 +366,58 @@ class TerminalKeyInterceptionTest {
         assertEquals("", sent.toString())
     }
 
+    /**
+     * Shows a focused terminal that passes Ctrl+Space to the IME if [passCtrlSpaceToIme] says so.
+     */
+    private fun showPassingCtrlSpace(passCtrlSpaceToIme: () -> Boolean) {
+        composeRule.setContent {
+            root = LocalView.current.rootView
+            Terminal(
+                session,
+                Modifier.size(300.dp, 200.dp),
+                passCtrlSpaceToIme = passCtrlSpaceToIme(),
+            )
+        }
+        composeRule.onRoot().performTouchInput { click(center) }
+        composeRule.waitForIdle()
+        sent.setLength(0)
+    }
+
+    @Test
+    fun ctrlSpaceCanBeLeftToTheIme() {
+        showPassingCtrlSpace { true }
+        // Gboard takes Ctrl+Space and Ctrl+Shift+Space to switch its language
+        // (docs/decisions/0115).
+        pressThroughIme(KeyEvent.KEYCODE_SPACE, CTRL, imeTakesKeys = true)
+        pressThroughIme(KeyEvent.KEYCODE_SPACE, CTRL_SHIFT, imeTakesKeys = true)
+        assertEquals("", sent.toString())
+    }
+
+    @Test
+    fun ctrlSpaceLeftToTheImeReachesTheSessionWhenTheImePassesItOn() {
+        showPassingCtrlSpace { true }
+        pressThroughIme(KeyEvent.KEYCODE_SPACE, CTRL, imeTakesKeys = false)
+        assertEquals("\u0000", sent.toString())
+    }
+
+    @Test
+    fun otherCtrlChordsStillGoBeforeTheImeWhenCtrlSpaceIsLeftToIt() {
+        showPassingCtrlSpace { true }
+        pressThroughIme(KeyEvent.KEYCODE_U, CTRL_SHIFT, imeTakesKeys = true)
+        assertEquals("\u0015", sent.toString())
+    }
+
+    @Test
+    fun leavingCtrlSpaceToTheImeFollowsRecomposition() {
+        var pass by mutableStateOf(true)
+        showPassingCtrlSpace { pass }
+        pressThroughIme(KeyEvent.KEYCODE_SPACE, CTRL, imeTakesKeys = true)
+        pass = false
+        composeRule.waitForIdle()
+        pressThroughIme(KeyEvent.KEYCODE_SPACE, CTRL, imeTakesKeys = true)
+        assertEquals("\u0000", sent.toString())
+    }
+
     private companion object {
         const val CTRL = KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON
         const val CTRL_SHIFT = CTRL or KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON

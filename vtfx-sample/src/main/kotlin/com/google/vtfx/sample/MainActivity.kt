@@ -136,6 +136,7 @@ class MainActivity : ComponentActivity() {
                                 onFind = { searching = true },
                             )
                         },
+                        passCtrlSpaceToIme = options.passCtrlSpaceToIme,
                     )
                     ViewButtons(state, Modifier.align(Alignment.BottomEnd))
                 }

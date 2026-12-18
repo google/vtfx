@@ -27,6 +27,7 @@ class LaunchOptionsTest {
             LaunchOptions.EXTRA_BENCHMARK to true,
             LaunchOptions.EXTRA_THROUGHPUT to true,
             LaunchOptions.EXTRA_SNAPSHOT to true,
+            LaunchOptions.EXTRA_PASS_CTRL_SPACE_TO_IME to true,
         )
 
     private val strings = mutableMapOf("locale" to "ja", "font" to "sans-serif")
@@ -48,6 +49,7 @@ class LaunchOptionsTest {
         assertTrue(options.snapshot)
         assertEquals("ja", options.locale)
         assertEquals("sans-serif", options.font)
+        assertTrue(options.passCtrlSpaceToIme)
     }
 
     @Test
@@ -60,6 +62,7 @@ class LaunchOptionsTest {
         assertFalse(options.snapshot)
         assertEquals("ja", options.locale)
         assertEquals("sans-serif", options.font)
+        assertTrue(options.passCtrlSpaceToIme)
     }
 
     @Test

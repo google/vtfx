@@ -39,6 +39,11 @@ internal class LaunchOptions(
      * fonts the user picked.
      */
     val font: String?,
+    /**
+     * Whether the terminal leaves Ctrl+Space and Ctrl+Shift+Space to the IME
+     * (`Terminal(passCtrlSpaceToIme = true)`), for switching its language.
+     */
+    val passCtrlSpaceToIme: Boolean,
 ) {
     companion object {
         /** A boolean extra that turns on [logHostInput]. */
@@ -64,6 +69,9 @@ internal class LaunchOptions(
 
         /** A string extra for [font]. */
         const val EXTRA_FONT = "font"
+
+        /** A boolean extra that turns on [passCtrlSpaceToIme]. */
+        const val EXTRA_PASS_CTRL_SPACE_TO_IME = "passCtrlSpaceToIme"
 
         /** The default of [seconds], as in `TerminalBenchmark` of vtfx-core. */
         const val DEFAULT_SECONDS = 3.0
@@ -91,6 +99,7 @@ internal class LaunchOptions(
                         ?: DEFAULT_SECONDS,
                 locale = stringExtra(EXTRA_LOCALE),
                 font = stringExtra(EXTRA_FONT),
+                passCtrlSpaceToIme = booleanExtra(EXTRA_PASS_CTRL_SPACE_TO_IME),
             )
     }
 }

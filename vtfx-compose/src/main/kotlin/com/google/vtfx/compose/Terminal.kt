@@ -183,9 +183,16 @@ import kotlinx.coroutines.flow.drop
  *   consume a key's release with its press. Return false for the keys the app does not use,
  *   including system keys such as Back. A key held with Alt that the app does not consume goes to
  *   the session without passing through the IME, so that the IME cannot take it for a shortcut of
- *   its own, and so does a key held with Ctrl while the IME has no composing text. Keys from a
- *   software keyboard and keys sent with [TerminalSession.sendKey] do not pass through it. Null to
- *   pass all hardware key events on without intercepting them.
+ *   its own, and so does a key held with Ctrl while the IME has no composing text, except as
+ *   [passCtrlSpaceToIme] says. Keys from a software keyboard and keys sent with
+ *   [TerminalSession.sendKey] do not pass through it. Null to pass all hardware key events on
+ *   without intercepting them.
+ * @param passCtrlSpaceToIme Whether Ctrl+Space and Ctrl+Shift+Space of a hardware keyboard go to
+ *   the IME, which may switch its language with them, as Gboard does, instead of to the session.
+ *   False by default: like other keys held with Ctrl, they go to the session without passing
+ *   through the IME while it has no composing text, so that Ctrl+Space reaches the host as NUL.
+ *   When true, they go through the IME as keys without Ctrl do, and reach the session only if the
+ *   IME passes them on.
  */
 @Composable
 public fun Terminal(
@@ -197,6 +204,7 @@ public fun Terminal(
     onLinkClick: ((TerminalLinkClick) -> Unit)? = null,
     onContextClick: ((TerminalContextClick) -> Unit)? = null,
     onPreImeKeyEvent: ((KeyEvent) -> Boolean)? = null,
+    passCtrlSpaceToIme: Boolean = false,
 ) {
     val display = remember(session) { TerminalDisplay(session) }
     Terminal(
@@ -208,6 +216,7 @@ public fun Terminal(
         onLinkClick,
         onContextClick,
         onPreImeKeyEvent,
+        passCtrlSpaceToIme,
     )
 }
 
@@ -222,6 +231,7 @@ internal fun Terminal(
     onLinkClick: ((TerminalLinkClick) -> Unit)? = null,
     onContextClick: ((TerminalContextClick) -> Unit)? = null,
     onPreImeKeyEvent: ((KeyEvent) -> Boolean)? = null,
+    passCtrlSpaceToIme: Boolean = false,
 ) {
     val session = display.session
     DisposableEffect(display) {
@@ -405,6 +415,7 @@ internal fun Terminal(
             modifier = Modifier.matchParentSize().padding(style.padding),
             update = { view ->
                 view.metrics = metrics
+                view.passCtrlSpaceToIme = passCtrlSpaceToIme
                 view.bind(display)
             },
             onRelease = { view -> view.bind(null) },

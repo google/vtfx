@@ -69,13 +69,19 @@ internal class KeyEventHandler {
      * Ctrl chords edit the composing text, as Gboard's Japanese converts it to katakana with
      * Ctrl+I, so the press and everything that follows it go to the IME. Without composing text,
      * the IME has nothing to edit, and Gboard would take Ctrl+Space and Ctrl+Shift+Space to switch
-     * its language and Ctrl+Shift+U to start Unicode input.
+     * its language and Ctrl+Shift+U to start Unicode input. If [passCtrlSpaceToIme], Ctrl+Space and
+     * Ctrl+Shift+Space go to the IME all the same, for it to switch its language.
      */
-    fun sendsCtrlBeforeIme(session: TerminalSession, event: KeyEvent): Boolean {
+    fun sendsCtrlBeforeIme(
+        session: TerminalSession,
+        event: KeyEvent,
+        passCtrlSpaceToIme: Boolean,
+    ): Boolean {
         if (isModifierKey(event.keyCode)) return false
         if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
             val beforeIme =
                 toKeyStroke(event)?.modifiers?.ctrl == true &&
+                    !(passCtrlSpaceToIme && event.keyCode == KeyEvent.KEYCODE_SPACE) &&
                     session.edit { it.composing.text.isEmpty() }
             ctrlChordBeforeIme = if (beforeIme) KeyPress(event.downTime, event.keyCode) else null
             return beforeIme
