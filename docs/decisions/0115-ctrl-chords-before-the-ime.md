@@ -1,6 +1,6 @@
 # Ctrl chords before the IME while it does not compose
 
-- Status: Provisional
+- Status: Approved
 - Date: 2026-12-18
 - Related: Requirement 5.3, sections 7.1 and 7.2 of [compose-input.md](../design/compose-input.md), section 23 of [device-checks.md](../device-checks.md), [0106](0106-alt-chords-before-the-ime.md), [0111](0111-auto-repeat-of-character-keys.md)
 

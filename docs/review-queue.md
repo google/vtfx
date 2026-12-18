@@ -10,7 +10,6 @@ Until decided, the provisional decision is implemented. The impact of reversing 
 
 | Item | What to decide | Related |
 |---|---|---|
-| Ctrl chords before the IME | Whether keys sent with Ctrl go to the host before the IME while it does not compose, so that Ctrl+Space and Ctrl+Shift+U reach the host and no longer switch Gboard's language or start its Unicode input in the terminal, and whether `Terminal(passCtrlSpaceToIme)`, false by default, lets apps leave Ctrl+Space and Ctrl+Shift+Space to the IME | [0115](decisions/0115-ctrl-chords-before-the-ime.md) |
 
 ## 2. Work only humans can do
 
