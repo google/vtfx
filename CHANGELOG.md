@@ -3,6 +3,15 @@
 This file lists the notable changes of each release of vtfx, newest first.
 Versions follow Semantic Versioning; before 1.0, any release may break compatibility ([topic 2 of docs/decisions/0087](docs/decisions/0087-public-api.md)).
 
+## 1.0.0-rc.8 - Unreleased
+
+This is the eighth release candidate of 1.0.0. It sends the Ctrl chords of a hardware keyboard to the host before the IME, so that Ctrl+Space reaches the host as NUL, and adds a parameter to `Terminal` that leaves Ctrl+Space to the IME. Calls of `Terminal` compile as before, but code compiled against 1.0.0-rc.7 must be compiled again ([topic 5 of docs/decisions/0110](docs/decisions/0110-compatibility-from-1-0.md)).
+
+### Changed
+
+- `vtfx-compose`: A key of a hardware keyboard held with Ctrl now goes to the session before the IME while the IME has no composing text, as keys held with Alt already did, so that the IME cannot take it for a shortcut of its own ([docs/decisions/0115](docs/decisions/0115-ctrl-chords-before-the-ime.md)). Ctrl+Space now reaches the host as NUL, which Emacs uses to set the mark and many users bind as the tmux prefix, and Ctrl+Shift+U reaches it as Ctrl+U. Before, Gboard took Ctrl+Space and Ctrl+Shift+Space to switch its language and Ctrl+Shift+U to start its Unicode input, and they never reached the host. As a result, Ctrl+Space and Ctrl+Shift+Space no longer switch Gboard's language while the terminal has the focus and no composing text. While the IME composes, Ctrl chords still go to it, so Gboard's Japanese still edits the composing text with them (Ctrl+I converts it to katakana).
+- `vtfx-compose`: `Terminal` takes `passCtrlSpaceToIme`, false by default. When it is true, Ctrl+Space and Ctrl+Shift+Space go through the IME, which may switch its language with them, and reach the session only if the IME passes them on; other Ctrl chords still go to the session first. The parameter comes last, so existing calls compile unchanged.
+
 ## 1.0.0-rc.7 - 2026-12-17
 
 This is the seventh release candidate of 1.0.0. It makes the terminal emulation faster and leaves the public API as it was in 1.0.0-rc.6 ([topic 5 of docs/decisions/0110](docs/decisions/0110-compatibility-from-1-0.md)).
