@@ -3,6 +3,17 @@
 This file lists the notable changes of each release of vtfx, newest first.
 Versions follow Semantic Versioning; before 1.0, any release may break compatibility ([topic 2 of docs/decisions/0087](docs/decisions/0087-public-api.md)).
 
+## 1.0.0-rc.9 - Unreleased
+
+This is the ninth release candidate of 1.0.0. It changes how links work with touch: a tap no longer opens a link, and the menu of a long press or a right click on a link opens it and copies its URL. It adds a property and a function for apps that show their own menu, and leaves the rest of the public API as it was in 1.0.0-rc.8 ([topic 5 of docs/decisions/0110](docs/decisions/0110-compatibility-from-1-0.md)).
+
+### Changed
+
+- `vtfx-compose`: A tap on a link no longer calls `onLinkClick`, unless Ctrl is held on a hardware keyboard, as for a mouse click. It now acts as a tap elsewhere, which focuses the terminal and shows the software keyboard, or goes to the host while the host asks for the mouse. Touch opens links from the menu of a long press instead ([topic 7 of docs/decisions/0085](docs/decisions/0085-compose-interaction.md)).
+- `vtfx-compose`: With `onLinkClick`, the menu that a long press or a right click shows on a link now has Open link, which calls `onLinkClick`, and Copy URL, which is left out when Copy copies the URL already. The menu also opens links while the host asks for the mouse. The name of Open link is the string resource `vtfx_open_link`, in English only; apps translate it by defining a string of the same name.
+- `vtfx-compose`: For apps that show their own menu with `onContextClick`, `TerminalContextClick.link` is the link that the user clicked, or null, and `TerminalState.copyLink` copies its URL.
+- `vtfx-compose`: With `onLinkClick`, a long press or a right click on a link now selects the whole link, including the part of a URL beyond the display. A right click keeps a selection that the user made otherwise. Before, a long press selected only the word under the finger, which could cut a URL short or take in the period after it, and a right click selected nothing.
+
 ## 1.0.0-rc.8 - 2026-12-18
 
 This is the eighth release candidate of 1.0.0. It sends the Ctrl chords of a hardware keyboard to the host before the IME, so that Ctrl+Space reaches the host as NUL, adds a parameter to `Terminal` that leaves Ctrl+Space to the IME, and fixes a defect of 1.0.0-rc.7. Calls of `Terminal` compile as before, but code compiled against 1.0.0-rc.7 must be compiled again ([topic 5 of docs/decisions/0110](docs/decisions/0110-compatibility-from-1-0.md)).
