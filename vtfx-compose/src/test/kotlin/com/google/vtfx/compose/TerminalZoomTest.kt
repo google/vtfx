@@ -71,7 +71,6 @@ class TerminalZoomTest {
         )
     private val display = TerminalDisplay(session)
     private val state = TerminalState()
-    private val linkClicks = mutableListOf<TerminalLinkClick>()
     private var showTerminal by mutableStateOf(true)
 
     /** The terminal is 300 by 200 pixels (Robolectric's density is 1). */
@@ -83,7 +82,6 @@ class TerminalZoomTest {
                     Modifier.size(300.dp, 200.dp),
                     state,
                     linkPatterns = listOf(LinkPattern.Urls),
-                    onLinkClick = { linkClicks += it },
                 )
             }
         }
@@ -228,16 +226,14 @@ class TerminalZoomTest {
 
     @Test
     fun aTapOnTheZoomedDisplayActsOnTheCellUnderIt() {
-        show("go to https://example.com now")
+        show("go to a place\u001b[?1000h\u001b[?1006h")
         composeRule.runOnIdle { display.zoomBy(2f, Offset.Zero, Offset.Zero) }
+
         // Column 3 shows at about 7 cells on the display, where column 7 would be unzoomed.
         composeRule.onRoot().performTouchInput { click(Offset(7f * cellWidth, 10f)) }
         composeRule.waitForIdle()
-        assertEquals(emptyList<TerminalLinkClick>(), linkClicks)
-        // Column 7, in the link, shows at about 15 cells.
-        composeRule.onRoot().performTouchInput { click(Offset(15f * cellWidth, 10f)) }
-        composeRule.waitForIdle()
-        assertEquals(listOf("https://example.com"), linkClicks.map { it.link.text })
+
+        assertEquals("\u001b[<0;4;1M\u001b[<0;4;1m", sent.toString())
     }
 
     @Test

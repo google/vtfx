@@ -60,8 +60,8 @@ import kotlin.math.sign
  *
  * - A tap shows the keyboard, through [onTap]. If the host asked for mouse events, it is a click
  *   instead, and [onReportedTap] focuses the terminal without showing the keyboard
- *   (docs/decisions/0085). A tap drops the selection. A tap on a link that the host does not get,
- *   or a tap on a link with Ctrl held, which the host never gets, calls [onLinkTap] instead.
+ *   (docs/decisions/0085). A tap drops the selection. A tap on a link with Ctrl held, which the
+ *   host never gets, calls [onLinkTap] instead, as a click of a mouse does.
  * - A long press selects the link under it, or else the word, and moving the finger out of it then
  *   extends the selection by words. [onSelectionStart] is called when it selects, and
  *   [onSelectionEnd] when the finger is lifted, with the position to show a menu at.
@@ -71,16 +71,13 @@ import kotlin.math.sign
 internal fun Modifier.terminalGestures(
     display: TerminalDisplay,
     metrics: CellMetrics,
-    /** A tap that the host does not get, off links. */
+    /** A tap that the host does not get, unless it opens a link. */
     onTap: () -> Unit,
     /** A tap that the host got as a click. */
     onReportedTap: () -> Unit,
     /** The clickable link at a cell of the display [TerminalSnapshot], or null. */
     linkAt: (TerminalSnapshot, Cell) -> LinkHit?,
-    /**
-     * Called for a tap on a link, unless the host gets the tap as a click (a tap with Ctrl it never
-     * gets); [onTap] or [onReportedTap] is called for the other taps.
-     */
+    /** Called for a tap on a link with Ctrl held; [onTap] or [onReportedTap] for the other taps. */
     onLinkTap: (TerminalLink) -> Unit,
     onSelectionStart: () -> Unit,
     /** With the link that the long press selected, unless the finger extended the selection. */
@@ -96,16 +93,16 @@ internal fun Modifier.terminalGestures(
             when (awaitPress(down)) {
                 Press.Tap -> {
                     display.selection = null
-                    val snapshot = display.displaySnapshot()
-                    val link = linkAt(snapshot, displayCell(down.position, metrics, snapshot))
-                    val reporting = isReportingTouches(display)
-                    // The host asked for the clicks, links included, but a tap with Ctrl, from a
-                    // hardware keyboard, opens a link as a click with Ctrl does.
-                    if (
-                        link != null && (!reporting || currentEvent.keyboardModifiers.isCtrlPressed)
-                    ) {
+                    // A tap opens links as a click does: only with Ctrl, from a hardware keyboard,
+                    // also while the host asks for the mouse (docs/decisions/0085).
+                    val link =
+                        if (currentEvent.keyboardModifiers.isCtrlPressed) {
+                            val snapshot = display.displaySnapshot()
+                            linkAt(snapshot, displayCell(down.position, metrics, snapshot))
+                        } else null
+                    if (link != null) {
                         onLinkTap(link.link)
-                    } else if (reporting) {
+                    } else if (isReportingTouches(display)) {
                         val (column, row) = cellAt(down.position, metrics, session)
                         session.sendMouse(
                             MouseReport(MouseButton.Left, MouseAction.Press, column, row)

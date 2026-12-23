@@ -117,20 +117,20 @@ import kotlinx.coroutines.flow.drop
  *
  * When the user opens a link, the terminal calls [onLinkClick], which then neither focuses the
  * terminal nor shows the keyboard. The terminal decides which gestures open a link, so that links
- * open the same way in every app, and they may change in a minor version: a tap, and a mouse click
- * with Ctrl held, while a click without Ctrl acts as a click elsewhere. When the host asks for
- * mouse reports, it gets the taps and the clicks, except those that still open a link then, such as
- * a click with Ctrl. A tap or a click that the host gets focuses the terminal but leaves the
- * software keyboard as it is, shown or hidden, so that taps on the host's panes and buttons do not
- * bring the keyboard up over the terminal; the app shows it with [TerminalState.showKeyboard], as
- * from a button of its own. Links include OSC 8 hyperlinks ([TerminalLink.Explicit]) and the text
- * that [linkPatterns] match ([TerminalLink.Matched]), which the terminal marks as links; where they
- * overlap, the hyperlink wins, and so does the earlier pattern of two. A match over concealed text
- * (SGR 8) is not a link. The URL of any link may differ from what the user sees: an OSC 8
- * hyperlink's text and URL come from the host apart, and text in the background's color or out of
- * view can be part of a match. Show the URL to the user, and call [TerminalSession.openUrl] only
- * when they confirm. Without [onLinkClick], links are not clickable, and [linkPatterns] are not
- * matched.
+ * open the same way in every app, and they may change in a minor version: a tap or a mouse click
+ * with Ctrl held, and the menu of a long press or a right click on the link, while a tap or a click
+ * without Ctrl acts as one elsewhere. When the host asks for mouse reports, it gets the taps and
+ * the clicks, except those that still open a link then, such as a click with Ctrl. A tap or a click
+ * that the host gets focuses the terminal but leaves the software keyboard as it is, shown or
+ * hidden, so that taps on the host's panes and buttons do not bring the keyboard up over the
+ * terminal; the app shows it with [TerminalState.showKeyboard], as from a button of its own. Links
+ * include OSC 8 hyperlinks ([TerminalLink.Explicit]) and the text that [linkPatterns] match
+ * ([TerminalLink.Matched]), which the terminal marks as links; where they overlap, the hyperlink
+ * wins, and so does the earlier pattern of two. A match over concealed text (SGR 8) is not a link.
+ * The URL of any link may differ from what the user sees: an OSC 8 hyperlink's text and URL come
+ * from the host apart, and text in the background's color or out of view can be part of a match.
+ * Show the URL to the user, and call [TerminalSession.openUrl] only when they confirm. Without
+ * [onLinkClick], links are not clickable, and [linkPatterns] are not matched.
  *
  * Hardware keys go to the focused terminal. An app takes keys for its own shortcuts, such as
  * Ctrl+Shift+C and Ctrl+Shift+V for copy and paste, with [onPreImeKeyEvent], which sees them before

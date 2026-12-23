@@ -320,7 +320,7 @@ class EchoHost(
                 "  clear    clear the screen\r\n" +
                 "  colors   show the colors\r\n" +
                 "  unicode  show wide and combining characters\r\n" +
-                "  links    show links to tap\r\n" +
+                "  links    show links to open\r\n" +
                 "  size     show the terminal size\r\n" +
                 "  replay   show a recorded app until a key: vim, less, htop, tmux,\r\n" +
                 "           neovim, emacs, mc, btop, tig, fzf, ncdu,\r\n" +

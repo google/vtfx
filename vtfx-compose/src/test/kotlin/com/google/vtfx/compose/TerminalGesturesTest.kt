@@ -1089,11 +1089,11 @@ class TerminalGesturesTest {
     }
 
     @Test
-    fun tapOnAHyperlinkCallsBack() {
+    fun aCtrlTapOnAHyperlinkCallsBack() {
         show("\u001b]8;;https://example.com/a\u001b\\link\u001b]8;;\u001b\\ plain")
-        composeRule.onRoot().performTouchInput { click(Offset(1f, 5f)) }
-        composeRule.onRoot().performTouchInput { click(Offset(1f, height - 1f)) }
-        composeRule.waitForIdle()
+
+        tapWithCtrl(cell(1, 0))
+
         assertEquals(
             listOf<TerminalLink>(
                 TerminalLink.Explicit("link", hyperlink("https://example.com/a", null))
@@ -1104,13 +1104,34 @@ class TerminalGesturesTest {
     }
 
     @Test
-    fun aTapOnALinkDoesNotFocusTheTerminal() {
+    fun aCtrlTapOffLinksDoesNotCallBack() {
+        show("\u001b]8;;https://example.com/a\u001b\\link\u001b]8;;\u001b\\ plain")
+
+        tapWithCtrl(cell(7, 0))
+
+        assertEquals(emptyList<TerminalLink>(), clickedLinks)
+    }
+
+    @Test
+    fun aCtrlTapOnALinkDoesNotFocusTheTerminal() {
         show("\u001b]8;;https://example.com/a\u001b\\link\u001b[?1004h")
 
-        composeRule.onRoot().performTouchInput { click(Offset(1f, 5f)) }
-        composeRule.waitForIdle()
+        tapWithCtrl(cell(1, 0))
 
         assertEquals("", sent.toString())
+    }
+
+    @Test
+    fun aTapOnALinkIsATapElsewhere() {
+        // As a click without Ctrl: a tap meant to show the keyboard may land on a link.
+        show("\u001b]8;;https://example.com/a\u001b\\link\u001b[?1004h")
+
+        composeRule.onRoot().performTouchInput { click(cell(1, 0)) }
+        composeRule.waitForIdle()
+
+        assertEquals(emptyList<TerminalLink>(), clickedLinks)
+        assertEquals("\u001b[I", sent.toString())
+        assertTrue(keyboardShown)
     }
 
     @Test
@@ -1139,9 +1160,7 @@ class TerminalGesturesTest {
             "ab\u001b]8;id=1;https://example.com/b\u001b\\$text\u001b]8;;\u001b\\ c".toByteArray()
         )
         composeRule.waitForIdle()
-        val rows = session.snapshot().rows
-        composeRule.onRoot().performTouchInput { click(Offset(1f, height / rows * 1.5f)) }
-        composeRule.waitForIdle()
+        tapWithCtrl(cell(0, 1))
         assertEquals(
             listOf<TerminalLink>(
                 TerminalLink.Explicit(text, hyperlink("https://example.com/b", "1"))
@@ -1160,41 +1179,33 @@ class TerminalGesturesTest {
             "ab\u001b]8;id=1;https://example.com/b\u001b\\$text\u001b]8;;\u001b\\ c".toByteArray()
         )
         composeRule.waitForIdle()
-        val rows = session.snapshot().rows
         // On the first row of the link, and on the second.
-        composeRule.onRoot().performTouchInput {
-            click(Offset(width / columns * 2.5f, height / rows * 0.5f))
-        }
-        composeRule.waitForIdle()
-        composeRule.onRoot().performTouchInput { click(Offset(1f, height / rows * 1.5f)) }
-        composeRule.waitForIdle()
+        tapWithCtrl(cell(2, 0))
+        tapWithCtrl(cell(0, 1))
         val link = TerminalLink.Explicit(text, hyperlink("https://example.com/b", "1"))
         assertEquals(listOf<TerminalLink>(link, link), clickedLinks)
     }
 
     @Test
-    fun tapOnAHyperlinkCallsTheLatestCallback() {
+    fun aCtrlTapOnAHyperlinkCallsTheLatestCallback() {
         show("\u001b]8;;https://example.com/a\u001b\\link")
         val latest = mutableListOf<String>()
         onLinkClick = { latest += it.link.url }
         composeRule.waitForIdle()
-        composeRule.onRoot().performTouchInput { click(Offset(1f, 5f)) }
-        composeRule.waitForIdle()
+        tapWithCtrl(Offset(1f, 5f))
         assertEquals(emptyList<TerminalLink>(), clickedLinks)
         assertEquals(listOf("https://example.com/a"), latest)
         onLinkClick = null
         composeRule.waitForIdle()
-        composeRule.onRoot().performTouchInput { click(Offset(1f, 5f)) }
-        composeRule.waitForIdle()
+        tapWithCtrl(Offset(1f, 5f))
         assertEquals(listOf("https://example.com/a"), latest)
     }
 
     @Test
-    fun tapOnAUrlInTheTextCallsBack() {
+    fun aCtrlTapOnAUrlInTheTextCallsBack() {
         show("https://example.com/a. plain")
-        composeRule.onRoot().performTouchInput { click(Offset(1f, 5f)) }
-        composeRule.onRoot().performTouchInput { click(Offset(1f, height - 1f)) }
-        composeRule.waitForIdle()
+        tapWithCtrl(Offset(1f, 5f))
+        tapWithCtrl(cell(1, 1))
         assertEquals(
             listOf<TerminalLink>(
                 TerminalLink.Matched(
@@ -1209,12 +1220,11 @@ class TerminalGesturesTest {
     }
 
     @Test
-    fun tapOnTextMatchingTheAppsPatternCallsBackWithItsUrl() {
+    fun aCtrlTapOnTextMatchingTheAppsPatternCallsBackWithItsUrl() {
         val crbug = LinkPattern(Regex("""\bcrbug/(\d+)"""), "https://crbug.com/{1}")
         linkPatterns = listOf(LinkPattern.Urls, crbug)
         show("crbug/123")
-        composeRule.onRoot().performTouchInput { click(Offset(1f, 5f)) }
-        composeRule.waitForIdle()
+        tapWithCtrl(cell(0, 0))
         assertEquals(
             listOf<TerminalLink>(TerminalLink.Matched("crbug/123", "https://crbug.com/123", crbug)),
             clickedLinks,
@@ -1222,18 +1232,16 @@ class TerminalGesturesTest {
     }
 
     @Test
-    fun tapUsesTheLatestPatterns() {
+    fun aCtrlTapUsesTheLatestPatterns() {
         show("crbug/123")
         val crbug = LinkPattern(Regex("""\bcrbug/(\d+)"""), "https://crbug.com/{1}")
         linkPatterns = listOf(crbug)
         composeRule.waitForIdle()
-        composeRule.onRoot().performTouchInput { click(Offset(1f, 5f)) }
-        composeRule.waitForIdle()
+        tapWithCtrl(cell(0, 0))
         assertEquals(listOf("https://crbug.com/123"), clickedLinks.map { it.url })
         linkPatterns = emptyList()
         composeRule.waitForIdle()
-        composeRule.onRoot().performTouchInput { click(Offset(1f, 5f)) }
-        composeRule.waitForIdle()
+        tapWithCtrl(cell(0, 0))
         assertEquals(1, clickedLinks.size)
     }
 
