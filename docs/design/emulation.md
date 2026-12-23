@@ -50,7 +50,7 @@ The lower bound of the supported scope is the features of the terminfo entry `xt
 | DEC modes | 1, 5, 6, 7, 9, 12, 25, 47, 66, 1000, 1002, 1003, 1004, 1005, 1006, 1007, 1015, 1047, 1048, 1049, 2004, 2026 | `TerminalTest`, `EmulationCoverageTest`, `spec/core` |
 | Resets | DECSTR, RIS. RIS keeps the scrollback, the title, and the saved titles, as xterm does | `TerminalTest`, `EmulationCoverageTest` |
 | Cursor shape | DECSCUSR (0–6) | `EmulationCoverageTest`, screenshots |
-| Queries | DA1, DECID, DA2, DSR 5, DSR 6, DECXCPR, DECRQM (ANSI and DEC modes), DECRQSS (`m`, `r`, ` q`), XTVERSION, the flags of the kitty keyboard protocol (`CSI ? u`), XTWINOPS 14 (with 0 or 2) and 16 (sizes in pixels, section 9), XTWINOPS 18, `?` of OSC 4, 10, 11, and 12 | `EmulationCoverageTest`, `GraphicsTest`, the gate's `RepliesAndMouseTest`, `AttackTest` |
+| Queries | DA1, DECID, DA2, DSR 5, DSR 6, DECXCPR, DECRQM (ANSI and DEC modes), DECRQSS (`m`, `r`, ` q`), XTVERSION, the flags of the kitty keyboard protocol (`CSI ? u`), the support of the Program Status Protocol (`?` of OSC 7501, if turned on), XTWINOPS 14 (with 0 or 2) and 16 (sizes in pixels, section 9), XTWINOPS 18, `?` of OSC 4, 10, 11, and 12 | `EmulationCoverageTest`, `GraphicsTest`, the gate's `RepliesAndMouseTest`, `AttackTest` |
 | OSC | 0, 2 (title), 8 (hyperlinks), 52 (clipboard; the policy is in section 4.1 of [gate-policy.md](gate-policy.md)) | `EmulationCoverageTest`, `AttackTest` |
 | Colors | Setting the indexed colors (OSC 4), the default foreground and background (OSC 10, 11), and the cursor color (OSC 12), and resetting them (OSC 104, 110–112), section 12 | `EmulationCoverageTest.HostColorSettings`, `LineCacheTest`, the gate's `RepliesAndMouseTest` |
 | Images | The kitty graphics protocol (APC `G`), section 9 | `GraphicsTest`, `GraphicsRecordingTest`, `ResourceExhaustionTest`, the gate's `RepliesAndMouseTest` and `AttackTest`, screenshots |
@@ -334,3 +334,4 @@ With `acceptsProgramStatuses`, the core keeps what programs report with the [Pro
 - `ProgramStatusTable` keeps one record per id. A report replaces its record completely; `clear` removes a record and those beneath it. A report that repeats the record is not a change, and keeps its `revision`.
 - OSC 133 `A`, the start of a shell prompt, removes the `working` and `blocked` records, and RIS removes all of them. DECSTR and the alternate screen do not touch them. vtfx does not know when the process on the host ends: the app stops showing `working` and `blocked` then.
 - `progress` is not kept.
+- `OSC 7501 ; ? ST` is answered with the same sequence (section 3 of [gate-policy.md](gate-policy.md)), which claims the states and kinds of the first revision of the protocol.

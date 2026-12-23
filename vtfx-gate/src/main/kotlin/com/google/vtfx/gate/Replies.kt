@@ -98,6 +98,9 @@ internal object Replies {
                     "${DCS}1\$r${cursorStyle(query.shape, query.isBlinking)} q$ST"
                 TerminalQuery.UnsupportedStatus -> "${DCS}0\$r$ST"
                 TerminalQuery.TerminalVersion -> "$DCS>|$VERSION$ST"
+                // Without lists, it means the states and kinds of the first revision, all of
+                // which vtfx accepts (docs/decisions/0116).
+                TerminalQuery.ProgramStatusSupport -> "${OSC}7501;?$ST"
                 // The flags of the kitty keyboard protocol, of which only 1 and 4 are supported
                 // (docs/decisions/0083).
                 is TerminalQuery.KeyboardFlags -> {

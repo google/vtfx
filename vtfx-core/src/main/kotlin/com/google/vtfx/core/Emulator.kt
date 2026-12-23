@@ -1374,6 +1374,10 @@ internal class Emulator(
     /** OSC 7501: the Program Status Protocol (docs/decisions/0116). */
     private fun programStatus(arguments: String) {
         val table = programStatusTable ?: return
+        if (arguments == "?") {
+            reply(TerminalQuery.ProgramStatusSupport)
+            return
+        }
         ProgramStatusReport.parse(arguments)?.let { table.handle(it) }
     }
 

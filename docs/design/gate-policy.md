@@ -74,6 +74,7 @@ The code of a character key is `KeyStroke.Character.unshiftedCodePoint`, the cha
 | XTWINOPS 18 | `CSI 8 ; rows ; columns t` |
 | XTWINOPS 14, 16 | `CSI 4 ; height ; width t`, `CSI 6 ; height ; width t` in pixels, only once the display has given the size of a cell |
 | OSC 10, 11, 12, 4 queries | `OSC n ; rgb:rrrr/gggg/bbbb ST` with the resolved color (`TerminalQuery.Color.rgb`, section 12 of [emulation.md](emulation.md)): the color the host set, or else the session's `TerminalColorScheme`, so headless sessions answer too |
+| Support of the Program Status Protocol (`OSC 7501 ; ? ST`) | `OSC 7501 ; ? ST`, only if the app turned `acceptsProgramStatuses` on ([decisions/0116](../decisions/0116-program-status.md)). Reports themselves are never answered |
 | kitty graphics commands | `APC G` with the numbers of the command and a fixed status string ([decisions/0080](../decisions/0080-kitty-graphics.md)) |
 
 Every number in a reply is checked against its range before the reply is built (positions up to `TerminalLimits.MAX_DIMENSION`, sizes in pixels up to that times `ProtocolLimits.MAX_CELL_SIZE`, palette indexes 0 to 255, colors up to `0xFFFFFF`, graphics ids and numbers up to `ProtocolLimits.MAX_GRAPHICS_NUMBER`, with an image id or number in every graphics reply); a number out of range is a programming error.

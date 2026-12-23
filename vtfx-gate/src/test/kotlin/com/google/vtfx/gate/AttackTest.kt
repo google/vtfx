@@ -97,6 +97,20 @@ class AttackTest {
         }
 
         @Test
+        fun programStatusReportsAreNotAnswered() {
+            val text = base64(payload)
+
+            host(
+                gate(),
+                "\u001b]7501;state=blocked:id=a:app=x:msg=$text:title=$text\u0007" +
+                    "\u001b]7501;?$payload\u0007" +
+                    "\u001b]7501;?\u0007",
+            )
+
+            assertEquals(listOf("\u001b]7501;?\u001b\\"), sent)
+        }
+
+        @Test
         fun titleAndContentReportsAreNotAnswered() {
             val gate = gate()
             // XTWINOPS title reports, DECRQCRA (screen checksum), and XTGETTCAP.
@@ -971,7 +985,7 @@ private class GateUnderAttack : AttackFixture {
                 limits,
                 colors = TerminalColorScheme.Dark,
                 cursorStyle = CursorStyle.Default,
-                acceptsProgramStatuses = false,
+                acceptsProgramStatuses = true,
             ) {
                 events += it
             }

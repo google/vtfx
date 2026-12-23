@@ -36,6 +36,7 @@ internal object KnownReplies {
                     """\u001bP>\|vtfx\(0\.1\)\u001b\\""",
                     """\u001b\[\?[0145]u""",
                     """\u001b\[8;\d{1,4};\d{1,4}t""",
+                    """\u001b\]7501;\?\u001b\\""",
                     // Colors of the session or the host: 0xRRGGBB formatted as rgb:rrrr/gggg/bbbb.
                     """\u001b\](?:1[0-2]|4;\d{1,3});rgb:[0-9a-f]{4}/[0-9a-f]{4}/[0-9a-f]{4}\u001b\\""",
                     // Pixel sizes, only once a display gave the size of a cell.

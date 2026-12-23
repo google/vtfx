@@ -27,6 +27,7 @@ import kotlin.test.assertSame
 
 /** The Program Status Protocol, OSC 7501 (docs/decisions/0116). */
 class ProgramStatusTest {
+    private val events = mutableListOf<TerminalEvent>()
     private val terminal = terminal(acceptsProgramStatuses = true)
 
     @Test
@@ -99,6 +100,25 @@ class ProgramStatusTest {
         terminal.report("state=done")
 
         assertEquals(emptyList(), terminal.programStatuses)
+    }
+
+    @Test
+    fun theQueryForSupportAsksForAReply() {
+        terminal.report("?")
+
+        assertEquals(
+            listOf<TerminalEvent>(TerminalEvent.ReplyRequested(TerminalQuery.ProgramStatusSupport)),
+            events,
+        )
+    }
+
+    @Test
+    fun aTerminalThatDoesNotAcceptStatusesDoesNotAnswerTheQueryForSupport() {
+        val terminal = terminal(acceptsProgramStatuses = false)
+
+        terminal.report("?")
+
+        assertEquals(emptyList(), events)
     }
 
     // --- Grammar ---
@@ -431,7 +451,9 @@ class ProgramStatusTest {
             colors = TerminalColorScheme.Dark,
             cursorStyle = CursorStyle.Default,
             acceptsProgramStatuses = acceptsProgramStatuses,
-        )
+        ) {
+            events += it
+        }
 
     private fun reportEveryState() {
         terminal.report("state=idle:id=idle")

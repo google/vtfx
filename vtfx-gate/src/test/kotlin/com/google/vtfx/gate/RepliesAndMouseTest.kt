@@ -100,6 +100,13 @@ class RepliesAndMouseTest {
         }
 
         @Test
+        fun programStatusSupport() {
+            writer.sendReply(TerminalQuery.ProgramStatusSupport)
+
+            assertEquals(listOf("\\e]7501;?\\e\\"), sent)
+        }
+
+        @Test
         fun keyboardFlags() {
             writer.sendReply(TerminalQuery.KeyboardFlags(true, reportAlternateKeys = false))
             writer.sendReply(TerminalQuery.KeyboardFlags(false, reportAlternateKeys = false))

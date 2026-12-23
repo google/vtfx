@@ -128,6 +128,9 @@ public sealed interface TerminalQuery {
         val reportAlternateKeys: Boolean,
     ) : TerminalQuery
 
+    /** OSC 7501 with "?": whether the terminal supports the Program Status Protocol. */
+    @InternalVtfxApi public data object ProgramStatusSupport : TerminalQuery
+
     /** XTVERSION (CSI > q): the name and version of the terminal. */
     @InternalVtfxApi public data object TerminalVersion : TerminalQuery
 
