@@ -1,5 +1,5 @@
 public final class com.google.vtfx.session.TerminalSession {
-    public constructor(connection: com.google.vtfx.gate.HostConnection, columns: kotlin.Int = ..., rows: kotlin.Int = ..., limits: com.google.vtfx.core.TerminalLimits = ..., ambiguousWidth: com.google.vtfx.core.AmbiguousWidth = ..., colors: com.google.vtfx.core.TerminalColorScheme = ..., cursorStyle: com.google.vtfx.core.CursorStyle = ..., policy: com.google.vtfx.gate.GatePolicy = ..., clipboard: com.google.vtfx.gate.ClipboardAccess? = ..., urlOpener: com.google.vtfx.gate.UrlOpener? = ..., listener: com.google.vtfx.session.TerminalSessionListener = ...)
+    public constructor(connection: com.google.vtfx.gate.HostConnection, columns: kotlin.Int = ..., rows: kotlin.Int = ..., limits: com.google.vtfx.core.TerminalLimits = ..., ambiguousWidth: com.google.vtfx.core.AmbiguousWidth = ..., colors: com.google.vtfx.core.TerminalColorScheme = ..., cursorStyle: com.google.vtfx.core.CursorStyle = ..., acceptsProgramStatuses: kotlin.Boolean = ..., policy: com.google.vtfx.gate.GatePolicy = ..., clipboard: com.google.vtfx.gate.ClipboardAccess? = ..., urlOpener: com.google.vtfx.gate.UrlOpener? = ..., listener: com.google.vtfx.session.TerminalSessionListener = ...)
     public final fun canOpenUrl(url: kotlin.String): kotlin.Boolean
     public final fun clearScrollback(): kotlin.Unit
     public final fun feed(bytes: kotlin.ByteArray, offset: kotlin.Int = ..., length: kotlin.Int = ...): kotlin.Unit
@@ -10,6 +10,7 @@ public final class com.google.vtfx.session.TerminalSession {
     public final fun sendKey(stroke: com.google.vtfx.core.KeyStroke): kotlin.Unit
     public final fun sendText(text: kotlin.String): kotlin.Unit
     public final fun snapshot(scrollOffset: kotlin.Int = ...): com.google.vtfx.core.TerminalSnapshot
+    public final val programStatuses: kotlin.collections.List<com.google.vtfx.core.ProgramStatus>
     public final val scrollbackSize: kotlin.Int
     public final val title: kotlin.String
     public final var colors: com.google.vtfx.core.TerminalColorScheme
@@ -25,6 +26,7 @@ public companion object com.google.vtfx.session.TerminalSession.Companion {
 
 public interface com.google.vtfx.session.TerminalSessionListener {
     public open fun onBell(): kotlin.Unit
+    public open fun onProgramStatusesChanged(statuses: kotlin.collections.List<com.google.vtfx.core.ProgramStatus>): kotlin.Unit
     public open fun onResize(columns: kotlin.Int, rows: kotlin.Int, widthPixels: kotlin.Int, heightPixels: kotlin.Int): kotlin.Unit
     public open fun onStickyModifiersChanged(modifiers: com.google.vtfx.core.KeyModifiers): kotlin.Unit
     public open fun onTitleChanged(title: kotlin.String): kotlin.Unit

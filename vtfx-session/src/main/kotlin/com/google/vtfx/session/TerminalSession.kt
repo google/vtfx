@@ -23,6 +23,7 @@ import com.google.vtfx.core.CursorStyle
 import com.google.vtfx.core.InternalVtfxApi
 import com.google.vtfx.core.KeyModifiers
 import com.google.vtfx.core.KeyStroke
+import com.google.vtfx.core.ProgramStatus
 import com.google.vtfx.core.ProtocolLimits
 import com.google.vtfx.core.SearchLines
 import com.google.vtfx.core.Terminal
@@ -55,11 +56,12 @@ import kotlin.concurrent.withLock
  * on different threads at once) and must not throw: an exception propagates to the caller that
  * triggered the notification.
  *
- * [onResize], [onTitleChanged], and [onStickyModifiersChanged] report the latest value, so that the
- * last one reported is the current one even when several threads change it. While one thread is
- * reporting a change, another thread's change of the same value is reported after it, on the first
- * thread, and changes made in the meantime are reported together as the latest. A listener that
- * changes the value is told again after it returns, not inside its own call.
+ * [onResize], [onTitleChanged], [onProgramStatusesChanged], and [onStickyModifiersChanged] report
+ * the latest value, so that the last one reported is the current one even when several threads
+ * change it. While one thread is reporting a change, another thread's change of the same value is
+ * reported after it, on the first thread, and changes made in the meantime are reported together as
+ * the latest. A listener that changes the value is told again after it returns, not inside its own
+ * call.
  */
 public interface TerminalSessionListener {
     /**
@@ -90,6 +92,15 @@ public interface TerminalSessionListener {
      * per call, with the last title the output set.
      */
     public fun onTitleChanged(title: String) {}
+
+    /**
+     * What programs on the host report that they do changed to [statuses], which
+     * [TerminalSession.programStatuses] now returns: a program reported another status, or statuses
+     * ended. Called only if the session accepts program statuses, on the thread that called
+     * [TerminalSession.feed], at most once per call, with the statuses at its end. The host can
+     * make them change as often as it likes, so limit how often a change notifies the user.
+     */
+    public fun onProgramStatusesChanged(statuses: List<ProgramStatus>) {}
 
     /**
      * [TerminalSession.stickyModifiers] changed to [modifiers]: set by the app, or cleared after
@@ -135,6 +146,10 @@ public interface TerminalSessionListener {
  *   frame use it.
  * @param cursorStyle The initial default cursor style for this session, used where the host has not
  *   set one with DECSCUSR or mode 12.
+ * @param acceptsProgramStatuses Whether programs on the host can report what they are doing, such
+ *   as waiting for the user, by the Program Status Protocol (OSC 7501), which [programStatuses]
+ *   then has. Turn it on only if the app shows them: the session then tells programs that ask that
+ *   they are supported. If false, reports are ignored.
  * @param policy Which requests from the host with external effects are allowed: setting and reading
  *   the clipboard with OSC 52, and the URL schemes that [openUrl] opens.
  * @param clipboard The clipboard, for OSC 52 (as the policy allows) and for the user's copying and
@@ -154,6 +169,7 @@ public class TerminalSession(
     ambiguousWidth: AmbiguousWidth = AmbiguousWidth.Narrow,
     colors: TerminalColorScheme = TerminalColorScheme.Dark,
     cursorStyle: CursorStyle = CursorStyle.Default,
+    acceptsProgramStatuses: Boolean = false,
     policy: GatePolicy = GatePolicy(),
     clipboard: ClipboardAccess? = null,
     urlOpener: UrlOpener? = null,
@@ -212,7 +228,7 @@ public class TerminalSession(
             ambiguousWidth,
             colors,
             cursorStyle,
-            acceptsProgramStatuses = false,
+            acceptsProgramStatuses,
         ) {
             onTerminalEvent(it)
         }
@@ -223,6 +239,8 @@ public class TerminalSession(
             listener.onResize(size.columns, size.rows, size.widthPixels, size.heightPixels)
         }
     private val titleNotifier = LatestValueNotifier<String> { listener.onTitleChanged(it) }
+    private val programStatusesNotifier =
+        LatestValueNotifier<List<ProgramStatus>> { listener.onProgramStatusesChanged(it) }
     private val stickyModifiersNotifier =
         LatestValueNotifier<KeyModifiers> { listener.onStickyModifiersChanged(it) }
 
@@ -297,6 +315,22 @@ public class TerminalSession(
     /** The window title set by the host. Untrusted text. */
     public val title: String
         get() = lock.withLock { titleState }
+
+    /**
+     * What programs on the host report that they are doing, at most one status for each
+     * [id][ProgramStatus.id], in the order in which the ids appeared; empty unless the session
+     * accepts program statuses. Untrusted, as [ProgramStatus] says.
+     *
+     * A status stays until the program reports another one for its id or clears it, or the host
+     * resets the terminal. Working and blocked ones also end when a shell prompt starts, if the
+     * shell marks its prompts (OSC 133). The session does not know when the connection to the host
+     * ends, nor what the user has seen: the app stops showing working and blocked statuses once the
+     * connection has ended, and finished and failed ones once the user has seen them.
+     *
+     * [TerminalSessionListener.onProgramStatusesChanged] reports the changes.
+     */
+    public val programStatuses: List<ProgramStatus>
+        get() = lock.withLock { terminal.programStatuses }
 
     private var stickyModifiersState = KeyModifiers.None
 
@@ -582,6 +616,7 @@ public class TerminalSession(
         val scrollbackShrank: Boolean
         val rang: Boolean
         val titleChanged: Boolean
+        val programStatusesChanged: Boolean
         val moved: Boolean
         outputLock.withLock {
             val requests: List<TerminalEvent>
@@ -589,6 +624,7 @@ public class TerminalSession(
                 val lineChangesBefore = terminal.lineChanges
                 val scrollbackBefore = terminal.scrollbackSize
                 val pushesBefore = terminal.scrollbackPushes
+                val programStatusesBefore = terminal.programStatuses
                 terminal.write(bytes, offset, length)
                 scrolledLines = terminal.scrollbackPushes - pushesBefore
                 scrollbackShrank = terminal.scrollbackSize < scrollbackBefore
@@ -599,6 +635,9 @@ public class TerminalSession(
                     titleState = it
                     titleNotifier.record(it)
                 }
+                val programStatuses = terminal.programStatuses
+                programStatusesChanged = programStatuses != programStatusesBefore
+                if (programStatusesChanged) programStatusesNotifier.record(programStatuses)
                 bellRung = false
                 titleSet = null
                 // Empty, without allocating, if there are none.
@@ -629,6 +668,7 @@ public class TerminalSession(
         if (rang) listener.onBell()
         // As for the sticky modifiers, only a feed that set a title tells it.
         if (titleChanged) titleNotifier.tell()
+        if (programStatusesChanged) programStatusesNotifier.tell()
     }
 
     /**

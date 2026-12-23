@@ -61,7 +61,7 @@ The session holds only the state of the terminal session. The state of a display
 | vtfx-session (`TerminalSession`) | vtfx-compose (`TerminalDisplay` per `Terminal`) |
 |---|---|
 | The terminal, `TerminalGate`, `feed`, and handling requests to the gate (outside the lock) | Forwarding notifications to the main thread |
-| Bells and titles, and their notifications | Invalidating rendering |
+| Bells, titles, and the statuses of programs, and their notifications | Invalidating rendering |
 | `ImeEditor`, and deciding to reset the input history (5.1 of [ime-contract.md](ime-contract.md)) | The connection with the IME's `View` |
 | Sending keys, text, pastes, mouse reports, and focus reports; opening URLs | The scrollback position, following scrollback, the selection, and copying it |
 | `stickyModifiers`, `directInput` | Batching resizes over 150 ms (section 3.2) |
@@ -70,7 +70,7 @@ The session holds only the state of the terminal session. The state of a display
 
 The display receives screen changes, appearance changes (a lightweight redraw that does not move scrollback or touch selection, search, or IME state), sent input, and requests to restart the IME or to tell it the selection after a reset through `SessionObserver`, an `@InternalVtfxApi` interface. Several observers may be registered (`CopyOnWriteArrayList`), so two `Terminal`s showing the same session at once are both updated. IME operations of the display, including reading the composing text for drawing, go through `TerminalSession.edit` (`@InternalVtfxApi`), which runs the operation on `ImeEditor` inside the session's lock. Color queries (OSC 4, 10, 11, and 12) are resolved inside `vtfx-core` under the state lock from the host's colors or the session's `TerminalColorScheme`, so sessions answer them even without a display (section 12 of [emulation.md](emulation.md), [decisions/0114](../decisions/0114-terminal-appearance-in-the-session.md)). The display reads the app's color scheme, cursor defaults, and host overrides from one snapshot per draw pass so that padding and grid stay consistent.
 
-`title` is read from the session, and its changes are reported with `onTitleChanged`; `stickyModifiers` likewise with `onStickyModifiersChanged`. An app that shows them in Compose copies them into its own state. `directInput` is changed only by the app, so it is not reported.
+`title` is read from the session, and its changes are reported with `onTitleChanged`; `programStatuses` (section 13 of [emulation.md](emulation.md)) likewise with `onProgramStatusesChanged`; `stickyModifiers` likewise with `onStickyModifiersChanged`. An app that shows them in Compose copies them into its own state. `directInput` is changed only by the app, so it is not reported.
 
 ### 2.2 Locks
 
@@ -99,9 +99,9 @@ Calls back into the session that would break its state are detected with `check`
 
 ### 2.5 Notifications
 
-`TerminalSessionListener` is called on the thread of the triggering call, after the locks are released and the processing is finished, so a listener may call the session (the exception in rule 3 of section 1.3). Bells and titles come on the thread that called `feed`, once per `feed` (with the last title the output set); resizes on the thread that called `resize`; sticky modifiers on the thread that changed them. Nothing is forwarded to the main thread: `vtfx-compose` does that for the display itself.
+`TerminalSessionListener` is called on the thread of the triggering call, after the locks are released and the processing is finished, so a listener may call the session (the exception in rule 3 of section 1.3). Bells, titles, and the statuses of programs come on the thread that called `feed`, once per `feed` (with the last title the output set, and the statuses at its end if they differ from those before it); resizes on the thread that called `resize`; sticky modifiers on the thread that changed them. Nothing is forwarded to the main thread: `vtfx-compose` does that for the display itself.
 
-`onResize`, `onTitleChanged`, and `onStickyModifiersChanged` report the latest value, without holding a lock (`LatestValueNotifier`). Each change is recorded inside the state lock, in order. If another thread changes the same value while one thread is reporting, the reporting thread reports the change as the latest value after its listener returns, and intermediate values are collapsed. So even when the value is changed from several threads, the last notification is the current value. A listener that changes the value is told again after it returns, not inside its own call. Used from a single thread (as Compose's `Terminal` does for the size and the modifiers), notifications arrive on the thread that made the change, within that call.
+`onResize`, `onTitleChanged`, `onProgramStatusesChanged`, and `onStickyModifiersChanged` report the latest value, without holding a lock (`LatestValueNotifier`). Each change is recorded inside the state lock, in order. If another thread changes the same value while one thread is reporting, the reporting thread reports the change as the latest value after its listener returns, and intermediate values are collapsed. So even when the value is changed from several threads, the last notification is the current value. A listener that changes the value is told again after it returns, not inside its own call. Used from a single thread (as Compose's `Terminal` does for the size and the modifiers), notifications arrive on the thread that made the change, within that call.
 
 `SessionObserver` is called the same way: on the thread that made the change, without the session's locks held.
 
