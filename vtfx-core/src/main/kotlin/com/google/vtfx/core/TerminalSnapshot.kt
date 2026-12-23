@@ -20,8 +20,7 @@ package com.google.vtfx.core
 
 import com.google.vtfx.core.graphics.Placeholders
 
-// Not a data class, so that properties can be added without changing what apps compiled earlier
-// call (docs/decisions/0087). Only vtfx makes it.
+// Not a data class, so that apps can neither destructure nor make it (docs/decisions/0087).
 /**
  * The position of the cursor. Whether the host shows it is [TerminalModes.cursorVisible].
  * Immutable, and equal to a state with the same values.

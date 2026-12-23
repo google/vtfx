@@ -72,7 +72,7 @@ private fun opaqueSrgb(name: String, color: Color): Int {
     return color.toArgb() and 0xFFFFFF
 }
 
-// Not a data class, so that properties can be added without breaking binary compatibility
+// Not a data class, so that apps cannot destructure it and depend on the order of its properties
 // (docs/decisions/0087). Display-only settings follow docs/decisions/0114.
 /**
  * The display appearance of a terminal: font, size, glyph locale, padding, background opacity, and

@@ -1,12 +1,12 @@
 # Compatibility from 1.0
 
 - Status: Approved
-- Date: 2026-12-09
+- Date: 2026-12-23
 - Related: Requirements 6.4, 6.5, and 7.1 of [REQUIREMENTS.md](../REQUIREMENTS.md); section 7 of [architecture.md](../design/architecture.md); section 10 of [usage.md](../usage.md); [releasing.md](../releasing.md); [0087](0087-public-api.md), [0088](0088-build-boundaries-and-tests.md), [0090](0090-distribution.md), [0093](0093-releases.md), [0098](0098-kotlin-2-0.md)
 
 ## Background
 
-[0087](0087-public-api.md) decides Semantic Versioning, binary and source compatibility of the public API, hidden overloads for added parameters, and the deprecation procedure from 1.0 on. [0090](0090-distribution.md) decides `minSdk` 29, and [0098](0098-kotlin-2-0.md) compiles the sources with Kotlin language and API version 2.0. To give apps a complete compatibility guarantee from 1.0, this area decides the supported minimum versions of Android, Compose, Kotlin, and the JVM target, when those minimums may be raised, which behavior changes are allowed in minor versions, which versions receive security fixes, and how release candidates are tagged before a major release. The user-facing summary is in section 10 of [usage.md](../usage.md).
+[0087](0087-public-api.md) decides Semantic Versioning, source compatibility of the public API, how parameters are added, and the deprecation procedure from 1.0 on. [0090](0090-distribution.md) decides `minSdk` 29, and [0098](0098-kotlin-2-0.md) compiles the sources with Kotlin language and API version 2.0. To give apps a complete compatibility guarantee from 1.0, this area decides the supported minimum versions of Android, Compose, Kotlin, and the JVM target, when those minimums may be raised, which behavior changes are allowed in minor versions, which versions receive security fixes, and how release candidates are tagged before a major release. The user-facing summary is in section 10 of [usage.md](../usage.md).
 
 ## 1. Supported minimum versions
 
@@ -60,7 +60,7 @@ The KDoc promises only what apps build on: threads, the timing and order of call
 
 Security fixes are released only for the latest `1.x` minor version, as patch releases (`1.Y.(Z+1)`). Earlier `1.x` minor versions do not receive backported security fixes.
 
-**Why.** Because `1.x` minor versions preserve binary and source compatibility of the public API (topic 2 of [0087](0087-public-api.md)), apps on an earlier `1.x` minor release can upgrade to the latest `1.x` minor version to get security fixes. Maintaining separate release branches for older minor versions multiplies the cost of backporting, auditing protected paths, and running the full release checks (long fuzzing and emulator e2e; section 14 of [testing.md](../design/testing.md)).
+**Why.** Because `1.x` minor versions preserve source compatibility of the public API (topic 2 of [0087](0087-public-api.md)), apps on an earlier `1.x` minor release can upgrade to the latest `1.x` minor version to get security fixes. Maintaining separate release branches for older minor versions multiplies the cost of backporting, auditing protected paths, and running the full release checks (long fuzzing and emulator e2e; section 14 of [testing.md](../design/testing.md)).
 
 **Alternatives considered.**
 - **Backport security fixes to older minor versions (or a designated LTS minor)**: Lets apps stay on older minimums (topic 2) while taking security fixes, at the cost of maintaining and verifying multiple release branches.

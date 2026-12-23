@@ -213,7 +213,7 @@ The app has the search field; the terminal finds the matches, highlights them, a
 1. The state of a search belongs to the display, as the selection does: `TerminalDisplay` holds it, and `TerminalState` (topic 5) is the app's handle on it, which keeps the query while the display is out of the composition ([0095](0095-keeping-the-view.md)).
 2. `TerminalStyle` takes `searchMatchColor` and `searchCurrentMatchColor`, with translucent defaults, alongside `selectionColor` ([0114](0114-terminal-appearance-in-the-session.md)).
 
-**Why.** Two `Terminal`s showing one session search apart, and a session without a UI has no search. Moving to the next match is an event, like Select all, so the API is calls on the state rather than a parameter of `Terminal`. Before 1.0, parameters may be added without keeping the previous signature ([0087](0087-public-api.md)).
+**Why.** Two `Terminal`s showing one session search apart, and a session without a UI has no search. Moving to the next match is an event, like Select all, so the API is calls on the state rather than a parameter of `Terminal`. Before 1.0, parameters may be added anywhere ([0087](0087-public-api.md)).
 
 **Alternatives considered.**
 - **Hold the search in `TerminalSession`**: One search for every display, and one for JVM programs without a UI, but the session holds no display state ([0084](0084-session-and-threads.md)), and a search scrolls a display. A JVM program can read the lines with `TerminalSession.snapshot`.

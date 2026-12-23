@@ -55,10 +55,10 @@ Terminal colors (`TerminalColorScheme`: foreground, background, cursor, cursorTe
 
 `TerminalColorScheme` represents colors as `Int` values validated to `0x000000..0xFFFFFF` (with `cursorText: Int? = null`). `vtfx-compose` provides a convenience `TerminalColorScheme(...)` factory taking Compose `Color`s.
 
-**Why.** `vtfx-core` is a pure JVM module with no Compose dependency, and `HostColors` and `CellStyle` already represent RGB colors as `0xRRGGBB` `Int`s. A value class for RGB would collide with binary-compatible evolution of default arguments (`DefaultConstructorMarker`, topic 6 of [0087](0087-public-api.md)). Validating `0..0xFFFFFF` fails fast when an ARGB color (such as Android's `0xFF112233`) is passed by mistake instead of silently masking off alpha.
+**Why.** `vtfx-core` is a pure JVM module with no Compose dependency, and `HostColors` and `CellStyle` already represent RGB colors as `0xRRGGBB` `Int`s. Validating `0..0xFFFFFF` fails fast when an ARGB color (such as Android's `0xFF112233`) is passed by mistake instead of silently masking off alpha.
 
 **Alternatives considered.**
-- **Value class wrapping `Int`**: complicates future binary-compatible constructor/copy additions under [0087](0087-public-api.md).
+- **Value class wrapping `Int`**: a second representation of RGB colors beside the `Int`s of `HostColors` and `CellStyle`.
 - **Mask with `and 0xFFFFFF`**: hides bugs where callers pass Android ARGB values or expect alpha to take effect.
 
 **Impact of reversing.** Replace the `Int` properties and factory signatures across `vtfx-core`, `vtfx-session`, and `vtfx-compose`.

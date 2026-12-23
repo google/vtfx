@@ -19,8 +19,7 @@ package com.google.vtfx.compose
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.geometry.Offset
 
-// Not a data class, so that properties can be added without changing what apps compiled earlier
-// call (docs/decisions/0087). Only vtfx makes it.
+// Not a data class, so that apps can neither destructure nor make it (docs/decisions/0087).
 /**
  * A secondary-button click on [Terminal], passed to its `onContextClick` when the host does not get
  * the click: [position][TerminalContextClick.position] and [link][TerminalContextClick.link].

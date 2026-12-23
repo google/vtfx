@@ -16,7 +16,7 @@
 
 package com.google.vtfx.core
 
-// Not a data class, so that properties can be added without breaking binary compatibility
+// Not a data class, so that apps cannot destructure it and depend on the order of its properties
 // (docs/decisions/0087). Opaque RGB ints follow docs/decisions/0114.
 /**
  * The app's color scheme for a terminal: default foreground, default background, cursor, 16 ANSI

@@ -193,7 +193,7 @@ These inputs are the adversaries. The code of vtfx is not: a change to it that b
 ### 6.5 Public API
 
 - **Stability**: Define the compatibility policy of the public API (versioning, the deprecation procedure, when to start guaranteeing stability).
-- **Detecting changes**: Mechanically detect changes to the public API (including binary compatibility) and report them in CI.
+- **Detecting changes**: Mechanically detect changes to the public API and report them in CI.
 - **Minimal surface**: Keep the public API to the minimum needed, and do not expose internal implementation.
 - **Customizability**: The app can change the appearance (colors, font, cursor shape, and so on) and behavior settings.
 - **Safe defaults**: Behavior related to security (clipboard access, opening URLs, and so on) defaults to the safe side, and settings that relax it are chosen explicitly by the app.

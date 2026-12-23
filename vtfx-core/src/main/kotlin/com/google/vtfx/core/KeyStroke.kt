@@ -335,8 +335,8 @@ public sealed interface KeyStroke {
     /** The modifier keys held with the key. */
     public val modifiers: KeyModifiers
 
-    // Not a data class, so that properties can be added without changing what apps compiled earlier
-    // call (docs/decisions/0087).
+    // Not a data class, so that apps cannot destructure it and depend on the order of its
+    // properties (docs/decisions/0087).
     /**
      * A key that does not produce a character, such as an arrow key. Immutable, and equal to a
      * stroke with the same values; new properties may be added in minor versions.
@@ -347,9 +347,6 @@ public sealed interface KeyStroke {
         public val key: TerminalKey,
         override val modifiers: KeyModifiers,
     ) : KeyStroke {
-        // A secondary constructor rather than a default value on modifiers, so that adding a
-        // trailing Int or Int-backed value-class parameter later with a hidden overload does not
-        // clash with the synthetic default constructor (docs/decisions/0087).
         /** Creates a key stroke for `key` with no modifiers. */
         public constructor(key: TerminalKey) : this(key, KeyModifiers.None)
 
@@ -361,8 +358,8 @@ public sealed interface KeyStroke {
         override fun toString(): String = "Special(key=$key, modifiers=$modifiers)"
     }
 
-    // Not a data class, so that properties can be added without changing what apps compiled earlier
-    // call (docs/decisions/0087).
+    // Not a data class, so that apps cannot destructure it and depend on the order of its
+    // properties (docs/decisions/0087).
     /**
      * A key that produces a character. Shift and Caps Lock are already applied to
      * [codePoint][KeyStroke.Character.codePoint]. [modifiers][KeyStroke.Character.modifiers]

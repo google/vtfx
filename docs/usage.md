@@ -353,9 +353,11 @@ session.feed("\u001b]11;?\u001b\\".toByteArray())
 
 ## 10. Compatibility
 
-This section describes the compatibility guarantees that apply from `1.0.0` on. Before `1.0.0` (`0.x`), the public API may change without preserving compatibility.
+This section describes the compatibility guarantees that apply from `1.0.0` on. Before `1.0.0` (`0.x` and the release candidates of `1.0.0`), the public API may change without preserving compatibility.
 
-- **Public API and versioning**: Versions follow Semantic Versioning. The public API consists of all `public` declarations in the library modules that are not marked `@InternalVtfxApi`. From `1.0.0`, breaking changes to the public API are made only in major versions (`X.0.0`). An API scheduled for removal is first marked `@Deprecated` at warning level with its replacement, raised to error level after at least one minor version, and removed in the next major version. Declarations marked `@InternalVtfxApi` are not part of the public API and may change without notice in any version.
+- **Public API and versioning**: Versions follow Semantic Versioning. The public API consists of all `public` declarations in the library modules that are not marked `@InternalVtfxApi`. From `1.0.0`, breaking changes to the public API are made only in major versions (`X.0.0`). An API scheduled for removal is first marked `@Deprecated` at warning level with its replacement in a minor version, and removed in a later major version. Declarations marked `@InternalVtfxApi` are not part of the public API and may change without notice in any version.
+- **Source compatibility**: Within a major version, code that uses the public API in ordinary ways keeps compiling. This is not absolute: in Kotlin, even adding a declaration can break some code, for example through a name clash, overload resolution, or a reference to a function that gained a parameter. Such additions, and new deprecation warnings, are not considered breaking changes.
+- **Binary compatibility**: Not guaranteed in any version. When you update vtfx, compile all code that uses it again, including libraries.
 - **Supported minimum versions**:
   - **Android**: `minSdk` 29 (Android 10).
   - **Jetpack Compose**: 1.12.0 (Compose BOM `2026.08.00`).

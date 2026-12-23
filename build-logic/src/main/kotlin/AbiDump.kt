@@ -102,8 +102,8 @@ abstract class DumpKotlinSignaturesTask : DefaultTask() {
         val result = KotlinSignatures.dump(files.map { it.readBytes() }, excludedAnnotations.get())
         if (result.publicConstants.isNotEmpty()) {
             throw GradleException(
-                "Public const vals are copied into apps at compile time, so later versions cannot " +
-                    "change them; make them plain vals (docs/decisions/0087): " +
+                "Public const vals are copied into apps at compile time, which can leave a " +
+                    "stale value there; make them plain vals (docs/decisions/0087): " +
                     result.publicConstants.joinToString()
             )
         }

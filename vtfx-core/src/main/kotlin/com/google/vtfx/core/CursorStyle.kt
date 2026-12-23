@@ -16,7 +16,7 @@
 
 package com.google.vtfx.core
 
-// Not a data class, so that properties can be added without breaking binary compatibility
+// Not a data class, so that apps cannot destructure it and depend on the order of its properties
 // (docs/decisions/0087).
 /**
  * The app's default cursor style, applied to whichever of shape and blinking the host has not set

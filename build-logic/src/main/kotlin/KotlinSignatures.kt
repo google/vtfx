@@ -71,8 +71,7 @@ import org.objectweb.asm.Opcodes
  *
  * The ABI dump lists JVM descriptors, which leave out what only the Kotlin metadata holds: type
  * arguments, nullability, parameter names, which parameters have default values, and modifiers such
- * as `sealed` and `fun interface`. Changes to those break apps too, either their compilation or,
- * for default values and type arguments, apps compiled earlier.
+ * as `sealed` and `fun interface`. Changes to those can stop apps from compiling too.
  *
  * Declarations that are not public or protected, or that carry one of the excluded annotations (or
  * are nested in a class or are in a file that does), are left out, like in the ABI dump.
@@ -442,7 +441,7 @@ object KotlinSignatures {
                     append(p.name).append(": ")
                     append(type(p.varargElementType ?: p.type, types))
                     // The value is in the body of the function, so a change of it needs no review;
-                    // whether there is one does: removing it breaks callers compiled earlier.
+                    // whether there is one does: removing it breaks callers that omit it.
                     if (p.declaresDefaultValue) append(" = ...")
                 }
             }
