@@ -212,6 +212,26 @@ class LinksTest {
     }
 
     @Test
+    fun theExtentCoversTheCellsBeyondTheDisplay() {
+        fun extent(snapshot: TerminalSnapshot) =
+            LinkFinder(listOf(LinkPattern.Urls)).find(snapshot).single().extent.joinToString(",") {
+                "${it.row}:${it.start}-${it.end}"
+            }
+
+        // "see https:" is above the display.
+        val above = terminal(10, 3, "see https://a.example/x\r\nnext").snapshot()
+        assertEquals("//a.exampl", above.line(0).text())
+        assertEquals("-1:4-10,0:0-10,1:0-3", extent(above))
+
+        // "//a.exampl" and "e/x" are below the display.
+        val below =
+            terminal(10, 3, "p\r\nq\r\nsee https://a.example/x\r\n1\r\n2\r\n3")
+                .snapshot(scrollOffset = 5)
+        assertEquals("see https:", below.line(2).text())
+        assertEquals("2:4-10,3:0-10,4:0-3", extent(below))
+    }
+
+    @Test
     fun aLineLongerThanTheRowsKeptAroundTheDisplayIsNotMatchedFromWhereItIsCut() {
         // The display keeps a screen of rows above it, here 2: "https://c." and "example/aa". The
         // line starts a row before them with "123456789x", so the URL is not at a word start, but

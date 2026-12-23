@@ -62,9 +62,9 @@ import kotlin.math.sign
  *   instead, and [onReportedTap] focuses the terminal without showing the keyboard
  *   (docs/decisions/0085). A tap drops the selection. A tap on a link that the host does not get,
  *   or a tap on a link with Ctrl held, which the host never gets, calls [onLinkTap] instead.
- * - A long press selects the word under it, and moving the finger then extends the selection by
- *   words. [onSelectionStart] is called when it selects, and [onSelectionEnd] when the finger is
- *   lifted, with the position to show a menu at.
+ * - A long press selects the link under it, or else the word, and moving the finger out of it then
+ *   extends the selection by words. [onSelectionStart] is called when it selects, and
+ *   [onSelectionEnd] when the finger is lifted, with the position to show a menu at.
  * - While the display shows the scrollback, the host does not get taps as the mouse
  *   (docs/decisions/0085): they act as if it had not asked.
  */
@@ -76,7 +76,7 @@ internal fun Modifier.terminalGestures(
     /** A tap that the host got as a click. */
     onReportedTap: () -> Unit,
     /** The clickable link at a cell of the display [TerminalSnapshot], or null. */
-    linkAt: (TerminalSnapshot, Cell) -> TerminalLink?,
+    linkAt: (TerminalSnapshot, Cell) -> LinkHit?,
     /**
      * Called for a tap on a link, unless the host gets the tap as a click (a tap with Ctrl it never
      * gets); [onTap] or [onReportedTap] is called for the other taps.
@@ -103,7 +103,7 @@ internal fun Modifier.terminalGestures(
                     if (
                         link != null && (!reporting || currentEvent.keyboardModifiers.isCtrlPressed)
                     ) {
-                        onLinkTap(link)
+                        onLinkTap(link.link)
                     } else if (reporting) {
                         val (column, row) = cellAt(down.position, metrics, session)
                         session.sendMouse(
@@ -119,13 +119,15 @@ internal fun Modifier.terminalGestures(
                 }
                 Press.Moved -> {}
                 null -> {
-                    // A long press: select the word, then follow the finger by words until
-                    // it is lifted.
+                    // A long press: select the link or the word, then follow the finger by words
+                    // until it is lifted.
                     val snapshot = display.displaySnapshot()
                     val pressed = displayCell(down.position, metrics, snapshot)
-                    val word = TerminalSelection.word(snapshot, pressed)
-                    var selected: TerminalSelection? = word
-                    display.selection = word
+                    val origin =
+                        linkAt(snapshot, pressed)?.selection
+                            ?: TerminalSelection.word(snapshot, pressed)
+                    var selected: TerminalSelection? = origin
+                    display.selection = origin
                     onSelectionStart()
                     var position = down.position
                     // The loupe follows the finger until it is lifted (docs/decisions/0100).
@@ -152,12 +154,16 @@ internal fun Modifier.terminalGestures(
                             // over
                             // what the display shows now.
                             val now = display.displaySnapshot()
-                            if (now.generation != word.generation) {
+                            if (now.generation != origin.generation) {
                                 selected = null
                                 continue
                             }
                             val cell = displayCell(position, metrics, now)
-                            selected = word.extendedTo(now, cell)
+                            // A word under the finger may go on beyond the link, as with the
+                            // period after a URL: only a finger that left the link takes it in.
+                            selected =
+                                if (now.position(cell) in origin) origin
+                                else origin.extendedTo(now, cell)
                             display.selection = selected
                             display.showLoupe(cell, position.x, now.columns, metrics)
                         }

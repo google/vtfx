@@ -226,6 +226,8 @@ private const val HEX_DIGITS = "0123456789ABCDEF"
  * @property url The URL that [pattern] made of [text].
  * @property pattern The pattern that matched.
  * @property spans The cells of the link on the display, a run on each row it spans, from the top.
+ * @property extent All the cells of the link, those of [spans] and those of the rows beyond the
+ *   display: rows above it count down from -1, and rows below it go on from its number of rows.
  * @suppress
  */
 @InternalVtfxApi
@@ -234,6 +236,7 @@ public class FoundLink(
     public val url: String,
     public val pattern: LinkPattern,
     public val spans: List<CellSpan>,
+    public val extent: List<CellSpan>,
 ) {
     /** Whether the link covers the cell at [column], [row]. */
     public fun contains(column: Int, row: Int): Boolean = spans.any {
@@ -295,13 +298,21 @@ public class LinkFinder(private val patterns: List<LinkPattern>) {
 
     private class TextMatch(val start: Int, val end: Int, val url: String, val pattern: LinkPattern)
 
-    /** The links of each [Rows] in the last call, with rows counted from the first of them. */
-    private var previous = HashMap<Rows, List<FoundLink>>()
+    /** A link of [Rows], with the rows of [spans] counted from the first of them. */
+    private class RowsLink(
+        val text: String,
+        val url: String,
+        val pattern: LinkPattern,
+        val spans: List<CellSpan>,
+    )
+
+    /** The links of each [Rows] in the last call. */
+    private var previous = HashMap<Rows, List<RowsLink>>()
 
     /** Returns the links on [snapshot], ordered by their first cell. */
     public fun find(snapshot: TerminalSnapshot): List<FoundLink> {
         val links = mutableListOf<FoundLink>()
-        val current = HashMap<Rows, List<FoundLink>>()
+        val current = HashMap<Rows, List<RowsLink>>()
         if (patterns.isNotEmpty()) {
             // The display, with the rows of the lines it cuts.
             val above = snapshot.linesAbove.size
@@ -318,15 +329,11 @@ public class LinkFinder(private val patterns: List<LinkPattern>) {
                     )
                 val found = current.getOrPut(rows) { previous[rows] ?: findInRows(rows) }
                 for (link in found) {
-                    val spans =
-                        link.spans.mapNotNull { span ->
-                            val displayRow = span.row + first - above
-                            if (displayRow in 0 until snapshot.rows)
-                                CellSpan(displayRow, span.start, span.end)
-                            else null
-                        }
+                    val extent =
+                        link.spans.map { CellSpan(it.row + first - above, it.start, it.end) }
+                    val spans = extent.filter { it.row in 0 until snapshot.rows }
                     if (spans.isNotEmpty())
-                        links += FoundLink(link.text, link.url, link.pattern, spans)
+                        links += FoundLink(link.text, link.url, link.pattern, spans, extent)
                 }
                 row++
             }
@@ -336,7 +343,7 @@ public class LinkFinder(private val patterns: List<LinkPattern>) {
     }
 
     /** Finds the links in [rows], with rows counted from the first. */
-    private fun findInRows(rows: Rows): List<FoundLink> {
+    private fun findInRows(rows: Rows): List<RowsLink> {
         val text = LineText(rows.lines, trimEnd = false)
         val string = text.text
         return match(string)
@@ -377,7 +384,7 @@ public class LinkFinder(private val patterns: List<LinkPattern>) {
      * Returns the link of [match], or null if it covers a hyperlink or a concealed cell (SGR 8),
      * whose text the display does not show: the URL would then differ from what the user sees.
      */
-    private fun toLink(lines: List<LineSnapshot>, text: LineText, match: TextMatch): FoundLink? {
+    private fun toLink(lines: List<LineSnapshot>, text: LineText, match: TextMatch): RowsLink? {
         val spans = text.spans(match.start, match.end)
         for (span in spans) {
             val line = lines[span.row]
@@ -389,7 +396,7 @@ public class LinkFinder(private val patterns: List<LinkPattern>) {
                 return null
             }
         }
-        return FoundLink(
+        return RowsLink(
             text.text.substring(match.start, match.end),
             match.url,
             match.pattern,

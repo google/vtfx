@@ -1155,6 +1155,51 @@ class TerminalMouseTest {
     }
 
     @Test
+    fun rightClickOnALinkSelectsItToCopy() {
+        show("see https://a.example/x. z")
+
+        mouse { rightClick(cell(10, 0)) }
+
+        val menu = toolbar.menus.single()
+        composeRule.runOnIdle { menu.onCopyRequested!!() }
+        assertEquals(listOf("https://a.example/x"), copied)
+    }
+
+    @Test
+    fun rightClickOnALinkKeepsTheSelectionOfOtherText() {
+        show("hello https://a.example/x")
+        mouse { doubleClick(cell(1, 0)) }
+
+        mouse { rightClick(cell(10, 0)) }
+
+        composeRule.runOnIdle { toolbar.menus.single().onCopyRequested!!() }
+        assertEquals(listOf("hello"), copied)
+    }
+
+    @Test
+    fun rightClickOnAnotherLinkSelectsThatLink() {
+        show("https://a.example\r\nhttps://b.example")
+        mouse { rightClick(cell(10, 0)) }
+
+        mouse { rightClick(cell(10, 1)) }
+
+        composeRule.runOnIdle { toolbar.menus.last().onCopyRequested!!() }
+        assertEquals(listOf("https://b.example"), copied)
+    }
+
+    @Test
+    fun rightClickOnALinkSelectsItForTheMenuOfTheApp() {
+        onContextClick = { contextClicks += it }
+        show("see https://a.example/x")
+
+        mouse { rightClick(cell(10, 0)) }
+
+        assertEquals(1, contextClicks.size)
+        assertTrue(display.copySelection())
+        assertEquals(listOf("https://a.example/x"), copied)
+    }
+
+    @Test
     fun rightClickCallsOnContextClickInsteadOfTheMenu() {
         onContextClick = { contextClicks += it }
         show("hello world")

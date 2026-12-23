@@ -139,11 +139,11 @@ import kotlinx.coroutines.flow.drop
  * keyboard and sends them itself.
  *
  * The terminal lets the user select text with touch and shows a menu for it. How touch selection
- * works may change in a minor version: a long press selects the word under it, a drag after it
- * going on by words, and shows a menu to copy, paste, and select all, and handles that move the
- * ends of the selection by cells; while the finger selects, the platform's loupe shows the text
- * under it. The app reads and changes the selection through [state], for its own Copy command or
- * shortcut, and searches the text through it, for its own search field.
+ * works may change in a minor version: a long press selects the link under it, or else the word, a
+ * drag after it going on by words, and shows a menu to copy, paste, and select all, and handles
+ * that move the ends of the selection by cells; while the finger selects, the platform's loupe
+ * shows the text under it. The app reads and changes the selection through [state], for its own
+ * Copy command or shortcut, and searches the text through it, for its own search field.
  *
  * With a mouse, the secondary button calls [onContextClick], or shows a menu. When the host asks
  * for mouse reports, it gets the buttons, the wheel, and the motion that it asked for. How the
@@ -805,21 +805,31 @@ private fun showMenu(
 /**
  * Returns the link at [cell] of [snapshot]: its OSC 8 hyperlink, else a match of [finder], or null.
  */
-private fun linkAt(snapshot: TerminalSnapshot, cell: Cell, finder: LinkFinder): TerminalLink? {
+private fun linkAt(snapshot: TerminalSnapshot, cell: Cell, finder: LinkFinder): LinkHit? {
     snapshot.line(cell.row).hyperlinkAt(cell.column)?.let {
-        return TerminalLink.Explicit(hyperlinkText(snapshot, cell, it), it)
+        return hyperlinkHit(snapshot, cell, it)
     }
     val found =
         finder.find(snapshot).firstOrNull { it.contains(cell.column, cell.row) } ?: return null
-    return TerminalLink.Matched(found.text, found.url, found.pattern)
+    // With the rows beyond the display, so that copying the selection copies the whole text.
+    val first = found.extent.first()
+    val last = found.extent.last()
+    return LinkHit(
+        TerminalLink.Matched(found.text, found.url, found.pattern),
+        linkSelection(snapshot, Cell(first.start, first.row), Cell(last.end - 1, last.row)),
+    )
 }
 
+/** The selection of a link from [first] to [last], whose rows may be beyond the display. */
+private fun linkSelection(snapshot: TerminalSnapshot, first: Cell, last: Cell): TerminalSelection =
+    TerminalSelection.onDisplay(snapshot, first, last, SelectionUnit.Word).copy(isLink = true)
+
 /**
- * Returns the text of the cells around [cell] of [snapshot] that have [link], in reading order,
- * across the rows that autowrap joins, within the display. The blank that autowrap leaves before a
- * wide character that did not fit, which has no link, does not end the link.
+ * Returns [link] at [cell] of [snapshot], with the text of the cells around [cell] that have it, in
+ * reading order, across the rows that autowrap joins, within the display. The blank that autowrap
+ * leaves before a wide character that did not fit, which has no link, does not end the link.
  */
-private fun hyperlinkText(snapshot: TerminalSnapshot, cell: Cell, link: Hyperlink): String {
+private fun hyperlinkHit(snapshot: TerminalSnapshot, cell: Cell, link: Hyperlink): LinkHit {
     fun hasLink(row: Int, column: Int) = snapshot.line(row).hyperlinkAt(column) == link
     // The last cell of the row's text, if autowrap joins the next row to it, else -1.
     fun wrapEnd(row: Int): Int {
@@ -843,8 +853,11 @@ private fun hyperlinkText(snapshot: TerminalSnapshot, cell: Cell, link: Hyperlin
             break
         }
     }
-    return buildString {
+    val first = Cell(column, row)
+    var last = first
+    val text = buildString {
         while (hasLink(row, column)) {
+            last = Cell(column, row)
             val line = snapshot.line(row)
             // The right half of a wide character adds nothing; a blank cell is a space.
             if (line.widthAt(column) > 0) append(line.visibleTextAt(column) ?: " ")
@@ -858,6 +871,7 @@ private fun hyperlinkText(snapshot: TerminalSnapshot, cell: Cell, link: Hyperlin
             }
         }
     }
+    return LinkHit(TerminalLink.Explicit(text, link), linkSelection(snapshot, first, last))
 }
 
 private const val CURSOR_BLINK_MILLIS = 500L

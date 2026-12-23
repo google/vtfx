@@ -81,6 +81,8 @@ internal enum class SelectionEnd {
  * @property isAll Whether Select all made it, from the oldest line to the last row of the screen,
  *   so that the empty lines at its end are not copied (docs/decisions/0085).
  * @property unit What [extendedTo] extends it by: the unit of the press that made it.
+ * @property isLink Whether a press on a link made it, of the link's text and nothing else. A
+ *   selection that extends or cuts it is not one.
  */
 internal data class TerminalSelection(
     val anchor: TextPosition,
@@ -88,12 +90,16 @@ internal data class TerminalSelection(
     val generation: Long,
     val isAll: Boolean = false,
     val unit: SelectionUnit = SelectionUnit.Cell,
+    val isLink: Boolean = false,
 ) {
     val start: TextPosition
         get() = minOf(anchor, focus)
 
     val end: TextPosition
         get() = maxOf(anchor, focus)
+
+    /** Whether the selection covers [position]. */
+    operator fun contains(position: TextPosition): Boolean = position in start..end
 
     /**
      * Returns the selected text of [lines], the first of them being line [firstLine], which must

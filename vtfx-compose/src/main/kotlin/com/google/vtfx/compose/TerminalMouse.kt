@@ -62,7 +62,8 @@ import kotlin.math.pow
  *   click with Shift extends the selection by the unit that made it. A click without a drag is a
  *   tap: [onClick]. A click with Ctrl on a link calls [onLinkClick] instead, and a drag from it
  *   does nothing, whether or not the host asks for mouse reports.
- * - The secondary button calls [onContextClick].
+ * - The secondary button selects the link under it, unless the user selected other text, and calls
+ *   [onContextClick].
  * - The wheel scrolls as a swipe does, in steps of [WHEEL_LINES] lines a notch.
  *
  * A two-finger swipe on a touchpad, which Compose gives as a pan of the mouse, scrolls as a swipe
@@ -82,7 +83,7 @@ internal fun Modifier.terminalMouse(
      */
     onReportedClick: () -> Unit,
     /** The clickable link at a cell of the display [TerminalSnapshot], or null. */
-    linkAt: (TerminalSnapshot, Cell) -> TerminalLink?,
+    linkAt: (TerminalSnapshot, Cell) -> LinkHit?,
     /** A click with Ctrl on a link. */
     onLinkClick: (TerminalLink) -> Unit,
     /**
@@ -187,7 +188,7 @@ private class MouseHandler(
     private val viewConfiguration: ViewConfiguration,
     private val onClick: () -> Unit,
     private val onReportedClick: () -> Unit,
-    private val linkAt: (TerminalSnapshot, Cell) -> TerminalLink?,
+    private val linkAt: (TerminalSnapshot, Cell) -> LinkHit?,
     private val onLinkClick: (TerminalLink) -> Unit,
     private val onContextClick: (Offset) -> Unit,
     private val onPointerIcon: (PointerIcon) -> Unit,
@@ -356,7 +357,10 @@ private class MouseHandler(
         }
         when (button) {
             Button.Primary -> select(change, modifiers)
-            Button.Secondary -> onContextClick(change.position)
+            Button.Secondary -> {
+                selectLink(change)
+                onContextClick(change.position)
+            }
             // Android has no primary selection to paste, as X has.
             Button.Tertiary -> {}
         }
@@ -373,8 +377,21 @@ private class MouseHandler(
         if (!modifiers.isCtrlPressed) return null
         val snapshot = display.displaySnapshot()
         val cell = displayCell(grid(change.position), metrics, snapshot)
-        val link = linkAt(snapshot, cell) ?: return null
-        return LinkPress(link, cell)
+        val hit = linkAt(snapshot, cell) ?: return null
+        return LinkPress(hit.link, cell)
+    }
+
+    /**
+     * Selects the link under [change], for the menu of a right click, as a long press does. A
+     * selection that the user made stays, for the menu to copy; the selection of a link that
+     * another right click made gives way.
+     */
+    private fun selectLink(change: PointerInputChange) {
+        val snapshot = display.displaySnapshot()
+        val hit = linkAt(snapshot, displayCell(grid(change.position), metrics, snapshot)) ?: return
+        // Not one made before the lines were numbered again, which the display is about to drop.
+        val current = display.selection?.takeIf { it.generation == snapshot.generation }
+        if (current == null || current.isLink) display.selection = hit.selection
     }
 
     private fun select(change: PointerInputChange, modifiers: PointerKeyboardModifiers) {

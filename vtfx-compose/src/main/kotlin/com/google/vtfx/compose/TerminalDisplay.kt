@@ -703,8 +703,8 @@ internal class TerminalDisplay(val session: TerminalSession) : SessionObserver {
         val kept =
             if (start.line >= read.oldestLine) selected
             else if (selected.anchor == start)
-                selected.copy(anchor = TextPosition(0, read.oldestLine))
-            else selected.copy(focus = TextPosition(0, read.oldestLine))
+                selected.copy(anchor = TextPosition(0, read.oldestLine), isLink = false)
+            else selected.copy(focus = TextPosition(0, read.oldestLine), isLink = false)
         if (kept != selected) selectionState = kept
         watch(kept, read)
     }

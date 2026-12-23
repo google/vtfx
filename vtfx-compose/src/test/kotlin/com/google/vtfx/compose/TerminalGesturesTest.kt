@@ -238,6 +238,105 @@ class TerminalGesturesTest {
         assertEquals("", sent.toString())
     }
 
+    /** The middle of the cell at [column] and [row] of the display, 0-based. */
+    private fun cell(column: Int, row: Int): Offset {
+        val size = composeRule.onRoot().fetchSemanticsNode().size
+        val snapshot = session.snapshot()
+        return Offset(
+            (column + 0.5f) * size.width / snapshot.columns,
+            (row + 0.5f) * size.height / snapshot.rows,
+        )
+    }
+
+    private fun longPress(position: Offset) {
+        composeRule.onRoot().performTouchInput { longClick(position) }
+        composeRule.waitForIdle()
+    }
+
+    @Test
+    fun aLongPressOnAUrlSelectsTheUrlAlone() {
+        // As a word, it would take in "url=" and the period, and stop at the comma.
+        show("url=https://a.example/x,y. z")
+
+        longPress(cell(10, 0))
+
+        assertTrue(display.copySelection())
+        assertEquals(listOf("https://a.example/x,y"), copied)
+    }
+
+    @Test
+    fun aLongPressOnAWrappedUrlSelectsAllOfIt() {
+        show("")
+        val url = "https://a.example/" + "x".repeat(session.snapshot().columns)
+        session.feed("go $url end".toByteArray())
+        composeRule.waitForIdle()
+
+        longPress(cell(1, 1))
+
+        assertTrue(display.copySelection())
+        assertEquals(listOf(url), copied)
+    }
+
+    @Test
+    fun aLongPressOnAUrlCutByTheDisplaySelectsAllOfIt() {
+        show("")
+        val snapshot = session.snapshot()
+        val url = "https://a.example/" + "x".repeat(snapshot.columns)
+        // The first row of the URL scrolls into the scrollback.
+        session.feed((url + "\r\n".repeat(snapshot.rows - 1)).toByteArray())
+        composeRule.waitForIdle()
+
+        longPress(cell(1, 0))
+
+        assertTrue(display.copySelection())
+        assertEquals(listOf(url), copied)
+    }
+
+    @Test
+    fun aLongPressOnAHyperlinkSelectsItsText() {
+        show("a \u001b]8;;https://example.com/a\u001b\\the link\u001b]8;;\u001b\\ b")
+
+        longPress(cell(3, 0))
+
+        assertTrue(display.copySelection())
+        assertEquals(listOf("the link"), copied)
+    }
+
+    @Test
+    fun aLongPressOnAUrlSelectsTheWordWithoutOnLinkClick() {
+        // Without the callback there are no links.
+        onLinkClick = null
+        show("https://a.example/x. z")
+
+        longPress(cell(10, 0))
+
+        assertTrue(display.copySelection())
+        assertEquals(listOf("https://a.example/x."), copied)
+    }
+
+    @Test
+    fun aFingerThatMovesWithinALinkKeepsTheLinkSelected() {
+        // Extended by words, the selection would take in the period at the smallest move.
+        show("https://a.example/x. z")
+        pressAndHold(cell(10, 0))
+
+        moveAndLift(cell(12, 0))
+
+        assertTrue(display.copySelection())
+        assertEquals(listOf("https://a.example/x"), copied)
+    }
+
+    @Test
+    fun aFingerThatLeavesALinkExtendsTheSelectionByWords() {
+        show("see https://a.example/x now")
+        pressAndHold(cell(10, 0))
+
+        moveAndLift(cell(1, 0))
+
+        assertTrue(display.copySelection())
+        assertEquals(listOf("see https://a.example/x"), copied)
+    }
+
     @Test
     fun aLongPressThatSelectsGivesOneLongPressHapticFeedback() {
         show("hello big world")

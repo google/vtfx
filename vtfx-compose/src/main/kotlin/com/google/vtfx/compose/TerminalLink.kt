@@ -117,3 +117,11 @@ internal constructor(
 
     override fun toString(): String = "TerminalLinkClick(link=$link)"
 }
+
+/**
+ * A link at a cell of the display.
+ *
+ * @property selection The selection of the link's text, which a press on the link makes, by words,
+ *   so that moving the finger on extends it as a selection of a word (docs/decisions/0085).
+ */
+internal class LinkHit(val link: TerminalLink, val selection: TerminalSelection)
