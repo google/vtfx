@@ -321,11 +321,13 @@ public class TerminalSession(
      * [id][ProgramStatus.id], in the order in which the ids appeared; empty unless the session
      * accepts program statuses. Untrusted, as [ProgramStatus] says.
      *
-     * A status stays until the program reports another one for its id or clears it, or the host
-     * resets the terminal. Working and blocked ones also end when a shell prompt starts, if the
-     * shell marks its prompts (OSC 133). The session does not know when the connection to the host
-     * ends, nor what the user has seen: the app stops showing working and blocked statuses once the
-     * connection has ended, and finished and failed ones once the user has seen them.
+     * A status stays until a program reports another one for its id or clears it or an ancestor of
+     * it, or the host fully resets the terminal (RIS). The session keeps statuses up to a limit;
+     * past it, a new one replaces the one that was reported least recently. Working and blocked
+     * ones also end when a shell prompt starts, if the shell marks its prompts (OSC 133). The
+     * session does not know when the connection to the host ends, nor what the user has seen: the
+     * app stops showing working and blocked statuses once the connection has ended, and finished
+     * and failed ones once the user has seen them.
      *
      * [TerminalSessionListener.onProgramStatusesChanged] reports the changes.
      */

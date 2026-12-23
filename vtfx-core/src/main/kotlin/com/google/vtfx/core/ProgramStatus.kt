@@ -43,14 +43,14 @@ internal constructor(
      */
     public val app: String?,
     /**
-     * A label for this status, or null. At most 192 bytes in UTF-8, without control, line
-     * separator, bidirectional formatting, and other invisible characters, except the joiners and
-     * the variation selectors that emoji and some scripts need.
+     * A label for this status, or null. Up to the length that the protocol allows, without control,
+     * line separator, bidirectional formatting, and other invisible characters, except the joiners
+     * and the variation selectors that emoji and some scripts need.
      */
     public val title: String?,
     /**
-     * One line about what the program is doing, waits for, or finished, or null. At most 2048 bytes
-     * in UTF-8, without the characters that [title] does not have.
+     * One line about what the program is doing, waits for, or finished, or null. Up to the length
+     * that the protocol allows, without the characters that [title] does not have.
      */
     public val message: String?,
     /**
