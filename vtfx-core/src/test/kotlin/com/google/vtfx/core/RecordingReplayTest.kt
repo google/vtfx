@@ -60,6 +60,7 @@ class RecordingReplayTest {
                 rows,
                 colors = TerminalColorScheme.Dark,
                 cursorStyle = CursorStyle.Default,
+                acceptsProgramStatuses = false,
             )
         terminal.write(recording.readBytes())
         val snapshot = terminal.snapshot()

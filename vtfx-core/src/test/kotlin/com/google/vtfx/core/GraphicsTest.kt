@@ -150,6 +150,7 @@ class GraphicsTest {
                     24,
                     colors = TerminalColorScheme.Dark,
                     cursorStyle = CursorStyle.Default,
+                    acceptsProgramStatuses = false,
                 ) {
                     events += it
                 }
@@ -950,6 +951,7 @@ class GraphicsTest {
                     ambiguousWidth = AmbiguousWidth.Wide,
                     colors = TerminalColorScheme.Dark,
                     cursorStyle = CursorStyle.Default,
+                    acceptsProgramStatuses = false,
                 )
             terminal.write("\u001b[38;5;42m" + cell(0, 0) + cell(0, 1) + "x")
             val line = terminal.snapshot().line(0)
@@ -1159,6 +1161,7 @@ interface GraphicsEvents {
                 limits,
                 colors = TerminalColorScheme.Dark,
                 cursorStyle = CursorStyle.Default,
+                acceptsProgramStatuses = false,
             ) {
                 events += it
             }

@@ -749,6 +749,7 @@ class ScrollbackTest {
                 limits = TerminalLimits(scrollbackLines = 1),
                 colors = TerminalColorScheme.Dark,
                 cursorStyle = CursorStyle.Default,
+                acceptsProgramStatuses = false,
             )
         // Transmit 1x1 RGB image with id=1 and place a 4-row placement on row 0.
         terminal.write("\u001b_Ga=t,i=1,f=24,s=1,v=1,q=2;AAAA\u001b\\")

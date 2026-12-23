@@ -37,6 +37,7 @@ class TerminalTest {
             limits,
             colors = TerminalColorScheme.Dark,
             cursorStyle = CursorStyle.Default,
+            acceptsProgramStatuses = false,
         ) {
             events += it
         }
@@ -1379,7 +1380,13 @@ class TerminalTest {
     fun listenerMustNotCallBack() {
         lateinit var t: Terminal
         t =
-            Terminal(5, 1, colors = TerminalColorScheme.Dark, cursorStyle = CursorStyle.Default) {
+            Terminal(
+                5,
+                1,
+                colors = TerminalColorScheme.Dark,
+                cursorStyle = CursorStyle.Default,
+                acceptsProgramStatuses = false,
+            ) {
                 t.write(byteArrayOf())
             }
         assertFailsWith<IllegalStateException> { t.write(byteArrayOf(7)) }
@@ -1388,7 +1395,13 @@ class TerminalTest {
     @Test
     fun rejectsInvalidSizes() {
         assertFailsWith<IllegalArgumentException> {
-            Terminal(0, 1, colors = TerminalColorScheme.Dark, cursorStyle = CursorStyle.Default)
+            Terminal(
+                0,
+                1,
+                colors = TerminalColorScheme.Dark,
+                cursorStyle = CursorStyle.Default,
+                acceptsProgramStatuses = false,
+            )
         }
         assertFailsWith<IllegalArgumentException> {
             Terminal(
@@ -1396,6 +1409,7 @@ class TerminalTest {
                 TerminalLimits.MAX_DIMENSION + 1,
                 colors = TerminalColorScheme.Dark,
                 cursorStyle = CursorStyle.Default,
+                acceptsProgramStatuses = false,
             )
         }
     }

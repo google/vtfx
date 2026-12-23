@@ -159,6 +159,59 @@ public final class com/google/vtfx/core/LinkPattern$Companion {
 	public final fun getUrls ()Lcom/google/vtfx/core/LinkPattern;
 }
 
+public final class com/google/vtfx/core/ProgramStatus {
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getApp ()Ljava/lang/String;
+	public final fun getId ()Ljava/lang/String;
+	public final fun getKind-vkYuAHI ()Ljava/lang/String;
+	public final fun getMessage ()Ljava/lang/String;
+	public final fun getRevision ()J
+	public final fun getState-xdE7dZA ()Ljava/lang/String;
+	public final fun getTitle ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/google/vtfx/core/ProgramStatus$Kind {
+	public static final field Companion Lcom/google/vtfx/core/ProgramStatus$Kind$Companion;
+	public static final synthetic fun box-impl (Ljava/lang/String;)Lcom/google/vtfx/core/ProgramStatus$Kind;
+	public fun equals (Ljava/lang/Object;)Z
+	public static fun equals-impl (Ljava/lang/String;Ljava/lang/Object;)Z
+	public static final fun equals-impl0 (Ljava/lang/String;Ljava/lang/String;)Z
+	public fun hashCode ()I
+	public static fun hashCode-impl (Ljava/lang/String;)I
+	public fun toString ()Ljava/lang/String;
+	public static fun toString-impl (Ljava/lang/String;)Ljava/lang/String;
+	public final synthetic fun unbox-impl ()Ljava/lang/String;
+}
+
+public final class com/google/vtfx/core/ProgramStatus$Kind$Companion {
+	public final fun getAuth-W7MqfC8 ()Ljava/lang/String;
+	public final fun getPermission-W7MqfC8 ()Ljava/lang/String;
+	public final fun getQuestion-W7MqfC8 ()Ljava/lang/String;
+}
+
+public final class com/google/vtfx/core/ProgramStatus$State {
+	public static final field Companion Lcom/google/vtfx/core/ProgramStatus$State$Companion;
+	public static final synthetic fun box-impl (Ljava/lang/String;)Lcom/google/vtfx/core/ProgramStatus$State;
+	public fun equals (Ljava/lang/Object;)Z
+	public static fun equals-impl (Ljava/lang/String;Ljava/lang/Object;)Z
+	public static final fun equals-impl0 (Ljava/lang/String;Ljava/lang/String;)Z
+	public fun hashCode ()I
+	public static fun hashCode-impl (Ljava/lang/String;)I
+	public fun toString ()Ljava/lang/String;
+	public static fun toString-impl (Ljava/lang/String;)Ljava/lang/String;
+	public final synthetic fun unbox-impl ()Ljava/lang/String;
+}
+
+public final class com/google/vtfx/core/ProgramStatus$State$Companion {
+	public final fun getBlocked-xdE7dZA ()Ljava/lang/String;
+	public final fun getDone-xdE7dZA ()Ljava/lang/String;
+	public final fun getError-xdE7dZA ()Ljava/lang/String;
+	public final fun getIdle-xdE7dZA ()Ljava/lang/String;
+	public final fun getWorking-xdE7dZA ()Ljava/lang/String;
+}
+
 public final class com/google/vtfx/core/TerminalColor {
 	public static final field Companion Lcom/google/vtfx/core/TerminalColor$Companion;
 	public static final synthetic fun box-impl (I)Lcom/google/vtfx/core/TerminalColor;

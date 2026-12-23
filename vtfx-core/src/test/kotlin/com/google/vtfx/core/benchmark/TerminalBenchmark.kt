@@ -78,7 +78,13 @@ object TerminalBenchmark {
     /** The scrollback's memory, by estimate, after the workload filled it (default limits). */
     private fun scrollbackMebibytes(data: ByteArray): Double {
         val terminal =
-            Terminal(120, 40, colors = TerminalColorScheme.Dark, cursorStyle = CursorStyle.Default)
+            Terminal(
+                120,
+                40,
+                colors = TerminalColorScheme.Dark,
+                cursorStyle = CursorStyle.Default,
+                acceptsProgramStatuses = false,
+            )
         while (terminal.scrollbackSize < com.google.vtfx.core.TerminalLimits().scrollbackLines) {
             val before = terminal.scrollbackSize
             terminal.write(data)
@@ -101,7 +107,13 @@ object TerminalBenchmark {
     /** Writes the workload repeatedly for [seconds] and returns MB/s. */
     private fun run(workload: Workload, seconds: Double): Double {
         val terminal =
-            Terminal(120, 40, colors = TerminalColorScheme.Dark, cursorStyle = CursorStyle.Default)
+            Terminal(
+                120,
+                40,
+                colors = TerminalColorScheme.Dark,
+                cursorStyle = CursorStyle.Default,
+                acceptsProgramStatuses = false,
+            )
         val deadline = System.nanoTime() + (seconds * 1e9).toLong()
         val start = System.nanoTime()
         var bytes = 0L

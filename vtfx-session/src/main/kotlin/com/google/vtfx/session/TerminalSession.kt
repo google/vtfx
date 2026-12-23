@@ -205,7 +205,17 @@ public class TerminalSession(
     // the user's copy and paste (docs/decisions/0083).
     private val gate = TerminalGate(writer, policy, clipboard, urlOpener)
     private val terminal =
-        Terminal(columns, rows, limits, ambiguousWidth, colors, cursorStyle) { onTerminalEvent(it) }
+        Terminal(
+            columns,
+            rows,
+            limits,
+            ambiguousWidth,
+            colors,
+            cursorStyle,
+            acceptsProgramStatuses = false,
+        ) {
+            onTerminalEvent(it)
+        }
 
     /** Tell [listener] the latest values. Each value is recorded with [lock] held, in order. */
     private val sizeNotifier =

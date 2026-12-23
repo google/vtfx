@@ -134,6 +134,45 @@ public companion object com.google.vtfx.core.LinkPattern.Companion {
     public final val Urls: com.google.vtfx.core.LinkPattern
 }
 
+public final class com.google.vtfx.core.ProgramStatus {
+    public final val app: kotlin.String?
+    public final val id: kotlin.String
+    public final val kind: com.google.vtfx.core.ProgramStatus.Kind?
+    public final val message: kotlin.String?
+    public final val revision: kotlin.Long
+    public final val state: com.google.vtfx.core.ProgramStatus.State
+    public final val title: kotlin.String?
+    public open fun hashCode(): kotlin.Int
+    public open fun toString(): kotlin.String
+    public open operator fun equals(other: kotlin.Any?): kotlin.Boolean
+}
+
+public final value class com.google.vtfx.core.ProgramStatus.Kind {
+    public open fun hashCode(): kotlin.Int
+    public open fun toString(): kotlin.String
+    public open operator fun equals(other: kotlin.Any?): kotlin.Boolean
+}
+
+public companion object com.google.vtfx.core.ProgramStatus.Kind.Companion {
+    public final val Auth: com.google.vtfx.core.ProgramStatus.Kind
+    public final val Permission: com.google.vtfx.core.ProgramStatus.Kind
+    public final val Question: com.google.vtfx.core.ProgramStatus.Kind
+}
+
+public final value class com.google.vtfx.core.ProgramStatus.State {
+    public open fun hashCode(): kotlin.Int
+    public open fun toString(): kotlin.String
+    public open operator fun equals(other: kotlin.Any?): kotlin.Boolean
+}
+
+public companion object com.google.vtfx.core.ProgramStatus.State.Companion {
+    public final val Blocked: com.google.vtfx.core.ProgramStatus.State
+    public final val Done: com.google.vtfx.core.ProgramStatus.State
+    public final val Error: com.google.vtfx.core.ProgramStatus.State
+    public final val Idle: com.google.vtfx.core.ProgramStatus.State
+    public final val Working: com.google.vtfx.core.ProgramStatus.State
+}
+
 public final value class com.google.vtfx.core.TerminalColor {
     public final val index: kotlin.Int
     public final val isDefault: kotlin.Boolean

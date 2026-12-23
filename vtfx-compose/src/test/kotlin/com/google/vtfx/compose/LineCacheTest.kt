@@ -40,7 +40,13 @@ class LineCacheTest {
     private val cache =
         LineCache(CellMetrics(width = 10f, height = 20f, baseline = 15f), Density(1f))
     private val prompt =
-        Terminal(10, 1, colors = TerminalColorScheme.Dark, cursorStyle = CursorStyle.Default)
+        Terminal(
+                10,
+                1,
+                colors = TerminalColorScheme.Dark,
+                cursorStyle = CursorStyle.Default,
+                acceptsProgramStatuses = false,
+            )
             .apply { write("$ ".toByteArray()) }
             .snapshot()
             .line(0)
@@ -83,7 +89,13 @@ class LineCacheTest {
     @Test
     fun linesAreRecordedAgainWhenTheHostChangesItsColors() {
         val hostBackground =
-            Terminal(1, 1, colors = TerminalColorScheme.Dark, cursorStyle = CursorStyle.Default)
+            Terminal(
+                    1,
+                    1,
+                    colors = TerminalColorScheme.Dark,
+                    cursorStyle = CursorStyle.Default,
+                    acceptsProgramStatuses = false,
+                )
                 .apply { write("\u001b]11;#102030\u0007".toByteArray()) }
                 .hostColors
         startFrame()

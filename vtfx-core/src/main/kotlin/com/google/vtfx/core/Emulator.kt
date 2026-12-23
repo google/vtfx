@@ -38,6 +38,7 @@ internal class Emulator(
     private val ambiguousWidth: AmbiguousWidth,
     defaultColors: TerminalColorScheme,
     defaultCursorStyle: CursorStyle,
+    acceptsProgramStatuses: Boolean,
     private val listener: TerminalEventListener,
 ) : ParserHandler {
     var columns: Int = columns
@@ -139,6 +140,13 @@ internal class Emulator(
     /** The window title that the host set last (OSC 0 and 2). Untrusted text. */
     private var title = ""
     private val savedTitles = TitleStack(MAX_SAVED_TITLES)
+
+    /** The statuses that programs reported (OSC 7501), or null if they are not accepted. */
+    private val programStatusTable = if (acceptsProgramStatuses) ProgramStatusTable() else null
+
+    /** The statuses that programs reported: the same list until they change. */
+    val programStatuses: List<ProgramStatus>
+        get() = programStatusTable?.statuses.orEmpty()
 
     /** Images of the kitty graphics protocol (docs/decisions/0080), one layer per screen. */
     val graphics = Graphics(limits.maxImageBytes.toLong()) { reply(it) }
@@ -1350,7 +1358,23 @@ internal class Emulator(
             "110" -> resetColor(ColorTarget.Foreground)
             "111" -> resetColor(ColorTarget.Background)
             "112" -> resetColor(ColorTarget.Cursor)
+            "133" -> shellIntegration(data.substring(separator + 1))
+            "7501" -> programStatus(data.substring(separator + 1))
         }
+    }
+
+    /**
+     * OSC 133: only `A`, the start of a shell prompt, matters here, which ends what programs were
+     * doing (OSC 7501). It may have options after a `;`.
+     */
+    private fun shellIntegration(arguments: String) {
+        if (arguments.substringBefore(';') == "A") programStatusTable?.promptStarted()
+    }
+
+    /** OSC 7501: the Program Status Protocol (docs/decisions/0116). */
+    private fun programStatus(arguments: String) {
+        val table = programStatusTable ?: return
+        ProgramStatusReport.parse(arguments)?.let { table.handle(it) }
     }
 
     /**
@@ -1547,7 +1571,8 @@ internal class Emulator(
      * RIS. The scrollback, the window title, and the saved titles are kept, as in xterm. The images
      * on the screen go, as the protocol says, and those of the alternate screen. DECSTR empties the
      * stacks of the keyboard flags, as in kitty, and resets the indexed colors, as in xterm; the
-     * dynamic colors that OSC 10, 11, and 12 set stay, as in xterm.
+     * dynamic colors that OSC 10, 11, and 12 set stay, as in xterm. The statuses of programs go, as
+     * their protocol says.
      */
     fun reset() {
         // The line the cursor was on is gone, even if the cursor stays on its row.
@@ -1569,6 +1594,7 @@ internal class Emulator(
         tabStops = defaultTabStops(columns)
         lastPrinted = -1
         activeLink = 0
+        programStatusTable?.clear()
         moveTo(0, 0)
     }
 

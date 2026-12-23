@@ -40,6 +40,7 @@ class SearchTest {
                 limits,
                 colors = TerminalColorScheme.Dark,
                 cursorStyle = CursorStyle.Default,
+                acceptsProgramStatuses = false,
             )
             .also { it.write(output) }
 

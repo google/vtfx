@@ -91,7 +91,13 @@ object GateFuzzer {
         // Like TerminalSession, hands the gate the events of each write together.
         val events = mutableListOf<TerminalEvent>()
         val terminal =
-            Terminal(columns, rows, colors = colors, cursorStyle = CursorStyle.Default) {
+            Terminal(
+                columns,
+                rows,
+                colors = colors,
+                cursorStyle = CursorStyle.Default,
+                acceptsProgramStatuses = true,
+            ) {
                 events += it
             }
         if (cellWidth != 0 && cellHeight != 0) terminal.setCellSize(cellWidth, cellHeight)

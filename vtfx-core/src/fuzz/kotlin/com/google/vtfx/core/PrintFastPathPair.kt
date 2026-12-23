@@ -43,6 +43,7 @@ internal class PrintFastPathPair(
             ambiguousWidth,
             TerminalColorScheme.Dark,
             CursorStyle.Default,
+            acceptsProgramStatuses = true,
         ) {}
     val reference: Emulator =
         Emulator(
@@ -52,6 +53,7 @@ internal class PrintFastPathPair(
             ambiguousWidth,
             TerminalColorScheme.Dark,
             CursorStyle.Default,
+            acceptsProgramStatuses = true,
         ) {}
     private val fastParser = Parser(fast, limits.maxStringLength)
     private val referenceParser = Parser(CharacterByCharacter(reference), limits.maxStringLength)

@@ -52,6 +52,7 @@ class ResourceExhaustionTest {
                 TerminalLimits(scrollbackLines = SCROLLBACK_LINES),
                 colors = TerminalColorScheme.Dark,
                 cursorStyle = CursorStyle.Default,
+                acceptsProgramStatuses = true,
             )
         val input = buildString {
             var i = 0
@@ -85,6 +86,7 @@ class ResourceExhaustionTest {
             terminal.imageBytes <= TerminalLimits().maxImageBytes,
             "images ${terminal.imageBytes} bytes",
         )
+        assertTrue(terminal.programStatuses.size <= 256)
         assertTrue(terminal.graphicsLayer.placementCount <= 1024)
         assertTrue(terminal.graphicsLayer.imageCount <= 1024)
         val snapshot = terminal.snapshot()
@@ -108,6 +110,7 @@ class ResourceExhaustionTest {
                 32,
                 colors = TerminalColorScheme.Dark,
                 cursorStyle = CursorStyle.Default,
+                acceptsProgramStatuses = false,
             )
         val input = "\u001b[4hx" + "\u001b[65535b".repeat(4096)
         val cpuNanos =
@@ -169,6 +172,7 @@ class ResourceExhaustionTest {
                 Case("long string") { "\u001b]0;" + "a".repeat(1 shl 18) },
                 Case("unterminated device control string") { "\u001bP1\$q" + "a".repeat(1 shl 16) },
                 Case("combining characters") { "e" + "\u0301".repeat(1000) },
+                Case("program statuses") { "\u001b]7501;state=done:id=$it\u0007" },
                 Case("long lines") { "x".repeat(10_000) },
                 Case("wide characters at the margin") { "\u001b[80Gあ" },
                 Case("hyperlinks per cell") { "\u001b]8;;https://example.com/$it\u0007x" },

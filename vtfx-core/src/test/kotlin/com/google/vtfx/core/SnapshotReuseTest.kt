@@ -40,6 +40,7 @@ class SnapshotReuseTest {
                 rows,
                 colors = TerminalColorScheme.Dark,
                 cursorStyle = CursorStyle.Default,
+                acceptsProgramStatuses = false,
             )
             .apply {
                 for (row in 0 until rows) {
@@ -148,7 +149,14 @@ class SnapshotReuseTest {
 
     @Test
     fun autowrapFlagChangeReplacesWrappedRow() {
-        val t = Terminal(4, 3, colors = TerminalColorScheme.Dark, cursorStyle = CursorStyle.Default)
+        val t =
+            Terminal(
+                4,
+                3,
+                colors = TerminalColorScheme.Dark,
+                cursorStyle = CursorStyle.Default,
+                acceptsProgramStatuses = false,
+            )
         t.write("abcd")
         val beforeWrap = t.snapshot()
         assertFalse(beforeWrap.line(0).isWrapped)
@@ -436,7 +444,14 @@ class SnapshotReuseTest {
 
     @Test
     fun resizeAndReflowReplaceLinesAndReuseAfterward() {
-        val t = Terminal(8, 3, colors = TerminalColorScheme.Dark, cursorStyle = CursorStyle.Default)
+        val t =
+            Terminal(
+                8,
+                3,
+                colors = TerminalColorScheme.Dark,
+                cursorStyle = CursorStyle.Default,
+                acceptsProgramStatuses = false,
+            )
         t.write("abcdefgh\r\nrow1")
         val before = t.snapshot()
 
@@ -487,13 +502,31 @@ class SnapshotReuseTest {
     @Test
     fun contentEqualsAndContentHashCodeMatchForReusedAndFreshSnapshots() {
         val t1 =
-            Terminal(8, 2, colors = TerminalColorScheme.Dark, cursorStyle = CursorStyle.Default)
+            Terminal(
+                    8,
+                    2,
+                    colors = TerminalColorScheme.Dark,
+                    cursorStyle = CursorStyle.Default,
+                    acceptsProgramStatuses = false,
+                )
                 .apply { write("\u001b[32mhello\u001b[0m") }
         val t2 =
-            Terminal(8, 2, colors = TerminalColorScheme.Dark, cursorStyle = CursorStyle.Default)
+            Terminal(
+                    8,
+                    2,
+                    colors = TerminalColorScheme.Dark,
+                    cursorStyle = CursorStyle.Default,
+                    acceptsProgramStatuses = false,
+                )
                 .apply { write("\u001b[32mhello\u001b[0m") }
         val t3 =
-            Terminal(8, 2, colors = TerminalColorScheme.Dark, cursorStyle = CursorStyle.Default)
+            Terminal(
+                    8,
+                    2,
+                    colors = TerminalColorScheme.Dark,
+                    cursorStyle = CursorStyle.Default,
+                    acceptsProgramStatuses = false,
+                )
                 .apply { write("\u001b[31mhello\u001b[0m") }
 
         val s1a = t1.snapshot().line(0)
@@ -519,6 +552,7 @@ class SnapshotReuseTest {
                 TerminalLimits(scrollbackLines = 8),
                 colors = TerminalColorScheme.Dark,
                 cursorStyle = CursorStyle.Default,
+                acceptsProgramStatuses = false,
             )
         val history = ArrayList<(Terminal) -> Unit>()
 
@@ -588,6 +622,7 @@ class SnapshotReuseTest {
                         TerminalLimits(scrollbackLines = 8),
                         colors = TerminalColorScheme.Dark,
                         cursorStyle = CursorStyle.Default,
+                        acceptsProgramStatuses = false,
                     )
                 for (past in history) past(fresh)
                 assertSnapshotsEqual(fresh.snapshot(), liveSnap, step)

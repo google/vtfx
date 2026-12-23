@@ -205,7 +205,13 @@ class PrintUtf8Test {
     @Test
     fun printUtf8_c1Controls_doNotInvalidateCachedLineSnapshot() {
         val terminal =
-            Terminal(8, 2, colors = TerminalColorScheme.Dark, cursorStyle = CursorStyle.Default)
+            Terminal(
+                8,
+                2,
+                colors = TerminalColorScheme.Dark,
+                cursorStyle = CursorStyle.Default,
+                acceptsProgramStatuses = false,
+            )
         terminal.write("あ".toByteArray(Charsets.UTF_8))
         val before = terminal.snapshot()
 
@@ -299,7 +305,13 @@ class PrintUtf8Test {
     @Test
     fun printUtf8_batchMutation_invalidatesCachedSnapshotOnlyOnChangedRow() {
         val terminal =
-            Terminal(6, 3, colors = TerminalColorScheme.Dark, cursorStyle = CursorStyle.Default)
+            Terminal(
+                6,
+                3,
+                colors = TerminalColorScheme.Dark,
+                cursorStyle = CursorStyle.Default,
+                acceptsProgramStatuses = false,
+            )
         terminal.write("row0\r\nrow1\r\nrow2".toByteArray(Charsets.UTF_8))
         val before = terminal.snapshot()
 
@@ -315,7 +327,13 @@ class PrintUtf8Test {
     @Test
     fun printUtf8_droppedWideCharWithAutowrapOff_keepsCachedSnapshot() {
         val terminal =
-            Terminal(6, 3, colors = TerminalColorScheme.Dark, cursorStyle = CursorStyle.Default)
+            Terminal(
+                6,
+                3,
+                colors = TerminalColorScheme.Dark,
+                cursorStyle = CursorStyle.Default,
+                acceptsProgramStatuses = false,
+            )
         terminal.write("row0\r\nrow1\r\nrow2\u001b[?7l\u001b[1;6H".toByteArray(Charsets.UTF_8))
         val beforeDrop = terminal.snapshot()
 

@@ -102,6 +102,7 @@ object DifferentialHost {
                 TerminalLimits(scrollbackLines = scrollback),
                 colors = TerminalColorScheme.Dark,
                 cursorStyle = CursorStyle.Default,
+                acceptsProgramStatuses = false,
             )
         for (op in ops) {
             when (op) {

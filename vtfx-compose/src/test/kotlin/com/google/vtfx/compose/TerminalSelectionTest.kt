@@ -34,6 +34,7 @@ class TerminalSelectionTest {
                 rows,
                 colors = TerminalColorScheme.Dark,
                 cursorStyle = CursorStyle.Default,
+                acceptsProgramStatuses = false,
             )
             .apply { write(output.toByteArray()) }
             .snapshot()

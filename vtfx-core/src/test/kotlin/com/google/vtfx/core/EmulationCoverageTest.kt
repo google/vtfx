@@ -571,6 +571,7 @@ class EmulationCoverageTest {
                     ambiguousWidth = AmbiguousWidth.Wide,
                     colors = TerminalColorScheme.Dark,
                     cursorStyle = CoreCursorStyle.Default,
+                    acceptsProgramStatuses = false,
                 )
             wide.write("○x")
             assertEquals(3, wide.cursor.column)
@@ -587,6 +588,7 @@ class EmulationCoverageTest {
                     ambiguousWidth = AmbiguousWidth.Wide,
                     colors = TerminalColorScheme.Dark,
                     cursorStyle = CoreCursorStyle.Default,
+                    acceptsProgramStatuses = false,
                 )
 
             wide.write("\uE0B0\uF015\uDB80\uDC01x")
@@ -1056,6 +1058,7 @@ interface EventRecorder {
             limits,
             colors = TerminalColorScheme.Dark,
             cursorStyle = CoreCursorStyle.Default,
+            acceptsProgramStatuses = false,
         ) {
             events += it
         }

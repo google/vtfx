@@ -35,7 +35,13 @@ class GraphicsRecordingTest {
 
     private fun replay(name: String): Terminal {
         val terminal =
-            Terminal(80, 24, colors = TerminalColorScheme.Dark, cursorStyle = CursorStyle.Default)
+            Terminal(
+                    80,
+                    24,
+                    colors = TerminalColorScheme.Dark,
+                    cursorStyle = CursorStyle.Default,
+                    acceptsProgramStatuses = false,
+                )
                 .apply { setCellSize(10, 20) }
         terminal.write(directory.resolve("$name.out").readBytes())
         return terminal

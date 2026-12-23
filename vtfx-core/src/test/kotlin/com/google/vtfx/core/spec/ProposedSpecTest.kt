@@ -56,6 +56,7 @@ class ProposedSpecTest(
                 listener = { event ->
                     if (event is TerminalEvent.ReplyRequested) queries += event.query
                 },
+                acceptsProgramStatuses = false,
             )
         for (input in case.inputs) terminal.write(input)
         val snapshot = terminal.snapshot()

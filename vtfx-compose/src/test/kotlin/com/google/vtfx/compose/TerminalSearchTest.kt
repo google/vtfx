@@ -155,7 +155,13 @@ class TerminalSearchTest {
     @Test
     fun readingStopsWhileOutputScrollsFasterThanTheReads() {
         val terminal =
-            Terminal(80, 24, colors = TerminalColorScheme.Dark, cursorStyle = CursorStyle.Default)
+            Terminal(
+                80,
+                24,
+                colors = TerminalColorScheme.Dark,
+                cursorStyle = CursorStyle.Default,
+                acceptsProgramStatuses = false,
+            )
         terminal.write("y\r\n".repeat(20_000).toByteArray(Charsets.UTF_8))
         val index = SearchIndex(query("y"))
         readSearchLines(index, minLines = 1000, terminal::searchLines)

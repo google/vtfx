@@ -59,7 +59,13 @@ object EsctestHost {
         val gate = TerminalGate(writer)
         var title = ""
         val terminal =
-            Terminal(80, 25, colors = colors, cursorStyle = CursorStyle.Default) { event ->
+            Terminal(
+                80,
+                25,
+                colors = colors,
+                cursorStyle = CursorStyle.Default,
+                acceptsProgramStatuses = false,
+            ) { event ->
                 if (event is TerminalEvent.TitleChanged) title = event.title
                 // No clipboard, so handing the events one at a time changes nothing.
                 gate.handle(listOf(event))

@@ -971,6 +971,7 @@ private class GateUnderAttack : AttackFixture {
                 limits,
                 colors = TerminalColorScheme.Dark,
                 cursorStyle = CursorStyle.Default,
+                acceptsProgramStatuses = false,
             ) {
                 events += it
             }

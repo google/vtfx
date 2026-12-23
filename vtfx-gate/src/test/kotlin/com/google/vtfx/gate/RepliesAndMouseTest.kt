@@ -57,6 +57,7 @@ class RepliesAndMouseTest {
                     1,
                     colors = TerminalColorScheme.Dark,
                     cursorStyle = CursorStyle.Default,
+                    acceptsProgramStatuses = false,
                 ) { event ->
                     val query = (event as? com.google.vtfx.core.TerminalEvent.ReplyRequested)?.query
                     if (query is TerminalQuery.SgrStatus) styles += query
@@ -133,6 +134,7 @@ class RepliesAndMouseTest {
                     24,
                     colors = TerminalColorScheme.Dark,
                     cursorStyle = CursorStyle.Default,
+                    acceptsProgramStatuses = false,
                 ) { event ->
                     ((event as? TerminalEvent.ReplyRequested)?.query)?.let { writer.sendReply(it) }
                 }

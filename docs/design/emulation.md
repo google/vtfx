@@ -54,6 +54,7 @@ The lower bound of the supported scope is the features of the terminfo entry `xt
 | OSC | 0, 2 (title), 8 (hyperlinks), 52 (clipboard; the policy is in section 4.1 of [gate-policy.md](gate-policy.md)) | `EmulationCoverageTest`, `AttackTest` |
 | Colors | Setting the indexed colors (OSC 4), the default foreground and background (OSC 10, 11), and the cursor color (OSC 12), and resetting them (OSC 104, 110–112), section 12 | `EmulationCoverageTest.HostColorSettings`, `LineCacheTest`, the gate's `RepliesAndMouseTest` |
 | Images | The kitty graphics protocol (APC `G`), section 9 | `GraphicsTest`, `GraphicsRecordingTest`, `ResourceExhaustionTest`, the gate's `RepliesAndMouseTest` and `AttackTest`, screenshots |
+| Program status | The Program Status Protocol (OSC 7501), and `A` of OSC 133, which ends what programs were doing; section 13. Off unless the app turns it on | `ProgramStatusTest` |
 | Title stack | 0 and 2 of XTWINOPS 22 (save) and 23 (restore). Only titles are pushed. The limit on the depth is in section 10 | `EmulationCoverageTest.SavedTitles` |
 | Mouse | Tracking (9, 1000, 1002, 1003) and encodings (default, 1005, 1006, 1015). The gate assembles the reports (`HostWriter.sendMouse`); touch and pointer input are mapped to them as in [decisions/0085](../decisions/0085-compose-interaction.md) | `RepliesAndMouseTest` |
 | Keyboard | The kitty keyboard protocol: `CSI = flags ; mode u`, `CSI > flags u`, `CSI < n u`, and `CSI ? u`, with a stack of flags for each screen. Only flags 1 (disambiguate escape codes) and 4 (report alternate keys) are kept and acted on: the stacks drop the other flags, so the query reports only what vtfx does. As in kitty, an omitted mode of `CSI =` is 1 and an omitted count of `CSI <` is 1, while 0 sets nothing and pops nothing; a full stack drops its oldest entry (section 10); RIS and DECSTR empty both stacks. The gate encodes the keys (section 2 of [gate-policy.md](gate-policy.md), [decisions/0083](../decisions/0083-gate.md)) | `EmulationCoverageTest.KeyboardFlags`, the gate's `KeyEncoderTest` |
@@ -76,6 +77,7 @@ The replies to queries are built by `vtfx-gate` from the state, never from the r
 | Printing (MC), sounds other than the bell, image protocols other than kitty's, such as sixel | Ignored |
 | C1 control characters (8-bit) | Ignored (section 2) |
 | XTGETTCAP (DCS + q) | Not answered |
+| Shell integration other than the start of a prompt (OSC 133 except `A`; OSC 7, 633) | Ignored |
 | Rectangle editing and column operations (DECCRA, DECERA, DECFRA, DECSERA, DECIC, DECDC, DECBI, DECFI) | Ignored |
 | Reverse wraparound (DECSET 45), the more(1) workaround (DECSET 41), saving and restoring DEC modes (XTSAVE, XTRESTORE) | Ignored; BS and CUB stop at the left edge |
 | Conformance level (DECSCL), DSR extensions (printer, UDK, keyboard, locator, and so on) | Ignored |
@@ -89,6 +91,7 @@ The reasons for each are in [decisions/0079](../decisions/0079-emulation-scope.m
 | Item | Reference | vtfx | Reason |
 |---|---|---|---|
 | OSC 52 data that is not base64 | xterm clears the selection | Ignored | [decisions/0079](../decisions/0079-emulation-scope.md) |
+| Control characters in an OSC 7501 report outside its base64 | Make the pair they are in malformed, and count to the 4096 bytes | Dropped by the parser, as in any OSC, before the report is read | [decisions/0116](../decisions/0116-program-status.md) |
 | REP count | No limit | Up to the number of cells on the screen | [decisions/0081](../decisions/0081-resource-limits.md) |
 | OSC, DCS, and APC beyond the string limit | Not specified | The whole string is dropped | [decisions/0081](../decisions/0081-resource-limits.md) |
 | 1 of XTWINOPS 22, 23 (icon name only) | Pushes an entry with only the icon name. Pop takes the top entry and fills missing values from the entries below | Does nothing, as in VTE. 0 and 2 push only the title. With usage like vim's, which saves and restores the title and the icon name separately, the resulting title is the same as in xterm | [decisions/0079](../decisions/0079-emulation-scope.md) |
@@ -286,6 +289,7 @@ Host output is untrusted (requirement 6.1). The policy and the reasons for each 
 | Length of the window title | 1024 UTF-16 units, after removing the characters of section 5 | Not configurable (`Emulator.MAX_TITLE_LENGTH`) | Cut, without splitting a surrogate pair |
 | Entries of a stack of the kitty keyboard protocol's flags | 8 per screen, as in kitty | Not configurable (`KeyboardFlagStack.MAX_DEPTH`) | The oldest entry is dropped |
 | Saved titles (XTWINOPS 22) | 10, as in xterm, each no longer than the window title | Not configurable (`Emulator.MAX_SAVED_TITLES`) | The oldest are dropped |
+| Statuses of programs (OSC 7501) | 256, each with up to 2048 bytes of message and 192 of title, as the protocol says; the limits of a report are in section 13 | Not configurable (`ProgramStatusTable.MAX_RECORDS`, `ProgramStatusReport`) | The status updated least recently is dropped; a report over a limit is discarded whole |
 | Hyperlinks held at once | 4096 | Not configurable (`Emulator.MAX_HYPERLINKS`) | Links not referenced by any cell are dropped, and if that is still not enough, the new link is not attached. The search for referenced links (every cell of the screens and the scrollback) happens at most once per 2048 requests for new links; if the table is full in between, new links are not attached |
 | Pixels of the images of the kitty graphics protocol | 32 MiB of decoded pixels (4 bytes each) by default, for both screens together (at most 1 GiB; 0 turns the protocol off) | `TerminalLimits.maxImageBytes` | The oldest images are dropped, those without placements first. An image larger than the limit by itself is refused with `EFBIG` |
 | Data of a transmission in progress | `maxImageBytes` of decoded base64 | Follows `maxImageBytes` | Refused with `EFBIG` when it ends |
@@ -320,3 +324,13 @@ The host may set colors that win over the app's `TerminalColorScheme` on `Termin
 - DECSTR and RIS reset the indexed colors, but not the default and cursor colors, as xterm's reset does.
 - The core keeps both layers: `TerminalColorScheme` (`TerminalSnapshot.defaultColors`) and `HostColors` (`@InternalVtfxApi`, exposed by `TerminalSnapshot.hostColors`). The display draws the cells and the padding with them (`DisplayColors` in `vtfx-compose`): the indexed colors, the default colors, which reverse video (DECSCNM) swaps, and the cursor. The selection, the search matches, and the text under the cursor (section 8.3) are not set by the host.
 - The state is a fixed 259 colors. A change makes the display draw every line again, as a change of the size or of reverse video does.
+
+## 13. The status of programs
+
+With `acceptsProgramStatuses`, the core keeps what programs report with the [Program Status Protocol](https://www.superlogical.com/rex/docs/build/program-status) (OSC 7501, revision 0.4), such as that they wait for the user ([decisions/0116](../decisions/0116-program-status.md)). Without it, OSC 7501 and OSC 133 are ignored.
+
+- `ProgramStatusReport` checks a report against the grammar and the limits of the protocol before anything is stored: 4096 bytes for the whole sequence, 16 for a key, 32 for `app`, 128 in 8 levels of 32 for `id`, 2732 of base64 and 2048 decoded for `msg`, and 256 and 192 for `title`. Every pair is checked, even one that a later pair with its key replaces. The length of the sequence counts ESC `\` as its end even if BEL ended it.
+- Text that is not base64 of valid UTF-8, or that has a control character, discards the report. From the rest, line separators, bidirectional controls, and other invisible characters are removed, except ZWJ, ZWNJ, and the variation selectors.
+- `ProgramStatusTable` keeps one record per id. A report replaces its record completely; `clear` removes a record and those beneath it. A report that repeats the record is not a change, and keeps its `revision`.
+- OSC 133 `A`, the start of a shell prompt, removes the `working` and `blocked` records, and RIS removes all of them. DECSTR and the alternate screen do not touch them. vtfx does not know when the process on the host ends: the app stops showing `working` and `blocked` then.
+- `progress` is not kept.

@@ -51,6 +51,7 @@ object TerminalFuzzer {
                 decoded.limits,
                 colors = TerminalColorScheme.Dark,
                 cursorStyle = CursorStyle.Default,
+                acceptsProgramStatuses = true,
             )
         val fastPathPair =
             PrintFastPathPair(
@@ -108,6 +109,7 @@ object TerminalFuzzer {
             }
         }
         check(terminal.scrollbackSize <= SCROLLBACK_LINES) { "scrollback exceeds the limit" }
+        check(terminal.programStatuses.size <= MAX_PROGRAM_STATUSES) { "too many program statuses" }
         checkLinks(snapshot)
         checkImages(terminal, snapshot)
     }
@@ -176,6 +178,7 @@ object TerminalFuzzer {
     private val REGIONAL_INDICATORS = 0x1F1E6..0x1F1FF
     private const val MAX_CELL_TEXT_LENGTH = 32
     private const val SCROLLBACK_LINES = 4
+    private const val MAX_PROGRAM_STATUSES = 256
 
     /** Room for a few small images, so that the fuzzer reaches eviction. */
     private const val MAX_IMAGE_BYTES = 4096

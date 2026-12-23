@@ -44,6 +44,8 @@ public class Terminal(
     colors: TerminalColorScheme,
     /** The app's default cursor style, used where the host has not set one. */
     cursorStyle: CursorStyle,
+    /** Whether to keep the statuses that programs report (OSC 7501), or to ignore them. */
+    acceptsProgramStatuses: Boolean,
     listener: TerminalEventListener = TerminalEventListener {},
 ) {
     init {
@@ -52,7 +54,16 @@ public class Terminal(
 
     private var dispatching = false
     private val emulator =
-        Emulator(columns, rows, limits, ambiguousWidth, colors, cursorStyle, listener)
+        Emulator(
+            columns,
+            rows,
+            limits,
+            ambiguousWidth,
+            colors,
+            cursorStyle,
+            acceptsProgramStatuses,
+            listener,
+        )
     private val parser = Parser(emulator, limits.maxStringLength)
 
     /** The number of columns. */
@@ -112,6 +123,14 @@ public class Terminal(
      */
     public val lineChanges: Long
         get() = emulator.lineChanges
+
+    /**
+     * The statuses that programs reported (OSC 7501), in the order in which their ids appeared. The
+     * same list until they change, so that comparing references across [write] tells whether they
+     * did.
+     */
+    public val programStatuses: List<ProgramStatus>
+        get() = emulator.programStatuses
 
     /** The number of lines in the scrollback. */
     public val scrollbackSize: Int

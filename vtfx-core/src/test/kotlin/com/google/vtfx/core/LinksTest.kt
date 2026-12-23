@@ -34,6 +34,7 @@ class LinksTest {
                 rows,
                 colors = TerminalColorScheme.Dark,
                 cursorStyle = CursorStyle.Default,
+                acceptsProgramStatuses = false,
             ) {}
             .also { it.write(output.toByteArray(Charsets.UTF_8)) }
 
@@ -94,6 +95,7 @@ class LinksTest {
                 101,
                 colors = TerminalColorScheme.Dark,
                 cursorStyle = CursorStyle.Default,
+                acceptsProgramStatuses = false,
             ) {}
         terminal.write(text.toByteArray())
         val found = links.find(terminal.snapshot())
