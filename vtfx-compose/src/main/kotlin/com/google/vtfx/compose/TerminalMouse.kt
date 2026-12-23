@@ -88,9 +88,9 @@ internal fun Modifier.terminalMouse(
     onLinkClick: (TerminalLink) -> Unit,
     /**
      * A click of the secondary button that the host does not get, at a position in this modifier's
-     * bounds.
+     * bounds, on a clickable link or null.
      */
-    onContextClick: (Offset) -> Unit,
+    onContextClick: (Offset, TerminalLink?) -> Unit,
     /**
      * The icon of the pointer: a hand over a link with Ctrl held, the I-beam elsewhere, and the
      * arrow while the host gets the mouse or when the pointer leaves.
@@ -190,7 +190,7 @@ private class MouseHandler(
     private val onReportedClick: () -> Unit,
     private val linkAt: (TerminalSnapshot, Cell) -> LinkHit?,
     private val onLinkClick: (TerminalLink) -> Unit,
-    private val onContextClick: (Offset) -> Unit,
+    private val onContextClick: (Offset, TerminalLink?) -> Unit,
     private val onPointerIcon: (PointerIcon) -> Unit,
 ) {
     private val session = display.session
@@ -357,10 +357,7 @@ private class MouseHandler(
         }
         when (button) {
             Button.Primary -> select(change, modifiers)
-            Button.Secondary -> {
-                selectLink(change)
-                onContextClick(change.position)
-            }
+            Button.Secondary -> onContextClick(change.position, selectLink(change))
             // Android has no primary selection to paste, as X has.
             Button.Tertiary -> {}
         }
@@ -384,14 +381,16 @@ private class MouseHandler(
     /**
      * Selects the link under [change], for the menu of a right click, as a long press does. A
      * selection that the user made stays, for the menu to copy; the selection of a link that
-     * another right click made gives way.
+     * another right click made gives way. Returns the link, or null if there is none.
      */
-    private fun selectLink(change: PointerInputChange) {
+    private fun selectLink(change: PointerInputChange): TerminalLink? {
         val snapshot = display.displaySnapshot()
-        val hit = linkAt(snapshot, displayCell(grid(change.position), metrics, snapshot)) ?: return
+        val hit =
+            linkAt(snapshot, displayCell(grid(change.position), metrics, snapshot)) ?: return null
         // Not one made before the lines were numbered again, which the display is about to drop.
         val current = display.selection?.takeIf { it.generation == snapshot.generation }
         if (current == null || current.isLink) display.selection = hit.selection
+        return hit.link
     }
 
     private fun select(change: PointerInputChange, modifiers: PointerKeyboardModifiers) {

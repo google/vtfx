@@ -83,7 +83,8 @@ internal fun Modifier.terminalGestures(
      */
     onLinkTap: (TerminalLink) -> Unit,
     onSelectionStart: () -> Unit,
-    onSelectionEnd: (Offset) -> Unit,
+    /** With the link that the long press selected, unless the finger extended the selection. */
+    onSelectionEnd: (Offset, TerminalLink?) -> Unit,
 ): Modifier {
     val session = display.session
     return this.pointerInput(display, metrics) {
@@ -123,9 +124,8 @@ internal fun Modifier.terminalGestures(
                     // until it is lifted.
                     val snapshot = display.displaySnapshot()
                     val pressed = displayCell(down.position, metrics, snapshot)
-                    val origin =
-                        linkAt(snapshot, pressed)?.selection
-                            ?: TerminalSelection.word(snapshot, pressed)
+                    val hit = linkAt(snapshot, pressed)
+                    val origin = hit?.selection ?: TerminalSelection.word(snapshot, pressed)
                     var selected: TerminalSelection? = origin
                     display.selection = origin
                     onSelectionStart()
@@ -171,7 +171,9 @@ internal fun Modifier.terminalGestures(
                         // Also when the gesture is cancelled.
                         display.hideLoupe()
                     }
-                    if (selected != null && display.selection === selected) onSelectionEnd(position)
+                    if (selected != null && display.selection === selected) {
+                        onSelectionEnd(position, hit?.link?.takeIf { selected === origin })
+                    }
                 }
             }
         }

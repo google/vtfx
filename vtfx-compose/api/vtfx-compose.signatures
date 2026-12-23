@@ -1,4 +1,5 @@
 public final class com.google.vtfx.compose.TerminalContextClick {
+    public final val link: com.google.vtfx.compose.TerminalLink?
     public final val position: androidx.compose.ui.geometry.Offset
     public open fun hashCode(): kotlin.Int
     public open fun toString(): kotlin.String
@@ -90,6 +91,7 @@ public final class com.google.vtfx.compose.TerminalState {
     public constructor()
     public final fun clearSearch(): kotlin.Unit
     public final fun clearSelection(): kotlin.Unit
+    public final fun copyLink(link: com.google.vtfx.compose.TerminalLink): kotlin.Boolean
     public final fun copySelection(): kotlin.Boolean
     public final fun findNext(): kotlin.Unit
     public final fun findPrevious(): kotlin.Unit

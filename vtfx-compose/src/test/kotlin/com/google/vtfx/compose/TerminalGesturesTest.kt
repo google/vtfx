@@ -303,6 +303,50 @@ class TerminalGesturesTest {
     }
 
     @Test
+    fun aLongPressOnALinkShowsTheMenuOfTheLink() {
+        // Also while the host asks for the mouse, when taps on links go to the host.
+        show(
+            "\u001b]8;;https://example.com/a\u001b\\link\u001b]8;;\u001b\\ b\u001b[?1000h\u001b[?1006h"
+        )
+        val menus = composeRule.runOnIdle { LinkMenus(view) }
+
+        longPress(cell(1, 0))
+
+        assertEquals(
+            listOf("Open link", "Copy", "Copy URL", "Paste", "Select all"),
+            menus.titles,
+        )
+        composeRule.runOnIdle { menus.click("Open link") }
+        assertEquals(
+            listOf<TerminalLink>(
+                TerminalLink.Explicit("link", hyperlink("https://example.com/a", null))
+            ),
+            clickedLinks,
+        )
+        assertEquals("", sent.toString())
+    }
+
+    @Test
+    fun aLongPressExtendedBeyondALinkShowsTheMenuOfTheText() {
+        val toolbar = FakeTextToolbar()
+        val terminal = showWithToolbar("see https://a.example/x now", toolbar)
+        terminal.performTouchInput {
+            down(cell(10, 0))
+            advanceEventTime(LONG_PRESS_MILLIS)
+        }
+        composeRule.mainClock.advanceTimeBy(LONG_PRESS_MILLIS)
+
+        terminal.performTouchInput {
+            moveTo(cell(1, 0))
+            up()
+        }
+        composeRule.waitForIdle()
+
+        composeRule.runOnIdle { toolbar.menus.single().onCopyRequested!!() }
+        assertEquals(listOf("see https://a.example/x"), copied)
+    }
+
+    @Test
     fun aLongPressOnAUrlSelectsTheWordWithoutOnLinkClick() {
         // Without the callback there are no links.
         onLinkClick = null
@@ -525,7 +569,11 @@ class TerminalGesturesTest {
     ): androidx.compose.ui.test.SemanticsNodeInteraction {
         composeRule.setContent {
             CompositionLocalProvider(LocalTextToolbar provides toolbar) {
-                Terminal(display, Modifier.size(300.dp, 200.dp).testTag("terminal"))
+                Terminal(
+                    display,
+                    Modifier.size(300.dp, 200.dp).testTag("terminal"),
+                    onLinkClick = onLinkClick,
+                )
             }
         }
         composeRule.waitForIdle()

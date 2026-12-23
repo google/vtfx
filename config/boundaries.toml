@@ -376,12 +376,21 @@ packages = [
 # The pixels of images (docs/decisions/0080) are copied into bitmaps; a Bundle only passes through
 # the IME's private commands; OnPreDrawListener watches the input view's position on the screen
 # (docs/design/ime-contract.md section 7); the input view's window token only names its window to
-# the input method manager, to hide the software keyboard (docs/design/compose-input.md section 5).
+# the input method manager, to hide the software keyboard (docs/design/compose-input.md section 5);
+# the menu of a link is a floating toolbar (docs/decisions/0085), whose items run code of
+# vtfx-compose: the members below let no item start an Intent (MenuItem.setIntent,
+# Menu.addIntentOptions).
 types = [
     "android/graphics/Bitmap",
     "android/os/Bundle",
     "android/os/IBinder",
+    "android/view/ActionMode",
+    "android/view/ActionMode$Callback",
+    "android/view/ActionMode$Callback2",
+    "android/view/Menu",
+    "android/view/MenuItem",
     "android/view/ViewTreeObserver$OnPreDrawListener",
+    "com/google/vtfx/compose/R$string",
 ]
 members = [
     "android/content/Context.getSystemService(Ljava/lang/Class;)",
@@ -397,6 +406,15 @@ members = [
     "android/graphics/Typeface.hashCode",
     # Information leaks through the log; only warnings are written.
     "android/util/Log.w",
+    # The menu of a link (docs/decisions/0085).
+    "android/view/ActionMode.finish",
+    "android/view/ActionMode$Callback2.<init>",
+    "android/view/Menu.add(IIII)",
+    "android/view/MenuItem.getItemId",
+    "android/view/MenuItem.setShowAsAction",
+    "android/view/View.startActionMode(Landroid/view/ActionMode$Callback;I)",
+    # The name of the item that opens a link, a string resource of vtfx-compose itself.
+    "com/google/vtfx/compose/R$string.vtfx_open_link",
     # The device's default theme, for the corner radius of the text loupe (docs/decisions/0100).
     "android/view/ContextThemeWrapper.<init>(Landroid/content/Context;I)",
     "android/view/View.<init>",

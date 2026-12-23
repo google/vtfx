@@ -23,8 +23,8 @@ import androidx.compose.ui.geometry.Offset
 // call (docs/decisions/0087). Only vtfx makes it.
 /**
  * A secondary-button click on [Terminal], passed to its `onContextClick` when the host does not get
- * the click: [position][TerminalContextClick.position]. Immutable, and equal to a click with the
- * same values.
+ * the click: [position][TerminalContextClick.position] and [link][TerminalContextClick.link].
+ * Immutable, and equal to a click with the same values.
  */
 @Immutable
 public class TerminalContextClick
@@ -33,12 +33,19 @@ internal constructor(
      * The position of the click in pixels from the top left of the [Terminal] composable (within
      * the padding that its `modifier` may add).
      */
-    public val position: Offset
+    public val position: Offset,
+    /**
+     * The link that the user clicked, or null off links and without an `onLinkClick`. The terminal
+     * selected it before the call, unless the user had selected other text, so that the app's menu
+     * can offer to copy its text with [TerminalState.copySelection], to copy its URL with
+     * [TerminalState.copyLink], and to open it as `onLinkClick` does.
+     */
+    public val link: TerminalLink?,
 ) {
     override fun equals(other: Any?): Boolean =
-        other is TerminalContextClick && other.position == position
+        other is TerminalContextClick && other.position == position && other.link == link
 
-    override fun hashCode(): Int = position.hashCode()
+    override fun hashCode(): Int = 31 * position.hashCode() + link.hashCode()
 
-    override fun toString(): String = "TerminalContextClick(position=$position)"
+    override fun toString(): String = "TerminalContextClick(position=$position, link=$link)"
 }

@@ -1,6 +1,7 @@
 public final class com/google/vtfx/compose/TerminalContextClick {
 	public static final field $stable I
 	public fun equals (Ljava/lang/Object;)Z
+	public final fun getLink ()Lcom/google/vtfx/compose/TerminalLink;
 	public final fun getPosition-F1C5BW0 ()J
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
@@ -105,6 +106,7 @@ public final class com/google/vtfx/compose/TerminalState {
 	public fun <init> ()V
 	public final fun clearSearch ()V
 	public final fun clearSelection ()V
+	public final fun copyLink (Lcom/google/vtfx/compose/TerminalLink;)Z
 	public final fun copySelection ()Z
 	public final fun findNext ()V
 	public final fun findPrevious ()V

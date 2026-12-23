@@ -23,11 +23,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalTextToolbar
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.MouseButton
 import androidx.compose.ui.test.TrackpadInjectionScope
@@ -90,6 +92,10 @@ class TerminalMouseTest {
     private val toolbar = FakeTextToolbar()
     private val linkClicks = mutableListOf<TerminalLinkClick>()
     private val contextClicks = mutableListOf<TerminalContextClick>()
+
+    /** The menus of links. */
+    private lateinit var linkMenus: LinkMenus
+    private val state = TerminalState()
     private var onLinkClick: ((TerminalLinkClick) -> Unit)? by
         mutableStateOf({ click -> linkClicks += click })
     private var onContextClick: ((TerminalContextClick) -> Unit)? by mutableStateOf(null)
@@ -101,9 +107,12 @@ class TerminalMouseTest {
     private fun show(output: String) {
         composeRule.setContent {
             CompositionLocalProvider(LocalTextToolbar provides toolbar) {
+                val view = LocalView.current
+                remember(view) { LinkMenus(view).also { linkMenus = it } }
                 Terminal(
                     display,
                     Modifier.testTag(TERMINAL).size(300.dp, 200.dp),
+                    state,
                     onLinkClick = onLinkClick,
                     onContextClick = onContextClick,
                 )
@@ -1160,9 +1169,77 @@ class TerminalMouseTest {
 
         mouse { rightClick(cell(10, 0)) }
 
-        val menu = toolbar.menus.single()
-        composeRule.runOnIdle { menu.onCopyRequested!!() }
+        composeRule.runOnIdle { linkMenus.click("Copy") }
         assertEquals(listOf("https://a.example/x"), copied)
+        assertFalse(linkMenus.isShowing)
+        assertEquals(emptyList<FakeTextToolbar.Menu>(), toolbar.menus)
+    }
+
+    @Test
+    fun theMenuOfAUrlOffersItsUrlOnce() {
+        show("see https://a.example/x. z")
+
+        mouse { rightClick(cell(10, 0)) }
+
+        // Copy copies the URL.
+        assertEquals(listOf("Open link", "Copy", "Paste", "Select all"), linkMenus.titles)
+    }
+
+    @Test
+    fun theMenuOfAHyperlinkCopiesItsUrl() {
+        show("\u001b]8;;https://example.com/a\u001b\\link\u001b]8;;\u001b\\ plain")
+
+        mouse { rightClick(cell(1, 0)) }
+
+        assertEquals(
+            listOf("Open link", "Copy", "Copy URL", "Paste", "Select all"),
+            linkMenus.titles,
+        )
+        composeRule.runOnIdle { linkMenus.click("Copy URL") }
+        assertEquals(listOf("https://example.com/a"), copied)
+        assertNull(display.selection)
+    }
+
+    @Test
+    fun theMenuOfALinkOpensIt() {
+        show("\u001b]8;;https://example.com/a\u001b\\link\u001b]8;;\u001b\\ plain")
+        mouse { rightClick(cell(1, 0)) }
+        assertEquals(emptyList<TerminalLinkClick>(), linkClicks)
+
+        composeRule.runOnIdle { linkMenus.click("Open link") }
+
+        assertEquals(
+            listOf(
+                TerminalLinkClick(
+                    TerminalLink.Explicit("link", hyperlink("https://example.com/a", null))
+                )
+            ),
+            linkClicks,
+        )
+        assertNull(display.selection)
+    }
+
+    @Test
+    fun selectAllOfTheMenuOfALinkShowsTheMenuToCopyAll() {
+        show("see https://a.example/x")
+        mouse { rightClick(cell(10, 0)) }
+
+        composeRule.runOnIdle { linkMenus.click("Select all") }
+
+        assertFalse(linkMenus.isShowing)
+        composeRule.runOnIdle { toolbar.menus.single().onCopyRequested!!() }
+        assertEquals(listOf("see https://a.example/x"), copied)
+    }
+
+    @Test
+    fun aClickHidesTheMenuOfALink() {
+        show("see https://a.example/x")
+        mouse { rightClick(cell(10, 0)) }
+        assertTrue(linkMenus.isShowing)
+
+        mouse { click(cell(1, 1)) }
+
+        assertFalse(linkMenus.isShowing)
     }
 
     @Test
@@ -1172,8 +1249,12 @@ class TerminalMouseTest {
 
         mouse { rightClick(cell(10, 0)) }
 
-        composeRule.runOnIdle { toolbar.menus.single().onCopyRequested!!() }
-        assertEquals(listOf("hello"), copied)
+        // Copy copies the other text, so the URL has an item of its own.
+        composeRule.runOnIdle { linkMenus.click("Copy URL") }
+        assertEquals(listOf("https://a.example/x"), copied)
+        mouse { rightClick(cell(10, 0)) }
+        composeRule.runOnIdle { linkMenus.click("Copy") }
+        assertEquals(listOf("https://a.example/x", "hello"), copied)
     }
 
     @Test
@@ -1183,7 +1264,7 @@ class TerminalMouseTest {
 
         mouse { rightClick(cell(10, 1)) }
 
-        composeRule.runOnIdle { toolbar.menus.last().onCopyRequested!!() }
+        composeRule.runOnIdle { linkMenus.click("Copy") }
         assertEquals(listOf("https://b.example"), copied)
     }
 
@@ -1194,9 +1275,23 @@ class TerminalMouseTest {
 
         mouse { rightClick(cell(10, 0)) }
 
-        assertEquals(1, contextClicks.size)
+        assertEquals(0, linkMenus.shown)
         assertTrue(display.copySelection())
         assertEquals(listOf("https://a.example/x"), copied)
+    }
+
+    @Test
+    fun theMenuOfTheAppCopiesTheUrlOfTheLink() {
+        onContextClick = { contextClicks += it }
+        show("\u001b]8;;mailto:a@example.com\u001b\\link\u001b]8;;\u001b\\ plain")
+
+        mouse { rightClick(cell(1, 0)) }
+
+        // The policy does not open mailto, but the user may copy it.
+        val link = contextClicks.single().link!!
+        assertEquals(TerminalLink.Explicit("link", hyperlink("mailto:a@example.com", null)), link)
+        assertTrue(composeRule.runOnIdle { state.copyLink(link) })
+        assertEquals(listOf("mailto:a@example.com"), copied)
     }
 
     @Test
@@ -1205,7 +1300,7 @@ class TerminalMouseTest {
         show("hello world")
         mouse { doubleClick(cell(1, 0)) }
         mouse { rightClick(cell(2, 1)) }
-        assertEquals(listOf(TerminalContextClick(cell(2, 1))), contextClicks)
+        assertEquals(listOf(TerminalContextClick(cell(2, 1), null)), contextClicks)
         assertEquals(emptyList<FakeTextToolbar.Menu>(), toolbar.menus)
         // The selection stays for the app's menu to copy.
         assertNotNull(display.selection)
@@ -1232,13 +1327,18 @@ class TerminalMouseTest {
 
     @Test
     fun contextClicksWithTheSameValuesAreEqual() {
-        val first = TerminalContextClick(Offset(1f, 2f))
-        val second = TerminalContextClick(Offset(1f, 2f))
-        val other = TerminalContextClick(Offset(3f, 4f))
+        val link = TerminalLink.Explicit("link", hyperlink("https://example.com/a", null))
+        val first = TerminalContextClick(Offset(1f, 2f), link)
+        val second = TerminalContextClick(Offset(1f, 2f), link)
+        val other = TerminalContextClick(Offset(3f, 4f), link)
         assertEquals(first, second)
         assertEquals(first.hashCode(), second.hashCode())
-        assertEquals("TerminalContextClick(position=${Offset(1f, 2f)})", first.toString())
+        assertEquals(
+            "TerminalContextClick(position=${Offset(1f, 2f)}, link=$link)",
+            first.toString(),
+        )
         assertNotEquals(first, other)
+        assertNotEquals(first, TerminalContextClick(Offset(1f, 2f), null))
     }
 
     // --- Links ---

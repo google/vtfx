@@ -142,8 +142,11 @@ import kotlinx.coroutines.flow.drop
  * works may change in a minor version: a long press selects the link under it, or else the word, a
  * drag after it going on by words, and shows a menu to copy, paste, and select all, and handles
  * that move the ends of the selection by cells; while the finger selects, the platform's loupe
- * shows the text under it. The app reads and changes the selection through [state], for its own
- * Copy command or shortcut, and searches the text through it, for its own search field.
+ * shows the text under it. The menu on a link also opens the link, by calling [onLinkClick], and
+ * copies its URL; the string resource `vtfx_open_link` names the item that opens it, in English
+ * unless the app defines the resource itself. The app reads and changes the selection through
+ * [state], for its own Copy command or shortcut, and searches the text through it, for its own
+ * search field.
  *
  * With a mouse, the secondary button calls [onContextClick], or shows a menu. When the host asks
  * for mouse reports, it gets the buttons, the wheel, and the motion that it asked for. How the
@@ -175,8 +178,9 @@ import kotlinx.coroutines.flow.drop
  * @param onContextClick Called on the main thread when the user clicks the secondary mouse button
  *   and the host does not get the click, with a [TerminalContextClick] holding the position of the
  *   click in pixels from the top left of this composable (within the padding that [modifier] may
- *   add), for the app's own menu; it can offer Copy while [TerminalState.hasSelection] of [state]
- *   is true. Null to show the menu of the long press at the click.
+ *   add) and the link there, if any, for the app's own menu; it can offer Copy while
+ *   [TerminalState.hasSelection] of [state] is true. Null to show the menu of the long press at the
+ *   click.
  * @param onPreImeKeyEvent Called on the main thread with each hardware key event while the terminal
  *   has the focus, before the IME and the session see it: presses, repeated presses, and releases.
  *   Return true to consume the event, which then reaches neither the IME nor the session, and
@@ -253,6 +257,12 @@ internal fun Terminal(
     var focused by remember { mutableStateOf(false) }
     var inputView by remember { mutableStateOf<TerminalInputView?>(null) }
     val toolbar = LocalTextToolbar.current
+    val linkMenu = remember(display) { LinkMenu() }
+    DisposableEffect(linkMenu) { onDispose { linkMenu.hide() } }
+    val hideMenu = {
+        toolbar.hide()
+        linkMenu.hide()
+    }
     // The cursor blinks while focused, if the effective cursor style blinks (the session's default
     // or the host's DECSCUSR / mode 12).
     var cursorOn by remember { mutableStateOf(true) }
@@ -267,10 +277,10 @@ internal fun Terminal(
     // it would point elsewhere, so it goes, as TextView hides its menu while it scrolls
     // (docs/decisions/0100). Collected rather than read in the composition, so that a pinch does
     // not recompose the terminal.
-    LaunchedEffect(display, toolbar) {
+    LaunchedEffect(display, toolbar, linkMenu) {
         snapshotFlow { Triple(display.zoom, display.pan, display.scrollOffset) }
             .drop(1)
-            .collectLatest { toolbar.hide() }
+            .collectLatest { hideMenu() }
     }
     LaunchedEffect(blinking) {
         cursorOn = true
@@ -312,7 +322,7 @@ internal fun Terminal(
     // A tap, on the grid or in the padding, or a click drops the selection (docs/decisions/0085).
     val onTap: () -> Unit = {
         display.selection = null
-        toolbar.hide()
+        hideMenu()
         inputView?.showKeyboard()
     }
     // A tap or a click that the host gets focuses the terminal, for the hardware keys, but leaves
@@ -321,7 +331,7 @@ internal fun Terminal(
     // each of them. The app shows it with TerminalState.showKeyboard (docs/decisions/0085).
     val onReportedTap: () -> Unit = {
         display.selection = null
-        toolbar.hide()
+        hideMenu()
         inputView?.requestFocus()
     }
     // The link at a cell of the display, if links are clickable.
@@ -329,7 +339,7 @@ internal fun Terminal(
         if (currentOnLinkClick == null) null else linkAt(snapshot, cell, currentLinkFinder)
     }
     val onLinkTap: (TerminalLink) -> Unit = { link ->
-        toolbar.hide()
+        hideMenu()
         currentOnLinkClick?.invoke(TerminalLinkClick(link))
     }
 
@@ -345,6 +355,28 @@ internal fun Terminal(
         val top = floor(position.y / metrics.height) * metrics.height
         val height = metrics.height * display.zoom + with(density) { HANDLE_SIZE.toPx() }
         Rect(gridOrigin + display.toDisplay(Offset(position.x, top)), Size(1f, height))
+    }
+    // Shows the menu at rect, in the root's coordinates, for a press on link, or off links if null.
+    val openMenu = { rect: Rect, link: TerminalLink?, withHandles: Boolean ->
+        hideMenu()
+        val view = inputView
+        if (link == null || view == null) {
+            showMenu(toolbar, display, rect, withHandles)
+        } else {
+            val items =
+                linkMenuItems(
+                    display,
+                    link,
+                    onOpen = { currentOnLinkClick?.invoke(TerminalLinkClick(link)) },
+                    onSelectAll = {
+                        display.selectAll()
+                        if (withHandles) display.showHandles()
+                        showMenu(toolbar, display, rect, withHandles)
+                    },
+                )
+            // The input view has the bounds of the grid.
+            linkMenu.show(view, rect.translate(-gridOrigin), items)
+        }
     }
     // Whether to clip the zoomed grid to its bounds; not zoomed, the host's glyphs may reach into
     // the padding, as they always could. Derived, so that a pinch recomposes only when it changes.
@@ -380,18 +412,13 @@ internal fun Terminal(
                 onReportedClick = onReportedTap,
                 linkAt = clickableLinkAt,
                 onLinkClick = onLinkTap,
-                onContextClick = { position ->
+                onContextClick = { position, link ->
                     val click = currentOnContextClick
                     if (click != null) {
-                        toolbar.hide()
-                        click(TerminalContextClick(position))
+                        hideMenu()
+                        click(TerminalContextClick(position, link))
                     } else {
-                        showMenu(
-                            toolbar,
-                            display,
-                            Rect(origin + position, Size(1f, metrics.height)),
-                            withHandles = false,
-                        )
+                        openMenu(Rect(origin + position, Size(1f, metrics.height)), link, false)
                     }
                 },
                 onPointerIcon = { hoverIcon = it },
@@ -483,17 +510,12 @@ internal fun Terminal(
                         onSelectionStart = {
                             // The menu of the last selection would cover the loupe, and point at
                             // the last selection, until the finger is lifted (docs/decisions/0100).
-                            toolbar.hide()
+                            hideMenu()
                             currentHaptics.performHapticFeedback(HapticFeedbackType.LongPress)
                         },
-                        onSelectionEnd = { position ->
+                        onSelectionEnd = { position, link ->
                             display.showHandles()
-                            showMenu(
-                                toolbar,
-                                display,
-                                handlesMenuRect(position),
-                                withHandles = true,
-                            )
+                            openMenu(handlesMenuRect(position), link, true)
                         },
                     )
             ) {
@@ -529,11 +551,11 @@ internal fun Terminal(
         SelectionHandles(
             display,
             metrics,
-            onDragStart = { toolbar.hide() },
+            onDragStart = { hideMenu() },
             onDragEnd = { tip ->
                 // At the row that the tip is under, as the menu of a long press.
                 val row = tip - Offset(0f, metrics.height / 2)
-                showMenu(toolbar, display, handlesMenuRect(row), withHandles = true)
+                openMenu(handlesMenuRect(row), null, true)
             },
             Modifier.matchParentSize().padding(style.padding),
         )
@@ -800,6 +822,47 @@ private fun showMenu(
             showMenu(toolbar, display, rect, withHandles)
         },
     )
+}
+
+/**
+ * The commands of the menu of [link]: those of [showMenu], and the ones that open the link, with
+ * [onOpen], and copy its URL. The latter only if Copy does not copy the URL already, so that the
+ * menu does not offer the same twice, and so that it tells when the link goes elsewhere than its
+ * text says (docs/decisions/0085).
+ */
+private fun linkMenuItems(
+    display: TerminalDisplay,
+    link: TerminalLink,
+    onOpen: () -> Unit,
+    onSelectAll: () -> Unit,
+): List<LinkMenuItem> = buildList {
+    // The menu goes, and what it was for with it, but not a selection that the user made otherwise.
+    val dropLinkSelection = { if (display.selection?.isLink == true) display.selection = null }
+    val selection = display.selection
+    add(
+        LinkMenuItem(R.string.vtfx_open_link) {
+            dropLinkSelection()
+            onOpen()
+        }
+    )
+    // Nothing is left to do when there is no clipboard to copy to.
+    if (selection != null) {
+        add(
+            LinkMenuItem(android.R.string.copy) {
+                val unused = display.copySelection()
+            }
+        )
+    }
+    if (selection?.isLink != true || link.url != link.text) {
+        add(
+            LinkMenuItem(android.R.string.copyUrl) {
+                dropLinkSelection()
+                val unused = display.session.copyToClipboard(link.url)
+            }
+        )
+    }
+    add(LinkMenuItem(android.R.string.paste) { display.session.pasteFromClipboard() })
+    add(LinkMenuItem(android.R.string.selectAll, onSelectAll))
 }
 
 /**

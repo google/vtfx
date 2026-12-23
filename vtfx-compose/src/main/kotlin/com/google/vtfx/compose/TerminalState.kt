@@ -97,6 +97,15 @@ public class TerminalState {
     public fun copySelection(): Boolean = display?.copySelection(clear = false) ?: false
 
     /**
+     * Copies the URL of [link] to the clipboard that the session was given, for the app's own menu
+     * of a link ([TerminalContextClick.link]); the terminal's menu does it by itself. Any URL is
+     * copied, also one that the session's policy does not open. The host decided it, so call this
+     * only when the user asks. Returns whether there was a clipboard to copy it to.
+     */
+    public fun copyLink(link: TerminalLink): Boolean =
+        display?.session?.copyToClipboard(link.url) ?: false
+
+    /**
      * Selects all the text of the terminal: the scrollback and the screen, or only the screen when
      * the host uses the alternate screen, which has no scrollback. The terminal highlights what it
      * displays. [copySelection] says how much of it is copied.
