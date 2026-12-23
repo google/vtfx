@@ -3,7 +3,7 @@
 This file lists the notable changes of each release of vtfx, newest first.
 Versions follow Semantic Versioning; before 1.0, any release may break compatibility ([topic 2 of docs/decisions/0087](docs/decisions/0087-public-api.md)).
 
-## 1.0.0-rc.9 - Unreleased
+## 1.0.0-rc.9 - 2026-12-23
 
 This is the ninth release candidate of 1.0.0. It changes how links work with touch: a tap no longer opens a link, and the menu of a long press or a right click on a link opens it and copies its URL. It adds a property and a function for apps that show their own menu, and leaves the rest of the public API as it was in 1.0.0-rc.8 ([topic 5 of docs/decisions/0110](docs/decisions/0110-compatibility-from-1-0.md)).
 
