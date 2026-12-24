@@ -3,7 +3,7 @@
 This file lists the notable changes of each release of vtfx, newest first.
 Versions follow Semantic Versioning; before 1.0, any release may break compatibility ([topic 2 of docs/decisions/0087](docs/decisions/0087-public-api.md)).
 
-## 1.0.0-rc.10 - Unreleased
+## 1.0.0-rc.10 - 2026-12-24
 
 This is the tenth release candidate of 1.0.0. It adds support for the Program Status Protocol (OSC 7501) and limits the compatibility guarantee from 1.0.0 to source compatibility: binary compatibility is not guaranteed, so updating vtfx requires compiling code that uses it again ([section 10 of docs/usage.md](docs/usage.md), [docs/decisions/0087](docs/decisions/0087-public-api.md)). Calls to `TerminalSession` that pass `policy` or a later parameter by position need changes ([topic 5 of docs/decisions/0110](docs/decisions/0110-compatibility-from-1-0.md)).
 
