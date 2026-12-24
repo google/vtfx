@@ -3,6 +3,14 @@
 This file lists the notable changes of each release of vtfx, newest first.
 Versions follow Semantic Versioning; before 1.0, any release may break compatibility ([topic 2 of docs/decisions/0087](docs/decisions/0087-public-api.md)).
 
+## 1.0.0-rc.10 - Unreleased
+
+This is the tenth release candidate of 1.0.0. It adds support for the Program Status Protocol (OSC 7501) and limits the compatibility guarantee from 1.0.0 to source compatibility: binary compatibility is not guaranteed, so updating vtfx requires compiling code that uses it again ([section 10 of docs/usage.md](docs/usage.md), [docs/decisions/0087](docs/decisions/0087-public-api.md)). Calls to `TerminalSession` that pass `policy` or a later parameter by position need changes ([topic 5 of docs/decisions/0110](docs/decisions/0110-compatibility-from-1-0.md)).
+
+### Changed
+
+- `vtfx-core`, `vtfx-gate`, `vtfx-session`: vtfx now supports the Program Status Protocol (OSC 7501), so apps can show which terminals have programs running, waiting for the user, or finished ([docs/decisions/0116](docs/decisions/0116-program-status.md)). `TerminalSession` takes `acceptsProgramStatuses`, false by default, right before `policy`, so calls that pass `policy` or a later parameter by position no longer compile. When it is true, vtfx answers the support query (`OSC 7501 ; ? ST`), keeps the latest `ProgramStatus` per id (with `ProgramStatus.State` and `ProgramStatus.Kind`), removes `working` and `blocked` statuses at a shell prompt (`OSC 133 ; A`) and all statuses on a full reset (RIS), and exposes them through `TerminalSession.programStatuses` and `TerminalSessionListener.onProgramStatusesChanged`. When it is false, reports are ignored and the query is not answered.
+
 ## 1.0.0-rc.9 - 2026-12-23
 
 This is the ninth release candidate of 1.0.0. It changes how links work with touch: a tap no longer opens a link, and the menu of a long press or a right click on a link opens it and copies its URL. It adds a property and a function for apps that show their own menu, and leaves the rest of the public API as it was in 1.0.0-rc.8 ([topic 5 of docs/decisions/0110](docs/decisions/0110-compatibility-from-1-0.md)).
