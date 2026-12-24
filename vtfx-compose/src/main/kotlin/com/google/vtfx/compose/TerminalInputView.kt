@@ -65,7 +65,10 @@ internal class TerminalInputView(context: Context) : View(context), InputHost, K
     /** The grid in this view's coordinates, set after layout. */
     var metrics: CellMetrics? = null
 
-    /** Called when this view gains or loses focus. */
+    /**
+     * Called with whether this view gets the input, that is, whether both it and its window have
+     * the focus, each time either changes.
+     */
     var onFocusChange: (Boolean) -> Unit = {}
 
     /**
@@ -111,6 +114,14 @@ internal class TerminalInputView(context: Context) : View(context), InputHost, K
         if (display != null && hasFocus()) display.inputHost = this
         updateSessionFocus()
         inputMethodManager.restartInput(this)
+    }
+
+    /**
+     * Tells the sessions and [onFocusChange] about a change of the view's or the window's focus.
+     */
+    private fun updateFocus() {
+        updateSessionFocus()
+        onFocusChange(isFocused && windowFocused)
     }
 
     /**
@@ -226,21 +237,20 @@ internal class TerminalInputView(context: Context) : View(context), InputHost, K
     override fun onFocusChanged(gainFocus: Boolean, direction: Int, previouslyFocusedRect: Rect?) {
         super.onFocusChanged(gainFocus, direction, previouslyFocusedRect)
         if (gainFocus) display?.inputHost = this else keyHandler.reset()
-        updateSessionFocus()
-        onFocusChange(gainFocus)
+        updateFocus()
     }
 
     override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
         super.onWindowFocusChanged(hasWindowFocus)
         windowFocused = hasWindowFocus
         if (!hasWindowFocus) keyHandler.reset()
-        updateSessionFocus()
+        updateFocus()
     }
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         windowFocused = hasWindowFocus()
-        updateSessionFocus()
+        updateFocus()
     }
 
     /**
@@ -252,7 +262,7 @@ internal class TerminalInputView(context: Context) : View(context), InputHost, K
         reporter?.stop()
         windowFocused = false
         keyHandler.reset()
-        updateSessionFocus()
+        updateFocus()
         super.onDetachedFromWindow()
     }
 

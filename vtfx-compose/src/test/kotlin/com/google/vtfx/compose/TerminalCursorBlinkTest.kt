@@ -36,6 +36,7 @@ import com.google.vtfx.core.TerminalColorScheme
 import com.google.vtfx.session.TerminalSession
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -78,13 +79,16 @@ class TerminalCursorBlinkTest {
         composeRule.waitForIdle()
     }
 
-    /** Whether the cursor is drawn, wherever it is: nothing else has its color. */
-    private fun cursorShown(): Boolean {
+    /** The colors of the pixels on the display. */
+    private fun pixels(): List<Int> {
         val bitmap = composeRule.onRoot().captureToImage().asAndroidBitmap()
         val pixels = IntArray(bitmap.width * bitmap.height)
         bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
-        return CURSOR.toArgb() in pixels
+        return pixels.toList()
     }
+
+    /** Whether the filled cursor is drawn, wherever it is: nothing else has its color. */
+    private fun cursorShown(): Boolean = CURSOR.toArgb() in pixels()
 
     /** Presses and releases a hardware key, dispatched from the root as the window does. */
     private fun press(keyCode: Int) {
@@ -154,6 +158,27 @@ class TerminalCursorBlinkTest {
         assertTrue(cursorShown())
         advance(300)
         assertFalse(cursorShown())
+    }
+
+    @Test
+    fun theCursorIsASteadyOutlineWhileTheWindowLacksTheFocus() {
+        show()
+        advanceToTheEndOfAnOnPhase()
+        // Another window takes the focus; the view keeps its focus within this one.
+        composeRule.runOnIdle { root.dispatchWindowFocusChanged(false) }
+        advance(FRAME_MILLIS)
+        // The outline is antialiased, so it does not have the exact color of the cursor.
+        assertFalse(cursorShown())
+        val outline = pixels()
+        assertNotEquals("the cursor is not drawn", 1, outline.distinct().size)
+        // Longer than a cycle of the blinking.
+        repeat(6) {
+            advance(200)
+            assertEquals(outline, pixels())
+        }
+        composeRule.runOnIdle { root.dispatchWindowFocusChanged(true) }
+        advance(FRAME_MILLIS)
+        assertPhaseStartsAgain()
     }
 
     private companion object {
