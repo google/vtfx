@@ -18,12 +18,13 @@ package com.google.vtfx.core
 
 /**
  * What a program on the host says it is doing, by the Program Status Protocol (OSC 7501): the last
- * report for one [id]. Immutable.
+ * report for one [id][ProgramStatus.id]. Immutable.
  *
- * Everything here is untrusted: a program can claim any [app] and say anything in [title] and
- * [message]. Show them as plain text, together with the host that the app connected to, and decide
- * nothing from their contents. They may hold confidential text of the user, such as the arguments
- * of a command, so [toString] leaves [title] and [message] out.
+ * Everything here is untrusted: a program can claim any [app][ProgramStatus.app] and say anything
+ * in [title][ProgramStatus.title] and [message][ProgramStatus.message]. Show them as plain text,
+ * together with the host that the app connected to, and decide nothing from their contents. They
+ * may hold confidential text of the user, such as the arguments of a command, so [toString] leaves
+ * the title and the message out.
  */
 public class ProgramStatus
 internal constructor(
@@ -50,7 +51,8 @@ internal constructor(
     public val title: String?,
     /**
      * One line about what the program is doing, waits for, or finished, or null. Up to the length
-     * that the protocol allows, without the characters that [title] does not have.
+     * that the protocol allows, without the characters that [title][ProgramStatus.title] does not
+     * have.
      */
     public val message: String?,
     /**
